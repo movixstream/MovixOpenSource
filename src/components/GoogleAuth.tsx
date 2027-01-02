@@ -1,3 +1,5 @@
+import { EmptyState, Spinner } from '@/components/profile/ui';
+import { AlertCircle } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
@@ -8,6 +10,7 @@ import {
   persistResolvedSession,
 } from '../utils/accountAuth';
 import { getSessionCreationHeaders } from '../utils/sessionClientId';
+import { storeResetProof } from '../utils/parentalCode';
 
 const sleep = (ms: number) => new Promise(res => setTimeout(res, ms));
 type GoogleAuthWindow = Window & { __google_verify_done?: boolean };
@@ -44,6 +47,13 @@ const GoogleAuth: React.FC = () => {
         : null;
 
       try {
+        if (pendingAction?.type === 'parental-reset' && pendingAction.provider === 'google') {
+          storeResetProof({ provider: 'google', access_token: accessToken });
+          clearPendingAuthAction();
+          window.location.replace(pendingAction.returnTo);
+          return;
+        }
+
         if (isLinkAction) {
           const authToken = localStorage.getItem('auth_token');
           if (!authToken) {
@@ -109,9 +119,11 @@ const GoogleAuth: React.FC = () => {
   if (error) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center p-6">
-        <div className="bg-red-500/10 border border-red-500/30 text-red-300 px-4 py-3 rounded-xl">
-          {error}
-        </div>
+        <EmptyState
+          icon={<AlertCircle />}
+          title={error}
+          action={{ label: t('common.retry'), to: '/create-account' }}
+        />
       </div>
     );
   }
@@ -125,7 +137,7 @@ const GoogleAuth: React.FC = () => {
         className="bg-gray-900/70 border border-gray-800 rounded-2xl p-8 max-w-md w-full text-center backdrop-blur-md shadow-2xl"
       >
         <div className="mb-6 flex flex-col items-center">
-          <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/20 flex items-center justify-center mb-3">
+          <div className="w-16 h-16 rounded-xl bg-white/5 border border-white/20 flex items-center justify-center mb-3">
             <img
               src="https://www.google.com/images/branding/googleg/1x/googleg_standard_color_128dp.png"
               alt="Google"
@@ -138,15 +150,7 @@ const GoogleAuth: React.FC = () => {
         </div>
 
         <div className="space-y-5">
-          <div className="flex items-center justify-center">
-            <div className="relative w-12 h-12">
-              <div className="absolute inset-0 rounded-full border-2 border-white/20"></div>
-              <div className="absolute inset-0 rounded-full border-t-2 border-white animate-spin"></div>
-            </div>
-          </div>
-          <div className="text-center text-gray-300 text-sm">
-            {step}
-          </div>
+          <Spinner label={step} className="py-2" />
         </div>
       </motion.div>
     </div>

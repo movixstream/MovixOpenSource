@@ -44,11 +44,11 @@ export const SagaViewToggle: React.FC<SagaViewToggleProps> = ({ value, onChange,
             className={cn(
               // Le pseudo-élément agrandit la zone tactile jusqu'à 48 px de haut
               // sans changer la taille dessinée.
-              'relative inline-flex items-center justify-center gap-2 font-semibold transition-[background-color,color,transform] duration-200 after:absolute after:inset-x-0 after:-inset-y-[5px] active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none',
+              'relative inline-flex items-center justify-center gap-2 font-semibold transition-[background-color,color,transform] duration-200 after:absolute after:inset-x-0 after:-inset-y-[5px] active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none',
               large
                 ? 'h-[38px] w-11 rounded-[10px] text-[14px] md:h-10 md:w-auto md:px-3.5'
                 : 'h-[38px] w-11 rounded-[7px] md:h-[34px] md:w-auto md:min-w-[38px] md:px-3',
-              active ? 'bg-white/[0.18] text-white' : 'text-white/70 hover:text-white',
+              active ? 'bg-red-600 text-white' : 'text-white/70 hover:text-white',
             )}
           >
             <Icon

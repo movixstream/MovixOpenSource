@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_favorites">Favorites</string>
+    <string name="library_watched">Watched</string>
+    <string name="library_empty_favorites">Add a favorite from a title\'s page, with the heart.</string>
+    <string name="library_empty_watched">Movies and shows you\'ve watched in full show up here.</string>
+    <string name="library_empty_list">This list is empty. Add a title from its page, with the “Lists” button.</string>
+    <string name="action_favorite_add">Favorite</string>
+    <string name="action_favorite_remove">Remove from favorites</string>
+    <string name="action_lists">Lists</string>
+    <string name="vote_like">Like</string>
+    <string name="vote_dislike">Dislike</string>
+    <string name="vote_account">Log in to vote.</string>
+    <string name="vote_failed">Your vote didn\'t go through. Try again.</string>
+
+    <string name="list_new">New list</string>
+    <string name="list_rename">Rename</string>
+    <string name="list_rename_title">Rename the list</string>
+    <string name="list_name">List name</string>
+    <string name="list_save">Save</string>
+    <string name="list_cancel">Cancel</string>
+    <string name="list_delete">Delete</string>
+    <string name="list_delete_title">Delete this list?</string>
+    <string name="list_delete_body">“%1$s” will be deleted everywhere.</string>
+    <string name="list_add_title">Add to a list</string>
+    <string name="list_done">Done</string>
+</resources>

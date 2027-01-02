@@ -75,7 +75,7 @@ class UpdateManager(
     private var checkJob: Job? = null
     private var installJob: Job? = null
 
-    /** Au démarrage : reprend le dernier manifeste connu, puis revérifie si 12 h sont passées. */
+    /** Au démarrage : reprend le dernier manifeste connu, puis revérifie si un jour est passé. */
     fun start() {
         scope.launch {
             store.read(KEY_MANIFEST)?.let(UpdateRules::parseManifest)?.let { cached ->

@@ -805,3 +805,13 @@ test('nouvel épisode sorti : la lecture de l’historique retire le « Vu » de
   assert.deepEqual(JSON.parse(file.watched_tv), []);
   assert.equal(file.watched_episodes_tv_1399, '{"S1E1":true}');
 });
+
+test('alerte ajoutée par le site alors que l’API avait laissé sa liste sous la même clé : les deux restent', async t => {
+  const f = await fixture(t, { episodeReleaseAlerts: '[{"id":1,"type":"movie"}]' }, { historyStore: recordingStore() });
+  const alert = { id: '7_s2_e3', showId: '7' };
+  const res = await f.request([{ op: 'objPatch', key: 'episodeReleaseAlerts', delta: { set: { '7_s2_e3': alert }, remove: ['0'] } }]);
+  assert.equal(res.statusCode, 200);
+  const saved = await f.read();
+  assert.deepEqual(JSON.parse(saved.episodeReleaseAlerts), { '7_s2_e3': alert });
+  assert.deepEqual(JSON.parse(saved.title_release_alerts), [{ id: 1, type: 'movie' }]);
+});

@@ -8,7 +8,7 @@
 
     <!-- Profile editor -->
     <string name="profiles_edit_title">Edit profile</string>
-    <string name="profiles_edit_body">Avatar, name and age limit. Changes also apply on the website and your other devices.</string>
+    <string name="profiles_edit_body">Avatar, name and age restriction. Changes also apply on the website and your other devices.</string>
     <string name="profiles_avatar_change">Change avatar</string>
     <string name="profiles_name_placeholder">Profile name</string>
     <string name="profiles_name_hint">Press OK to edit</string>
@@ -22,7 +22,7 @@
     <string name="profiles_delete_current">The profile in use can\'t be deleted: switch to another profile first.</string>
     <string name="profiles_delete_last">The account\'s last profile can\'t be deleted.</string>
     <string name="profiles_delete_title">Delete “%1$s”?</string>
-    <string name="profiles_delete_body">Its history, Continue watching and My list will be erased for good, on the TV and on the website. This can\'t be undone.</string>
+    <string name="profiles_delete_body">Its history, Continue watching and watchlist will be erased for good, on the TV and on the website. This can\'t be undone.</string>
     <string name="profiles_delete_keep">Keep profile</string>
     <string name="profiles_delete_confirm">Delete permanently</string>
     <string name="profiles_deleting">Deleting the profile…</string>

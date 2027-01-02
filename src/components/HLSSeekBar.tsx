@@ -248,7 +248,7 @@ export default function HLSSeekBar(props: HLSSeekBarProps) {
       // Le conteneur du lecteur lit les taps (pause, ±10 s) : pas sur la barre.
       onTouchStart={(e) => e.stopPropagation()}
     >
-      <div ref={trackRef} className="relative h-1.5 md:h-3 bg-gray-600/50 rounded-full">
+      <div ref={trackRef} className="relative h-1.5 md:h-3 bg-white/20 rounded-full">
         {/* Vague des moments les plus vus, posée sur le haut de la piste.
             Quatre calques du même tracé, du fond vers le dessus : la vague
             claire sur toute la durée, sa partie éclairée jusqu'à la souris,
@@ -287,7 +287,7 @@ export default function HLSSeekBar(props: HLSSeekBarProps) {
           </div>
         )}
         <div
-          className="absolute h-full bg-gray-600/50 rounded-full pointer-events-none"
+          className="absolute h-full bg-white/20 rounded-full pointer-events-none"
           style={{ width: `${bufferedPercent}%` }}
         />
         <div

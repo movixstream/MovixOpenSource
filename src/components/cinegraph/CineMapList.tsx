@@ -5,7 +5,7 @@ import type { MapViewProps } from './CineMapCanvas';
 import { MapCard, RootCard, ZoneHeader } from './cards';
 import { useMapFocus } from './highlight';
 import { useMediaQuery } from './useMediaQuery';
-import { ZONE_META } from './zones';
+import { ZONE_META } from './zoneMeta';
 
 /**
  * Vue « liste » (téléphone, tablette ou au choix) : les mêmes zones, empilées

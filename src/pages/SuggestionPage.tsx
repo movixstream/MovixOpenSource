@@ -1,8 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import { DETAILS_GRID } from '@/components/details/layout';
+import { formatRating } from '@/components/sagas/sagaFormat';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import axios from 'axios';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
+import { useAgeLimit } from '../hooks/useAgeUnrestricted';
+import { useAgeRestrictedContent } from '../hooks/useAgeRestrictedContent';
+import { filterContentByAge } from '../utils/contentAgeFilter';
 import { encodeId } from '../utils/idEncoder';
 import { ArrowLeft, Shuffle, ClipboardList, Sparkles, RefreshCw, ArrowRight, Star, Users, Calendar, Film, Tv, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getTmdbLanguage } from '../i18n';
@@ -39,24 +44,24 @@ const questions = [
     textKey: 'suggestionPage.q.genres',
     multiSelect: true,
     options: [
-      { value: 'action', labelKey: 'suggestionPage.q.genreAction', genres: [28] },
-      { value: 'adventure', labelKey: 'suggestionPage.q.genreAdventure', genres: [12] },
-      { value: 'animation', labelKey: 'suggestionPage.q.genreAnimation', genres: [16] },
-      { value: 'comedy', labelKey: 'suggestionPage.q.genreComedy', genres: [35] },
-      { value: 'crime', labelKey: 'suggestionPage.q.genreCrime', genres: [80] },
-      { value: 'documentary', labelKey: 'suggestionPage.q.genreDocumentary', genres: [99] },
-      { value: 'drama', labelKey: 'suggestionPage.q.genreDrama', genres: [18] },
-      { value: 'family', labelKey: 'suggestionPage.q.genreFamily', genres: [10751] },
-      { value: 'fantasy', labelKey: 'suggestionPage.q.genreFantasy', genres: [14] },
-      { value: 'history', labelKey: 'suggestionPage.q.genreHistory', genres: [36] },
-      { value: 'horror', labelKey: 'suggestionPage.q.genreHorror', genres: [27] },
-      { value: 'music', labelKey: 'suggestionPage.q.genreMusic', genres: [10402] },
-      { value: 'mystery', labelKey: 'suggestionPage.q.genreMystery', genres: [9648] },
-      { value: 'romance', labelKey: 'suggestionPage.q.genreRomance', genres: [10749] },
-      { value: 'scifi', labelKey: 'suggestionPage.q.genreScifi', genres: [878] },
-      { value: 'thriller', labelKey: 'suggestionPage.q.genreThriller', genres: [53] },
-      { value: 'war', labelKey: 'suggestionPage.q.genreWar', genres: [10752] },
-      { value: 'western', labelKey: 'suggestionPage.q.genreWestern', genres: [37] },
+      { value: 'action', labelKey: 'genres.id_28', genres: [28] },
+      { value: 'adventure', labelKey: 'genres.id_12', genres: [12] },
+      { value: 'animation', labelKey: 'genres.id_16', genres: [16] },
+      { value: 'comedy', labelKey: 'genres.id_35', genres: [35] },
+      { value: 'crime', labelKey: 'genres.id_80', genres: [80] },
+      { value: 'documentary', labelKey: 'genres.id_99', genres: [99] },
+      { value: 'drama', labelKey: 'genres.id_18', genres: [18] },
+      { value: 'family', labelKey: 'genres.id_10751', genres: [10751] },
+      { value: 'fantasy', labelKey: 'genres.id_14', genres: [14] },
+      { value: 'history', labelKey: 'genres.id_36', genres: [36] },
+      { value: 'horror', labelKey: 'genres.id_27', genres: [27] },
+      { value: 'music', labelKey: 'genres.id_10402', genres: [10402] },
+      { value: 'mystery', labelKey: 'genres.id_9648', genres: [9648] },
+      { value: 'romance', labelKey: 'genres.id_10749', genres: [10749] },
+      { value: 'scifi', labelKey: 'genres.id_878', genres: [878] },
+      { value: 'thriller', labelKey: 'genres.id_53', genres: [53] },
+      { value: 'war', labelKey: 'genres.id_10752', genres: [10752] },
+      { value: 'western', labelKey: 'genres.id_37', genres: [37] },
     ],
   },
   {
@@ -100,7 +105,11 @@ const SuggestionPage: React.FC = () => {
   const [mode, setMode] = useState<'initial' | 'random' | 'questionnaire'>('initial');
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<Record<string, any>>({});
-  const [suggestion, setSuggestion] = useState<any>(null);
+  const ageRestriction = useAgeLimit();
+  const [picked, setSuggestion] = useState<any>(null);
+  // Revérifié si la limite du profil change, page ouverte.
+  const pickedList = useMemo(() => (picked ? [picked] : []), [picked]);
+  const suggestion = useAgeRestrictedContent<any>(pickedList).items[0] ?? null;
   const [loading, setLoading] = useState(false);
   // We'll fetch genres for the UI display
   const [, setGenreCache] = useState<Record<number, string>>({});
@@ -194,6 +203,10 @@ const SuggestionPage: React.FC = () => {
     return true;
   };
 
+  /** Titres permis par la limite d'âge du profil. */
+  const allowedTitles = (titles: any[], mediaType: 'movie' | 'tv') =>
+    filterContentByAge(titles, ageRestriction, (title) => ({ ...title, media_type: mediaType }));
+
   const fetchRandomSuggestion = async (isTV = false) => {
     setLoading(true);
     try {
@@ -214,7 +227,7 @@ const SuggestionPage: React.FC = () => {
         );
         
         // Filtrer les résultats pour ne garder que les contenus valides
-        const validResults = response.data.results.filter(isValidContent);
+        const validResults = await allowedTitles(response.data.results.filter(isValidContent), mediaType);
         
         if (validResults.length > 0) {
           // Get a random item from filtered results
@@ -253,9 +266,10 @@ const SuggestionPage: React.FC = () => {
           `https://api.themoviedb.org/3/${mediaType}/top_rated?api_key=${API_KEY}&language=${getTmdbLanguage()}&page=1`
         );
         
-        if (fallbackResponse.data.results.length > 0) {
-          const randomIndex = Math.floor(Math.random() * Math.min(10, fallbackResponse.data.results.length));
-          const randomItem = fallbackResponse.data.results[randomIndex];
+        const bestRated = await allowedTitles(fallbackResponse.data.results, mediaType);
+        if (bestRated.length > 0) {
+          const randomIndex = Math.floor(Math.random() * Math.min(10, bestRated.length));
+          const randomItem = bestRated[randomIndex];
           
           const detailsResponse = await axios.get(
             `https://api.themoviedb.org/3/${mediaType}/${randomItem.id}?api_key=${API_KEY}&language=${getTmdbLanguage()}`
@@ -353,7 +367,7 @@ const SuggestionPage: React.FC = () => {
         );
         
         // Filtrer les résultats pour ne garder que les contenus valides
-        const validResults = response.data.results.filter(isValidContent);
+        const validResults = await allowedTitles(response.data.results.filter(isValidContent), mediaType);
         
         if (validResults.length > 0) {
           // Pick a random result from filtered results
@@ -394,7 +408,7 @@ const SuggestionPage: React.FC = () => {
             `https://api.themoviedb.org/3/discover/${mediaType}?api_key=${API_KEY}&language=${getTmdbLanguage()}&sort_by=popularity.desc&include_adult=false&vote_count.gte=100&with_genres=${singleGenre}&page=1${runtimeFilter}${yearFilter}`
           );
           
-          const validResults = singleGenreResponse.data.results.filter(isValidContent);
+          const validResults = await allowedTitles(singleGenreResponse.data.results.filter(isValidContent), mediaType);
           
           if (validResults.length > 0) {
             const randomIndex = Math.floor(Math.random() * validResults.length);
@@ -518,8 +532,8 @@ const SuggestionPage: React.FC = () => {
   };
 
   return (
-    <SquareBackground squareSize={48} borderColor="rgba(168, 85, 247, 0.15)" className="min-h-screen bg-black text-white">
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10 h-full overflow-y-auto">
+    <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.15)" className="min-h-screen bg-black text-white">
+      <div className={`${DETAILS_GRID} py-8 sm:py-12 relative z-10 h-full overflow-y-auto`}>
         {/* Back Button */}
         <Link to="/" className="inline-flex items-center text-white/50 hover:text-white transition-colors mb-8 group/icon">
           <ArrowLeft className="w-5 h-5 mr-2 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
@@ -533,12 +547,12 @@ const SuggestionPage: React.FC = () => {
             animate={{ opacity: 1, scale: 1 }}
             className="mb-6 relative"
           >
-            <div className="inline-flex items-center justify-center p-3 bg-purple-500/10 rounded-full mb-4 ring-1 ring-purple-500/50">
-              <Sparkles className="w-8 h-8 text-purple-500" />
+            <div className="inline-flex items-center justify-center p-3 bg-white/10 rounded-full mb-4 ring-1 ring-white/20">
+              <Sparkles className="w-8 h-8 text-red-500" />
             </div>
-            <h1 className="text-4xl md:text-6xl font-black tracking-tight mb-4">
-              <ShinyText text={t('suggestionPage.findYourNext')} speed={3} color="#ffffff" shineColor="#a855f7" className="block" />
-              <ShinyText text={t('suggestionPage.obsession')} speed={2} color="#a855f7" shineColor="#ffffff" className="block mt-2" />
+            <h1 className="text-3xl font-bold tracking-tight mb-4">
+              <ShinyText text={t('suggestionPage.findYourNext')} speed={3} color="#ffffff" shineColor="#ef4444" className="block" />
+              <ShinyText text={t('suggestionPage.obsession')} speed={2} color="#ef4444" shineColor="#ffffff" className="block mt-2" />
             </h1>
             <BlurText
               text={t('suggestionPage.letUsGuide')}
@@ -556,7 +570,7 @@ const SuggestionPage: React.FC = () => {
             className="max-w-2xl mx-auto"
           >
             <AnimatedBorderCard
-              highlightColor="168 85 247"
+              highlightColor="220 38 38"
               backgroundColor="10 10 10"
               className="p-6 sm:p-8 text-center space-y-6 backdrop-blur-sm"
             >
@@ -575,7 +589,7 @@ const SuggestionPage: React.FC = () => {
                     onClick={() => handleModeSelect('random')}
                   >
                     <div className="flex flex-col items-center gap-3">
-                      <div className="p-3 rounded-lg bg-red-500/10">
+                      <div className="p-3 rounded-lg bg-white/10">
                         <Shuffle className="w-8 h-8 text-red-500" />
                       </div>
                       <ShinyText text={t('suggestionPage.randomMode')} speed={2} color="#ef4444" shineColor="#ffffff" className="text-lg font-bold" />
@@ -586,16 +600,16 @@ const SuggestionPage: React.FC = () => {
                 
                 <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
                   <AnimatedBorderCard
-                    highlightColor="59 130 246"
+                    highlightColor="220 38 38"
                     backgroundColor="15 15 15"
                     className="p-5 cursor-pointer h-full"
                     onClick={() => handleModeSelect('questionnaire')}
                   >
                     <div className="flex flex-col items-center gap-3">
-                      <div className="p-3 rounded-lg bg-blue-500/10">
-                        <ClipboardList className="w-8 h-8 text-blue-500" />
+                      <div className="p-3 rounded-lg bg-white/10">
+                        <ClipboardList className="w-8 h-8 text-red-500" />
                       </div>
-                      <ShinyText text={t('suggestionPage.questionnaire')} speed={2} color="#3b82f6" shineColor="#ffffff" className="text-lg font-bold" />
+                      <ShinyText text={t('suggestionPage.questionnaire')} speed={2} color="#ef4444" shineColor="#ffffff" className="text-lg font-bold" />
                       <p className="text-sm text-white/50">{t('suggestionPage.answerQuestions')}</p>
                     </div>
                   </AnimatedBorderCard>
@@ -615,7 +629,7 @@ const SuggestionPage: React.FC = () => {
             className="max-w-3xl mx-auto"
           >
             <AnimatedBorderCard
-              highlightColor="59 130 246"
+              highlightColor="220 38 38"
               backgroundColor="10 10 10"
               className="p-6 sm:p-8 backdrop-blur-sm"
             >
@@ -633,9 +647,9 @@ const SuggestionPage: React.FC = () => {
                       }}
                       className={`h-2 rounded-full cursor-pointer transition-all duration-300 ${
                         currentQuestion === index 
-                          ? 'bg-blue-500 w-8' 
+                          ? 'bg-red-600 w-8' 
                           : index < currentQuestion 
-                            ? 'bg-blue-700 w-2 hover:bg-blue-600' 
+                            ? 'bg-white/30 w-2 hover:bg-white/50' 
                             : 'bg-white/20 w-2'
                       }`}
                     />
@@ -668,13 +682,13 @@ const SuggestionPage: React.FC = () => {
                       whileTap={{ scale: 0.98 }}
                       className={`relative p-4 rounded-xl text-left transition-all duration-200 border ${
                         isSelected 
-                          ? 'bg-blue-500/20 border-blue-500 text-white' 
+                          ? 'bg-red-600 border-red-600 text-white' 
                           : 'bg-white/5 border-white/10 hover:border-white/30 text-white/80 hover:text-white'
                       }`}
                       onClick={() => handleAnswerSelect(currentQuestionData.id, option)}
                     >
                       {currentQuestionData.multiSelect && isSelected && (
-                        <div className="absolute top-2 right-2 w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
+                        <div className="absolute top-2 right-2 w-5 h-5 bg-red-600 rounded-full flex items-center justify-center">
                           <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
                             <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                           </svg>
@@ -718,7 +732,7 @@ const SuggestionPage: React.FC = () => {
                     return (
                       <Button
                         onClick={goToNextQuestion}
-                        className="bg-blue-600 hover:bg-blue-700 text-white px-6"
+                        className="bg-red-600 hover:bg-red-700 text-white px-6"
                       >
                         {t('common.next')}
                         <ChevronRight className="h-4 w-4 ml-1" />
@@ -728,7 +742,7 @@ const SuggestionPage: React.FC = () => {
                     return (
                       <Button
                         onClick={goToNextQuestion}
-                        className="bg-green-600 hover:bg-green-700 text-white px-6"
+                        className="bg-red-600 hover:bg-red-700 text-white px-6"
                       >
                         <Sparkles className="h-4 w-4 mr-2" />
                         {t('suggestionPage.getSuggestion')}
@@ -753,12 +767,12 @@ const SuggestionPage: React.FC = () => {
                   réappliqué à 60fps derrière un spinner est particulièrement coûteux. */}
               <div
                 className="absolute inset-0 rounded-full pointer-events-none scale-150"
-                style={{ background: 'radial-gradient(circle, rgba(168, 85, 247, 0.45) 0%, transparent 70%)' }}
+                style={{ background: 'radial-gradient(circle, rgba(220, 38, 38, 0.45) 0%, transparent 70%)' }}
               />
               <motion.div
                 animate={{ rotate: 360 }}
                 transition={{ repeat: Infinity, duration: 1.5, ease: 'linear' }}
-                className="relative w-16 h-16 border-3 border-purple-500/30 border-t-purple-500 rounded-full"
+                className="relative w-16 h-16 border-3 border-white/20 border-t-red-600 rounded-full"
               />
             </div>
             <BlurText
@@ -770,7 +784,7 @@ const SuggestionPage: React.FC = () => {
               initial={{ width: 0 }}
               animate={{ width: '100%' }}
               transition={{ duration: 2, ease: 'easeInOut' }}
-              className="h-1 bg-gradient-to-r from-purple-500 via-pink-500 to-purple-500 rounded-full mt-6 max-w-xs"
+              className="h-1 bg-gradient-to-r from-red-600 via-red-400 to-red-700 rounded-full mt-6 max-w-xs"
             />
           </motion.div>
         )}
@@ -783,7 +797,7 @@ const SuggestionPage: React.FC = () => {
             className="max-w-4xl mx-auto"
           >
             <AnimatedBorderCard
-              highlightColor="168 85 247"
+              highlightColor="220 38 38"
               backgroundColor="10 10 10"
               className="p-6 sm:p-8 backdrop-blur-sm"
             >
@@ -806,12 +820,12 @@ const SuggestionPage: React.FC = () => {
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/70 backdrop-blur-sm text-sm font-medium">
                         {suggestion.media_type === 'movie' ? (
                           <>
-                            <Film className="w-4 h-4 text-purple-400" />
+                            <Film className="w-4 h-4 text-red-400" />
                             <span className="text-white">{t('common.film')}</span>
                           </>
                         ) : (
                           <>
-                            <Tv className="w-4 h-4 text-purple-400" />
+                            <Tv className="w-4 h-4 text-red-400" />
                             <span className="text-white">{t('common.tvSeries')}</span>
                           </>
                         )}
@@ -831,7 +845,7 @@ const SuggestionPage: React.FC = () => {
                       text={suggestion.title || suggestion.name}
                       speed={3}
                       color="#ffffff"
-                      shineColor="#a855f7"
+                      shineColor="#ef4444"
                       className="text-2xl sm:text-3xl md:text-4xl font-bold mb-4"
                     />
                   </motion.div>
@@ -877,21 +891,21 @@ const SuggestionPage: React.FC = () => {
                     {suggestion.vote_average > 0 && (
                       <div className="flex items-center gap-2 bg-white/5 rounded-lg px-3 py-2">
                         <Star className="h-5 w-5 text-yellow-500 fill-yellow-500" />
-                        <span className="font-bold text-white">{suggestion.vote_average.toFixed(1)}</span>
+                        <span className="font-bold text-white">{formatRating(suggestion.vote_average, i18n.language)}</span>
                         <span className="text-white/50">/ 10</span>
                       </div>
                     )}
                     
                     {suggestion.vote_count > 0 && (
                       <div className="flex items-center gap-2 bg-white/5 rounded-lg px-3 py-2">
-                        <Users className="h-5 w-5 text-purple-400" />
+                        <Users className="h-5 w-5 text-red-400" />
                         <span className="text-white/80">{suggestion.vote_count.toLocaleString()} votes</span>
                       </div>
                     )}
                     
                     {(suggestion.release_date || suggestion.first_air_date) && (
                       <div className="flex items-center gap-2 bg-white/5 rounded-lg px-3 py-2">
-                        <Calendar className="h-5 w-5 text-purple-400" />
+                        <Calendar className="h-5 w-5 text-red-400" />
                         <span className="text-white/80">
                           {new Date(suggestion.release_date || suggestion.first_air_date).toLocaleDateString(i18n.language, {
                             year: 'numeric',
@@ -911,7 +925,7 @@ const SuggestionPage: React.FC = () => {
                     className="mt-auto flex flex-wrap gap-3"
                   >
                     <Link to={suggestion.media_type === 'movie' ? `/movie/${encodeId(suggestion.id)}` : `/tv/${encodeId(suggestion.id)}`}>
-                      <Button className="bg-purple-600 hover:bg-purple-700 text-white px-6 h-11">
+                      <Button className="bg-red-600 hover:bg-red-700 text-white px-6 h-11">
                         {t('suggestionPage.viewDetails')}
                         <ArrowRight className="h-4 w-4 ml-2" />
                       </Button>

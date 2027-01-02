@@ -178,7 +178,7 @@ export const DETAILS_IMAGE_EDGE =
 
 /** Survol, appui et transitions communs (200 ms, coupés si l'utilisateur réduit les animations). */
 export const DETAILS_PRESS =
-  'transition-[transform,background-color,border-color,color,opacity] duration-200 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100';
+  'transition-[transform,background-color,border-color,color,opacity] duration-200 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100';
 
 /**
  * Rangée qui défile à l'horizontale sous 768 px et va jusqu'au bord droit de

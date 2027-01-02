@@ -89,6 +89,7 @@ Les annonces des projets passent par l’espace Matrix [#groupe-ix:matrix.org](<
 | --- | --- | --- |
 | `src/` | Frontend Vite + React + TypeScript | [Frontend](src/README.md) |
 | `Dockerfile` + `server/` | Build et hébergement du frontend avec Hono | [Déploiement Docker](docs/deployment-docker.md) |
+| `tests/fixtures/` | Cas de test partagés entre les applis | [Règles communes](tests/fixtures/README.md) |
 | `cloudflare-cache-rules.json` | Cache Cloudflare des miroirs frontend | [Règles de cache](#cache-cloudflare-du-frontend) |
 | `API/Mainapi/` | Backend principal clusterisé | [Main API](API/Mainapi/README.md) |
 | `API/watchpartyAPI/` | Service temps réel WatchParty | [WatchParty API](API/watchpartyAPI/README.md) |

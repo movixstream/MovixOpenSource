@@ -68,8 +68,8 @@ const AlertButton: React.FC<AlertButtonProps> = ({
         onClick={handleButtonClick}
         className={`p-2 rounded transition-colors ${
           hasAlert 
-            ? 'text-yellow-500 hover:text-yellow-400 hover:bg-yellow-500/10' 
-            : 'text-gray-400 hover:text-yellow-500 hover:bg-gray-800'
+            ? 'text-red-500 hover:text-red-400 hover:bg-white/10' 
+            : 'text-gray-400 hover:text-white hover:bg-white/10'
         } ${className}`}
         title={hasAlert ? t('alerts.removeAlert') : t('alerts.createAlert')}
         whileHover={{ scale: 1.1 }}

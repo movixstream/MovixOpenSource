@@ -35,7 +35,7 @@ export default function DeleteTitleDialog({ open, title, busy, onCancel, onConfi
       }}
     >
       <DialogContent
-        className="max-w-md border-0 bg-gray-900 backdrop-blur-none"
+        className="max-w-md border-0 bg-gray-800 backdrop-blur-none"
         onOpenAutoFocus={(event) => {
           // Action définitive : le focus part sur « Annuler », pas sur « Supprimer ».
           event.preventDefault();
@@ -48,8 +48,8 @@ export default function DeleteTitleDialog({ open, title, busy, onCancel, onConfi
       >
         <DialogHeader>
           <DialogTitle className="flex items-start gap-3 pr-6">
-            <span className="shrink-0 rounded-full bg-red-500/15 p-2 ring-1 ring-red-500/30">
-              <AlertTriangle className="h-5 w-5 text-red-400" aria-hidden="true" />
+            <span className="shrink-0 rounded-full bg-white/10 p-2">
+              <AlertTriangle className="h-5 w-5 text-gray-300" aria-hidden="true" />
             </span>
             <span className="pt-1.5">
               {t('profilePage.history.delete.title', { title, defaultValue: 'Supprimer « {{title}} » de l’historique ?' })}
@@ -63,7 +63,7 @@ export default function DeleteTitleDialog({ open, title, busy, onCancel, onConfi
           <Button ref={cancelRef} variant="secondary" onClick={busy ? undefined : onCancel} aria-disabled={busy || undefined}>
             {t('profilePage.history.delete.cancel', 'Annuler')}
           </Button>
-          <Button variant="primary" onClick={onConfirm} pending={busy}>
+          <Button variant="default" onClick={onConfirm} pending={busy}>
             {t('profilePage.history.delete.confirm', 'Supprimer')}
           </Button>
         </div>

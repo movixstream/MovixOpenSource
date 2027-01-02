@@ -554,6 +554,8 @@ app.use('/api', require('./routes/referral').router);
 app.use('/api', require('./routes/heroPromos').router);
 // « Moments les plus vus » du lecteur : /api/watch-heat/*.
 app.use('/api', require('./routes/watchHeat'));
+// Titres proposés dès le début d'un mot : /api/title-suggestions.
+app.use('/api', require('./routes/titleSuggestions'));
 app.use('/api/darkiworld', darkiworldRouter);
 app.use('/api/drama', voirdramaRouter);
 app.use('/api/ftv', francetvRouter);

@@ -14,6 +14,8 @@ type Answer = { status: number; data?: unknown } | Error | (() => Promise<{ stat
 
 // `response` sert aux deux méthodes ; `deleteResponse` remplace celle du DELETE.
 function loadService(storage: Record<string, string>, response: Answer = { status: 200, data: { items: [], complete: true } }, deleteResponse?: Answer) {
+  // `LOGGED_IN` est partagé : chaque service écrit dans sa copie.
+  if (Object.isFrozen(storage)) storage = { ...storage };
   const calls: Call[] = [];
   const answer = async (value: Answer) => {
     if (value instanceof Error) throw value;
@@ -29,7 +31,10 @@ function loadService(storage: Record<string, string>, response: Answer = { statu
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   }).outputText;
   const exports = {};
-  const localStorage = { getItem: (key: string) => (key in storage ? storage[key] : null) };
+  const localStorage = {
+    getItem: (key: string) => (key in storage ? storage[key] : null),
+    setItem: (key: string, value: string) => { storage[key] = value; },
+  };
   const failureSource = readFileSync(new URL('../src/utils/requestFailure.ts', import.meta.url), 'utf8');
   const failureJs = ts.transpileModule(failureSource, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -45,7 +50,7 @@ function loadService(storage: Record<string, string>, response: Answer = { statu
   return { service: exports as Service, calls };
 }
 
-const LOGGED_IN = { auth_token: 'jeton', selected_profile_id: 'profil-1' };
+const LOGGED_IN = Object.freeze({ auth_token: 'jeton', selected_profile_id: 'profil-1' });
 
 function continueItem(overrides: Partial<ContinueItem> = {}): ContinueItem {
   return {
@@ -184,6 +189,15 @@ test('un titre retiré ne revient pas dans la liste du serveur, même si le DELE
   await service.hideContinueWatching('tv', 1399);
   const result = await service.fetchContinueWatching('fr-FR');
   assert.deepEqual(result?.map((item) => item.tmdbId), [550]);
+});
+
+test('un titre retiré ne revient pas après un rechargement ; l’autre profil le garde', async () => {
+  const storage: Record<string, string> = { ...LOGGED_IN };
+  const answer = { status: 200, data: { items: [continueItem()], complete: true } };
+  await loadService(storage, answer, new Error('429')).service.hideContinueWatching('tv', 1399);
+  assert.deepEqual(await loadService(storage, answer).service.fetchContinueWatching('fr-FR'), []);
+  storage.selected_profile_id = 'profil-2';
+  assert.equal((await loadService(storage, answer).service.fetchContinueWatching('fr-FR'))?.length, 1);
 });
 
 test('un titre retiré puis relancé plus tard revient', async () => {
@@ -612,4 +626,32 @@ test('hideContinueWatching invité → false sans requête, erreur → false', a
   assert.equal(guest.calls.length, 0);
   const failing = loadService(LOGGED_IN, new Error('réseau'));
   assert.equal(await failing.service.hideContinueWatching('movie', 1), false);
+});
+
+test('serveur muet : la dernière bonne rangée reste, pour ce profil et cette langue', async () => {
+  const storage: Record<string, string> = { ...LOGGED_IN };
+  let up = true;
+  const { service } = loadService(storage, async () => {
+    if (!up) throw new Error('réseau');
+    return { status: 200, data: { items: [continueItem()], complete: true } };
+  });
+  assert.equal(service.lastContinueRow('fr-FR'), null);
+  await service.fetchContinueWatching('fr-FR');
+  up = false;
+  assert.equal(await service.fetchContinueWatching('fr-FR'), null);
+  assert.deepEqual(service.lastContinueRow('fr-FR')?.items, [continueItem()]);
+  assert.equal(service.lastContinueRow('en-US'), null);
+  storage.selected_profile_id = 'profil-2';
+  assert.equal(service.lastContinueRow('fr-FR'), null);
+  storage.selected_profile_id = 'profil-1';
+  storage.settings_disable_history = 'true';
+  assert.equal(service.lastContinueRow('fr-FR'), null);
+});
+
+test('un titre lu pendant la panne passe devant la dernière bonne rangée, sans doublon', () => {
+  const { service } = loadService(LOGGED_IN);
+  const card = (id: number, lastAccessed: string) => ({ id, media_type: 'movie', lastAccessed });
+  const row = [card(1, '2026-10-16T10:00:00.000Z'), card(2, '2026-10-15T10:00:00.000Z')];
+  const local = [card(2, '2026-10-16T12:00:00.000Z'), card(3, '2026-10-01T10:00:00.000Z')];
+  assert.deepEqual(service.mergeRecentLocal(row, '2026-10-16T11:00:00.000Z', local), [local[0], row[0]]);
 });

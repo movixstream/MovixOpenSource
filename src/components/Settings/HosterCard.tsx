@@ -39,7 +39,7 @@ export const HosterCard: React.FC<HosterCardProps> = ({
   const label = customLabel ?? HOSTER_LABELS[id as keyof typeof HOSTER_LABELS] ?? id;
   return (
     <div
-      className={`flex items-center justify-between gap-2 rounded-md border border-neutral-800 bg-neutral-900/50 px-3 py-2 ${
+      className={`flex items-center justify-between gap-2 rounded-md border border-white/10 bg-white/5 px-3 py-2 ${
         isDisabledInExtractors ? 'opacity-50' : ''
       }`}
     >
@@ -47,7 +47,7 @@ export const HosterCard: React.FC<HosterCardProps> = ({
         <span className="font-medium text-white truncate">{label}</span>
         {isCustom && (
           <span
-            className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30"
+            className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/80 border border-white/20"
             title={t('settings.sourcePriority.customHosterBadgeIframeTitle')}
           >
             [{t('settings.sourcePriority.customHosterBadgeIframe')}]
@@ -65,7 +65,7 @@ export const HosterCard: React.FC<HosterCardProps> = ({
           <button
             type="button"
             onClick={onGoToExtractors}
-            className="text-xs text-neutral-500 underline hover:text-neutral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 rounded"
+            className="text-xs text-gray-500 underline hover:text-gray-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded"
           >
             {t('settings.sourcePriority.hosterDisabledInExtractors')}
           </button>

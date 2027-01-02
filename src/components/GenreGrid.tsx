@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useRef, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -5,39 +6,8 @@ import axios from 'axios';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { getTmdbLanguage } from '../i18n';
+import { genreName } from '@/utils/genreNames';
 import { genreSearchHref } from '@/utils/genreSearchLink';
-
-// Genre IDs from TMDB
-const GENRES: Record<number, string> = {
-  28: 'Action',
-  12: 'Aventure',
-  16: 'Animation',
-  35: 'Comédie',
-  80: 'Crime',
-  99: 'Documentaires',
-  18: 'Drame',
-  10751: 'Famille',
-  14: 'Fantastique',
-  36: 'Histoire',
-  27: 'Horreur',
-  10402: 'Musique',
-  9648: 'Mystère',
-  10749: 'Romance',
-  878: 'Science-Fiction',
-  10770: 'Téléfilm',
-  53: 'Thriller',
-  10752: 'Guerre',
-  37: 'Western',
-  // TV specific genres
-  10759: 'Action & Aventure',
-  10762: 'Enfants',
-  10763: 'Actualités',
-  10764: 'Téléréalité',
-  10765: 'Science-Fiction & Fantastique',
-  10766: 'Feuilleton',
-  10767: 'Talk-show',
-  10768: 'Guerre & Politique'
-};
 
 // Genres à afficher (sélection fixe correspondant à l'image de référence)
 const MOVIE_GRID_GENRES = [28, 12, 16, 35, 99, 18, 27, 10749, 878, 53, 14, 37, 80, 10752];
@@ -318,13 +288,13 @@ const GenreGrid: React.FC<GenreGridProps> = ({
               {loading ? (
                 <div className="w-full h-full bg-gray-800">
                   <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+                    <Spinner className="py-0" />
                   </div>
                 </div>
               ) : (
                 <motion.img 
                   src={getGenreImageUrl(genreId)} 
-                  alt={GENRES[genreId]}
+                  alt={genreName(t, genreId)}
                   className="w-full h-full object-cover"
                   initial={{ scale: 1 }}
                   animate={{ 
@@ -390,7 +360,7 @@ const GenreGrid: React.FC<GenreGridProps> = ({
                     textShadow: selectedGenreId === genreId ? "0 0 10px rgba(255,255,255,0.8)" : "none"
                   }}
                 >
-                  {GENRES[genreId]}
+                  {genreName(t, genreId)}
                 </motion.h3>
               </div>
             </motion.div>

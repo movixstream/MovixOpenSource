@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { onKeys } from '../lib/focus';
+import { tmdbLang, uiLang } from '../lib/i18n';
 import * as nav from '../lib/nav';
 import { ROWS } from '../lib/rows';
 import { prefs, useStore } from '../lib/store';
@@ -10,7 +11,9 @@ import { bgImage } from '../ui/parts';
 const SLIDE = 8000;
 let last = Date.now();
 ['keydown', 'mousemove', 'click'].forEach((name) => window.addEventListener(name, () => (last = Date.now()), true));
-const busy = () => document.hidden || nav.routes().some((r) => r.name === 'player' || r.name === 'trailer');
+/** Écrans qui lisent une vidéo. */
+export const PLAYING = ['player', 'trailer', 'channel'];
+const busy = () => document.hidden || nav.routes().some((r) => PLAYING.indexOf(r.name) >= 0);
 
 const Show = () => {
   const [items, setItems] = useState<Item[]>([]);
@@ -45,13 +48,12 @@ const Show = () => {
   }, [items, n]);
   // La précédente reste dessous pendant le fondu.
   const shown = items.length ? (n ? [n - 1, n] : [0]) : [];
-  const two = (x: number) => String(x).padStart(2, '0');
   return (
     <div class="saver">
       {shown.map((k) => (
         <div class="sl" key={k} style={{ ...bgImage(image(items[k % items.length].backdrop, 'w1280')), transformOrigin: k % 2 ? '70% 60%' : '30% 40%' }} />
       ))}
-      <div class="hh ck">{`${two(time.getHours())}:${two(time.getMinutes())}`}</div>
+      <div class="hh ck">{time.toLocaleTimeString(tmdbLang(), { hour: uiLang() === 'fr' ? '2-digit' : 'numeric', minute: '2-digit' })}</div>
       {items.length > 0 && <h1 class="hh nm clamp two">{items[n % items.length].title}</h1>}
       <img src={wordmark} />
     </div>

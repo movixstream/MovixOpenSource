@@ -23,7 +23,7 @@ export function PersonDetailsSkeleton() {
       <section className="relative md:flex md:min-h-[560px] md:items-end xl:min-h-[680px] min-[1440px]:min-h-[760px] 2xl:min-h-[820px] min-[1700px]:min-h-[900px]">
         <div className={cn(DETAILS_GRID, 'relative w-full md:pb-9 md:pt-[120px]')}>
           <div className="flex min-h-[520px] flex-col justify-end gap-3 pb-0.5 pt-20 md:min-h-0 md:max-w-[680px] md:gap-[18px] md:p-0 2xl:gap-[22px]">
-            <Bone className="aspect-[4/5] w-[104px] md:w-[160px] 2xl:w-[184px]" radius="!rounded-2xl" />
+            <Bone className="aspect-[4/5] w-[104px] md:w-[160px] 2xl:w-[184px]" radius="!rounded-xl" />
             <div className="flex gap-1.5 md:gap-2">
               <Bone className="h-[26px] w-[74px] md:h-7 md:w-[84px]" radius="!rounded-full" />
               <Bone className="h-[26px] w-[56px] md:h-7 md:w-[64px]" radius="!rounded-full" />

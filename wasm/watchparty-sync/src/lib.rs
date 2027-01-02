@@ -7,8 +7,8 @@ use wasm_bindgen::prelude::*;
 //
 // Fluide (`pro`) : la lecture n'est jamais coupée ni sautée à cause des autres.
 // Sous la zone morte, rien ; au-delà, la vitesse corrige en douceur jusqu'à
-// revenir sous le seuil de fin. Trop loin, plus de correction : la personne
-// choisit de rejoindre le salon.
+// revenir sous le seuil de fin. Trop loin, la personne peut aussi choisir de
+// rejoindre le salon.
 const FLUID_DEAD_ZONE_SECONDS: f64 = 0.5;
 const FLUID_SETTLE_SECONDS: f64 = 0.1;
 const FLUID_GAIN: f64 = 0.06;
@@ -63,7 +63,7 @@ enum Zone {
     Behind,
     /// Synchro : trop en avance, il attend le salon sur place.
     Ahead,
-    /// Fluide : trop loin pour corriger, la personne choisit de rejoindre.
+    /// Fluide : loin du salon, la vitesse corrige et la personne peut rejoindre.
     Away,
 }
 
@@ -98,11 +98,9 @@ fn decide(mode: &str, drift: f64, room_playing: bool, local_playing: bool, corre
         return Verdict { zone, rate, correcting: false };
     }
 
-    if abs_drift >= FLUID_AWAY_SECONDS {
-        return Verdict { zone: Zone::Away, rate: 1.0, correcting: false };
-    }
+    let far = if abs_drift >= FLUID_AWAY_SECONDS { Zone::Away } else { Zone::Rate };
     if !moving {
-        let zone = if abs_drift < FLUID_DEAD_ZONE_SECONDS { Zone::Sync } else { Zone::Rate };
+        let zone = if abs_drift < FLUID_DEAD_ZONE_SECONDS { Zone::Sync } else { far };
         return Verdict { zone, rate: 1.0, correcting: false };
     }
     let correcting = abs_drift >= FLUID_DEAD_ZONE_SECONDS || (correcting && abs_drift >= FLUID_SETTLE_SECONDS);
@@ -110,7 +108,7 @@ fn decide(mode: &str, drift: f64, room_playing: bool, local_playing: bool, corre
         return Verdict { zone: Zone::Sync, rate: 1.0, correcting: false };
     }
     Verdict {
-        zone: Zone::Rate,
+        zone: far,
         rate: clamp_rate(1.0 + drift * FLUID_GAIN, FLUID_MAX_RATE_DELTA),
         correcting: true,
     }

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import { checkVipStatus } from '../utils/vipUtils';
+import { checkVipStatus, parseVipExpiry } from '../utils/vipUtils';
 import i18n from '../i18n';
 
 interface AuthContextType {
@@ -8,8 +8,6 @@ interface AuthContextType {
   error: string | null;
   checkAccessCode: (code: string, alreadyAuthenticated?: boolean) => Promise<boolean>;
   logout: () => void;
-  lastAttempt: number | null;
-  remainingTime: number;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -26,30 +24,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [lastAttempt, setLastAttempt] = useState<number | null>(null);
-  const [remainingTime, setRemainingTime] = useState(0);
-
-  const updateRemainingTime = useCallback(() => {
-    if (!lastAttempt) return 0;
-    const elapsed = Date.now() - lastAttempt;
-    const remaining = Math.max(0, 30 - Math.floor(elapsed / 1000));
-    setRemainingTime(remaining);
-    return remaining;
-  }, [lastAttempt]);
-
-  useEffect(() => {
-    if (!lastAttempt) return;
-    
-    const interval = setInterval(() => {
-      const remaining = updateRemainingTime();
-      if (remaining === 0) {
-        setLastAttempt(null);
-        clearInterval(interval);
-      }
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [lastAttempt, updateRemainingTime]);
 
   useEffect(() => {
     const checkStoredAuth = async () => {
@@ -136,19 +110,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const checkAccessCode = useCallback(async (code: string, _alreadyAuthenticated = false): Promise<boolean> => {
-    // Vérifier si on doit attendre avant de réessayer
-    if (lastAttempt) {
-      const elapsed = Date.now() - lastAttempt;
-      if (elapsed < 30000) {
-        const remaining = Math.ceil((30000 - elapsed) / 1000);
-        setError(i18n.t('auth.errors.rateLimited', { remaining }));
-        return false;
-      }
-    }
-
-    // Toujours définir lastAttempt au début pour imposer le cooldown de 30 secondes
-    setLastAttempt(Date.now());
-
     try {
       setError(null);
       
@@ -172,8 +133,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.setItem('access_code', savedKey);
         const rawExpires = data.data.expiresAt;
         if (rawExpires) {
-          const d = new Date(typeof rawExpires === 'number' ? rawExpires : rawExpires);
-          localStorage.setItem('access_code_expires', isNaN(d.getTime()) ? 'never' : d.toISOString());
+          localStorage.setItem('access_code_expires', parseVipExpiry(rawExpires)?.toISOString() ?? 'never');
         } else {
           localStorage.setItem('access_code_expires', 'never');
         }
@@ -211,7 +171,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setError(i18n.t('auth.errors.connectionError'));
       return false;
     }
-  }, [lastAttempt]);
+  }, []);
 
   const logout = useCallback(() => {
     // When logging out, we still preserve the 'auth' key in localStorage per user request.
@@ -221,19 +181,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Memoize the context value so the 4 consumers (incl. ProtectedRoute, which
   // wraps several routes) only re-render when the auth state actually changes,
-  // not on every parent render. Previously the bare `{...}` literal was a fresh
-  // object identity per render — particularly painful during the 1s cooldown
-  // tick where the 1s interval re-set lastAttempt and forced a full subtree
-  // re-render. — perf
+  // not on every parent render.
   const value = useMemo<AuthContextType>(() => ({
     isAuthenticated,
     loading,
     error,
     checkAccessCode,
-    logout,
-    lastAttempt,
-    remainingTime
-  }), [isAuthenticated, loading, error, checkAccessCode, logout, lastAttempt, remainingTime]);
+    logout
+  }), [isAuthenticated, loading, error, checkAccessCode, logout]);
 
   return (
     <AuthContext.Provider value={value}>

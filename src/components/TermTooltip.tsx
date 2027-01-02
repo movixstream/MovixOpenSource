@@ -33,7 +33,7 @@ const TermTooltip: React.FC<TermTooltipProps> = ({ tooltipKey, children }) => {
       <TooltipTrigger asChild>
         <span
           tabIndex={0}
-          className="underline decoration-dotted decoration-zinc-500 underline-offset-2 cursor-help"
+          className="underline decoration-dotted decoration-gray-500 underline-offset-2 cursor-help"
         >
           {children}
         </span>

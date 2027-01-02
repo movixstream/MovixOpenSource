@@ -104,6 +104,8 @@ class AgeRulesTest {
         assertEquals(15, AgeRules.movieAge(listOf(country("DE", "16" to 3), country("CA", "14A" to 3), country("GB", "15" to 3))))
         // Seule une classification étrangère reconnue : elle compte.
         assertEquals(12, AgeRules.movieAge(listOf(country("DE", "12" to 3))))
+        // Un pays écrit deux fois : sa deuxième entrée compte aussi.
+        assertEquals(12, AgeRules.movieAge(listOf(country("FR", "NR" to 3), country("US", "R" to 3), country("FR", "12" to 3))))
     }
 
     @Test

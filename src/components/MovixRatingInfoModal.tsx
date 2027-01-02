@@ -19,7 +19,7 @@ const MovixRatingInfoModal: React.FC<MovixRatingInfoModalProps> = ({ isOpen, onC
       className="max-w-lg"
     >
       <div className="space-y-5 text-gray-300">
-        <div className="flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4">
+        <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/10 p-4">
           <Info className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-400" />
           <p className="text-sm leading-6 text-red-100/90">
             {t('details.movixRatingInfoDescription')}

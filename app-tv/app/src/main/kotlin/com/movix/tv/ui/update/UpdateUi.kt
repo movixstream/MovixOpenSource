@@ -14,13 +14,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import com.movix.tv.BuildConfig
@@ -35,6 +33,7 @@ import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.ProgressLine
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
+import com.movix.tv.ui.theme.appLanguage
 
 /**
  * Section « Mise à jour » des réglages : version installée, recherche à la
@@ -51,11 +50,11 @@ fun UpdateSection() {
     val manifest = state.manifest
 
     Text(stringResource(R.string.update_title), style = MovixType.Panel)
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(4.dp))
     Text(stringResource(R.string.update_current, BuildConfig.VERSION_NAME), style = MovixType.Body.copy(color = MovixColors.Text))
     statusText(state)?.let {
         Spacer(Modifier.height(4.dp))
-        Text(it, style = MovixType.Body.copy(color = if (state.phase == UpdatePhase.ERROR) MovixColors.Red else MovixColors.Text))
+        Text(it, style = MovixType.Body.copy(color = if (state.phase == UpdatePhase.ERROR) MovixColors.Error else MovixColors.Text))
     }
     if (manifest != null) {
         val notes = manifest.notesFor(appLanguage())
@@ -70,11 +69,11 @@ fun UpdateSection() {
     }
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (manifest != null) PrimaryButton(state, updates)
         PillButton(
             stringResource(if (state.phase == UpdatePhase.CHECKING) R.string.update_checking else R.string.update_check),
             { updates.check() },
         )
+        if (manifest != null) PrimaryButton(state, updates)
     }
 }
 
@@ -96,7 +95,7 @@ fun UpdateBanner(modifier: Modifier = Modifier) {
     Column(
         modifier
             .width(280.dp)
-            .background(MovixColors.Panel.copy(alpha = 0.94f), RoundedCornerShape(12.dp))
+            .background(MovixColors.Panel, RoundedCornerShape(12.dp))
             .border(1.dp, MovixColors.Line, RoundedCornerShape(12.dp))
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
@@ -106,7 +105,7 @@ fun UpdateBanner(modifier: Modifier = Modifier) {
         if (line.isNotBlank()) {
             Text(
                 line,
-                style = MovixType.CardSub.copy(color = if (state.phase == UpdatePhase.ERROR) MovixColors.Red else MovixColors.Muted),
+                style = MovixType.CardSub.copy(color = if (state.phase == UpdatePhase.ERROR) MovixColors.Error else MovixColors.Muted),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -162,8 +161,3 @@ private fun statusText(state: UpdateState): String? = when (state.phase) {
         },
     )
 }
-
-/** Langue de l'interface, pour choisir les notes FR ou EN du manifeste. */
-@Composable
-private fun appLanguage(): String =
-    ConfigurationCompat.getLocales(LocalConfiguration.current).get(0)?.language.orEmpty()

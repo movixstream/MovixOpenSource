@@ -21,10 +21,10 @@
     color 200ms ease 60ms;
 }
 .liquid-button:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.95);
 }
 .liquid-button:focus-visible {
-  outline: 2px solid rgb(255 255 255 / 0.4);
+  outline: 2px solid #fff;
   outline-offset: 2px;
 }
 .liquid-button:disabled {
@@ -57,8 +57,8 @@
 
 /* Gris : boutons d'action ordinaires (connexion, activer…). */
 .liquid-button[data-tone='neutral'] {
-  --liquid-color: #26262b;
-  --liquid-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='7'%3E%3Cpath d='M0 7V3.5Q10 0 20 3.5T40 3.5V7Z' fill='%2326262b'/%3E%3C/svg%3E");
+  --liquid-color: #262626;
+  --liquid-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='7'%3E%3Cpath d='M0 7V3.5Q10 0 20 3.5T40 3.5V7Z' fill='%23262626'/%3E%3C/svg%3E");
 }
 /* Or : le seul bouton en couleur, Devenir VIP. */
 .liquid-button[data-tone='gold'] {

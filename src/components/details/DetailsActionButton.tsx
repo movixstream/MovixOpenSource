@@ -103,7 +103,7 @@ const COLUMNS = { 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5', 6: 'grid
 /** Rangée de `DetailsActionButton` : grille sous 768 px, ligne qui se replie au-delà. */
 export function DetailsActionRow({ columns = 5, className, children }: DetailsActionRowProps) {
   return (
-    <div className={cn('-mx-1.5 grid md:mx-0 md:-ml-3 md:flex md:flex-wrap md:items-center md:gap-0.5', COLUMNS[columns], className)}>
+    <div className={cn('-mx-1.5 grid md:mx-0 md:-ml-3 md:flex md:flex-wrap md:items-center md:gap-0.5 lg:w-max', COLUMNS[columns], className)}>
       {children}
     </div>
   );

@@ -1,6 +1,7 @@
 import { ANIMATION_PREF_META, LIGHT_MODE_STORAGE_KEY } from './animationPreferences';
 import { BG_STORAGE_KEYS } from './bgPreferences';
 import { MOVIE_RELEASE_WARNINGS_KEY } from './movieReleasePreferences';
+import { PLAYBACK_LANGUAGES_KEY } from './playbackLanguages';
 import { SUBTITLE_STYLE_STORAGE_KEY } from './subtitlePreferences';
 import { pushPrefsToExtension, resetExtractionPrefs } from './extractionPrefs';
 import { HALLOWEEN_THEME_STORAGE_KEY } from '../hooks/useHalloweenTheme';
@@ -45,6 +46,7 @@ const SETTINGS_STORAGE_KEYS: readonly string[] = [
   'user_language',
   // Lecteurs et sources
   'playerRememberLast',
+  PLAYBACK_LANGUAGES_KEY,
   'playerSkipSegments',
   'settings_source_priority_prefs',
   // Popup publicitaire

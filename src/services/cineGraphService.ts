@@ -77,7 +77,7 @@ export const DEFAULT_GRAPH_OPTIONS: GraphFetchOptions = {
 // ─── Color palette ────────────────────────────────────────────────────────────
 
 const NODE_COLORS: Record<GraphNode['type'], string> = {
-  movie: '#e50914',   // Netflix red
+  movie: '#dc2626',   // Rouge de Movix
   tv: '#3b82f6',      // Blue
   person: '#f59e0b',  // Amber
   genre: '#8b5cf6',   // Purple

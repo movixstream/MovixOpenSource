@@ -14,8 +14,11 @@ import AdWaitingScreen from '@/components/AdWaitingScreen';
 import { extractM3u8FromEmbed, extractUqloadFile, extractVidzyM3u8, extractFsvidM3u8, extractDoodStreamFile, isDoodStreamExtractionEnabled, registerServerResolvedSources, type M3u8Result } from '../../utils/extractM3u8';
 import type { SeekStreamingHlsSource } from '../../utils/seekStreamingCandidates';
 import { runExtractionPass, type ExtractionPassResult } from '../../utils/runExtractionPass';
+import { isQualityActive } from '../../utils/sourceQuality';
+import { useEnterResume } from '../../hooks/useEnterResume';
+import { useMissingLanguageNotice } from '../../hooks/useMissingLanguageNotice';
 import { sortByQuality, sortSourcesByQuality } from '../../utils/sourceQualitySort';
-import { pickAutoSelectedSource, sortHostersByPriority, hosterKeyOf, type SourceAvailability } from '../../utils/sourceAutoSelect';
+import { findMissingLanguage, pickAutoSelectedSource, sortHostersByPriority, hosterKeyOf, type MissingLanguage, type SourceAvailability } from '../../utils/sourceAutoSelect';
 import {
   isEmbedOriginUrl, EMBED_SOURCE_IDS, isRememberedPick, hasRememberedPlayer, pickCustomLink,
 } from '../../utils/embedOrigin';
@@ -30,9 +33,8 @@ import { useTmdbImages, withTmdbImageSize } from '../../hooks/useTmdbImages';
 import { isUserVip, getVipHeaders } from '../../utils/authUtils';
 import { serverResolveRequest } from '../../utils/serverResolveRequest';
 import { isExtensionAvailable } from '../../utils/extensionProxy';
-import { getTmdbLanguage } from '../../i18n';
-import { useProfile } from '../../context/ProfileContext';
-import { isContentAllowed, getClassificationLabel } from '../../utils/certificationUtils';
+import i18n, { getTmdbLanguage } from '../../i18n';
+import { formatDuration } from '@/utils/duration';
 import { getCoflixPreferredUrl } from '../../utils/coflix';
 import { KisskhServiceError, resolveKisskhMovie } from '../../services/kisskhService';
 import { loadVodixSources, type VodixSource } from '../../services/vodixService';
@@ -51,9 +53,10 @@ import {
   resolveRenderedWatchSource,
   syncHlsActiveSource,
 } from '../../utils/hlsAutoFallbackGuard';
-import { readLocalStorage, writeLocalStorage } from '../../utils/browserStorage';
+import { readLocalStorage } from '../../utils/browserStorage';
 import WatchLoadingScreen from '@/components/watch/loading/WatchLoadingScreen';
 import WatchNotFoundScreen from '@/components/watch/loading/WatchNotFoundScreen';
+import { localDay } from '@/utils/tvSeasons';
 import { useSourceRadar } from '@/components/watch/loading/useSourceRadar';
 import type { RadarLinkInput } from '@/components/watch/loading/sourceRadar';
 const MAIN_API = import.meta.env.VITE_MAIN_API;
@@ -411,14 +414,13 @@ const WatchMovie: React.FC = () => {
 
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { currentProfile } = useProfile();
 
   const id = encodedId ? getTmdbId(encodedId) : null;
   // Version alternative (ex. Encore) : infos du film parent, liens de la
   // version seulement (voir src/config/movieVersions.ts).
   const movieVersion = getMovieVersion(id, versionKey);
   const linksId = movieVersion?.linksId ?? id;
-  const autoFallbackGuard = useMemo(() => createHlsAutoFallbackGuard(2), [id]);
+  const autoFallbackGuard = useMemo(() => createHlsAutoFallbackGuard(Infinity), [id]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadingText, setLoadingText] = useState(t('watch.loadingSources'));
   const [movieTitle, setMovieTitle] = useState<string>('');
@@ -437,8 +439,6 @@ const WatchMovie: React.FC = () => {
   const playerPoster = localizedPosterUrl
     ? withTmdbImageSize(localizedPosterUrl, 'w500')
     : (posterPath ? `https://image.tmdb.org/t/p/w500${posterPath}` : undefined);
-  const [contentCert, setContentCert] = useState<string>('');
-  const [isBlocked, setIsBlocked] = useState(false);
 
   // Source states
   const [selectedSource, setSelectedSource] = useState<PlayerSourceType | null>(null);
@@ -528,7 +528,9 @@ const WatchMovie: React.FC = () => {
   const [loadingViper, setLoadingViper] = useState(true);
   const [loadingExtractions, setLoadingExtractions] = useState(true); // Nouvel état pour les extractions
   const [, setVipRetryMessage] = useState<string | null>(null);
-  const [onlyVostfrAvailable, setOnlyVostfrAvailable] = useState<boolean>(false);
+  /** Aucune source et film pas encore sorti : sa date, tant que la personne n'essaie pas quand même. */
+  const [unreleasedDate, setUnreleasedDate] = useState<string | null>(null);
+  const [missingLanguage, setMissingLanguage] = useState<MissingLanguage | null>(null);
 
   // KissKH resolution is movie-scoped. Abort plus generation checks keep a
   // late response from a previous route from replacing the current movie.
@@ -741,6 +743,11 @@ const WatchMovie: React.FC = () => {
 
   // Ajout de l'état pour savoir si l'utilisateur a cliqué sur la pub
   const [hasClickedAd, setHasClickedAd] = useState(false);
+  useMissingLanguageNotice(
+    missingLanguage,
+    !unreleasedDate && !isLoading && !loadingScreenOpen && (!adPopupTriggered || shouldLoadIframe || hasClickedAd),
+  );
+  useEnterResume(id, Boolean(embedUrl) && !unreleasedDate && !isLoading && !loadingScreenOpen);
 
   // Movix Wrapped 2026 - Track movie viewing time
   useWrappedTracker({
@@ -893,6 +900,7 @@ const WatchMovie: React.FC = () => {
     }
 
     setVipRetryMessage(null);
+    setUnreleasedDate(null);
     setIsLoading(true);
     setLoadingText(t('watch.loadingSources'));
     // KissKH n'est pas interrogé pour une version alternative (voir son effet).
@@ -918,9 +926,7 @@ const WatchMovie: React.FC = () => {
       {
         const year = typeof tmdbResponse.data.release_date === 'string' ? tmdbResponse.data.release_date.slice(0, 4) : '';
         const runtime = Number((tmdbResponse.data as { runtime?: number }).runtime) || 0;
-        const duration = runtime > 0
-          ? (runtime >= 60 ? `${Math.floor(runtime / 60)} h ${String(runtime % 60).padStart(2, '0')}` : `${runtime} min`)
-          : '';
+        const duration = runtime > 0 ? formatDuration(runtime, i18n.language) : '';
         setLoadingMeta([year, duration].filter(Boolean).join(' · ') || null);
         const details = tmdbResponse.data as {
           genres?: Array<{ name?: string }>; vote_average?: number; vote_count?: number; tagline?: string;
@@ -932,78 +938,6 @@ const WatchMovie: React.FC = () => {
           rating: voteAverage > 0 && (Number(details.vote_count) || 0) >= 20 ? voteAverage : null,
           tagline: typeof details.tagline === 'string' && details.tagline.trim() ? details.tagline.trim() : null,
         });
-      }
-
-      // Age restriction check
-      const profileAge = currentProfile?.ageRestriction ?? 0;
-      if (profileAge > 0) {
-        try {
-          const certResponse = await axios.get(`https://api.themoviedb.org/3/movie/${id}/release_dates`, {
-            params: { api_key: TMDB_API_KEY },
-          });
-          const results = certResponse.data.results;
-          let cert = '';
-          const frRelease = results.find((r: any) => r.iso_3166_1 === 'FR');
-          if (frRelease?.release_dates) {
-            const theatrical = frRelease.release_dates.find((rd: any) => rd.type === 3 || rd.type === 2);
-            if (theatrical?.certification) cert = theatrical.certification;
-          }
-          if (!cert) {
-            const usRelease = results.find((r: any) => r.iso_3166_1 === 'US');
-            if (usRelease?.release_dates) {
-              const found = usRelease.release_dates.find((rd: any) => rd.certification !== '');
-              if (found?.certification) cert = found.certification;
-            }
-          }
-          if (cert && !isContentAllowed(cert, profileAge)) {
-            setContentCert(cert);
-            setIsBlocked(true);
-            setIsLoading(false);
-            return;
-          }
-        } catch (e) {
-          console.log('Could not fetch certifications for age check');
-        }
-      }
-
-      // Add movie to continueWatching (if history is enabled)
-      try {
-        const storage = window.localStorage;
-        if (storage.getItem('settings_disable_history') !== 'true') {
-          const continueWatching = JSON.parse(storage.getItem('continueWatching') ?? '{"movies": [], "tv": []}');
-          if (!continueWatching || typeof continueWatching !== 'object' || Array.isArray(continueWatching)) {
-            throw new Error('Invalid continueWatching data');
-          }
-
-          // Ensure structure exists
-          if (continueWatching.movies === undefined) continueWatching.movies = [];
-          else if (!Array.isArray(continueWatching.movies)) throw new Error('Invalid continueWatching movies');
-          if (continueWatching.tv === undefined) continueWatching.tv = [];
-          else if (!Array.isArray(continueWatching.tv)) throw new Error('Invalid continueWatching tv');
-
-          const movieIdInt = parseInt(id);
-
-          // Check if movie already exists (handle both old and new format)
-          const existingIndex = continueWatching.movies.findIndex((item: any) => {
-            const itemId = typeof item === 'number' ? item : item?.id;
-            return itemId === movieIdInt;
-          });
-
-          if (existingIndex !== -1) {
-            // Remove existing entry to move it to the front
-            continueWatching.movies.splice(existingIndex, 1);
-          }
-
-          // Add movie with timestamp at the beginning (no limit)
-          continueWatching.movies.unshift({
-            id: movieIdInt,
-            lastAccessed: new Date().toISOString()
-          });
-
-          writeLocalStorage('continueWatching', JSON.stringify(continueWatching));
-        }
-      } catch {
-        // Un historique invalide ou indisponible ne doit pas bloquer la lecture.
       }
 
       // Initialize loading states for individual sources
@@ -2060,7 +1994,6 @@ const WatchMovie: React.FC = () => {
             setEmbedUrl(null);
             setEmbedType(null);
             currentSourceRef.current = 'mp4';
-            setOnlyVostfrAvailable(false);
             return true;
           }
           case 'nexus_hls': {
@@ -2094,7 +2027,6 @@ const WatchMovie: React.FC = () => {
             setSelectedNexusHlsSource(idxNh >= 0 ? idxNh : 0);
             setVideoSource(firstSource.url);
             currentSourceRef.current = 'nexus_hls';
-            setOnlyVostfrAvailable(false);
             return true;
           }
           case 'nexus_file': {
@@ -2119,7 +2051,6 @@ const WatchMovie: React.FC = () => {
             setSelectedNexusFileSource(idxNf >= 0 ? idxNf : 0);
             setVideoSource(topFile.url);
             currentSourceRef.current = 'nexus_file';
-            setOnlyVostfrAvailable(false);
             return true;
           }
           case 'bravo': {
@@ -2138,7 +2069,7 @@ const WatchMovie: React.FC = () => {
               })),
               { category: 'moviesTv', topLevel: 'bravo' },
             );
-            const allUnknownBv = qualitySort === 'manual' && sortedBravo.every((s: any) => s.type === 'unknown');
+            const allUnknownBv = !isQualityActive(qualitySort) && sortedBravo.every((s: any) => s.type === 'unknown');
             const bestBravo = allUnknownBv
               ? localBravoSources[localBravoSources.length - 1]
               : sortedBravo[0];
@@ -2148,7 +2079,6 @@ const WatchMovie: React.FC = () => {
             setEmbedUrl(null);
             setEmbedType(null);
             currentSourceRef.current = 'bravo';
-            setOnlyVostfrAvailable(false);
             return true;
           }
           case 'mp4': {
@@ -2169,7 +2099,6 @@ const WatchMovie: React.FC = () => {
             setEmbedUrl(null);
             setEmbedType(null);
             currentSourceRef.current = 'swiftflux';
-            setOnlyVostfrAvailable(false);
             setSwiftfluxGateOpen(true);
             return true;
           }
@@ -2221,7 +2150,6 @@ const WatchMovie: React.FC = () => {
             setEmbedUrl(sortedFstreamLocal[0].url);
             setEmbedType('fstream');
             currentSourceRef.current = 'fstream';
-            setOnlyVostfrAvailable(false);
             return true;
           }
           case 'omega': {
@@ -2257,7 +2185,6 @@ const WatchMovie: React.FC = () => {
             setEmbedUrl(sortedWiflixLocal[0].url);
             setEmbedType('wiflix');
             currentSourceRef.current = 'wiflix';
-            setOnlyVostfrAvailable(false);
             return true;
           }
           case 'j1f': {
@@ -2278,7 +2205,6 @@ const WatchMovie: React.FC = () => {
             setEmbedUrl(sortedJ1fLocal[0].url);
             setEmbedType('j1f');
             currentSourceRef.current = 'j1f';
-            setOnlyVostfrAvailable(false);
             return true;
           }
           case 'swiftflow': {
@@ -2299,7 +2225,6 @@ const WatchMovie: React.FC = () => {
             setEmbedUrl(sortedSwiftflowLocal[0].url);
             setEmbedType('swiftflow');
             currentSourceRef.current = 'swiftflow';
-            setOnlyVostfrAvailable(false);
             return true;
           }
           case 'coflix': {
@@ -2352,7 +2277,6 @@ const WatchMovie: React.FC = () => {
             setEmbedUrl(sortedViperLocal[0].url);
             setEmbedType('viper');
             currentSourceRef.current = 'viper';
-            setOnlyVostfrAvailable(false);
             return true;
           }
           // Les ids restants (vostfr, vox) ne sont pas auto-sélectionnables dans
@@ -2364,7 +2288,7 @@ const WatchMovie: React.FC = () => {
       };
 
       const { qualitySort } = getSourcePriorityPrefs().categories.moviesTv;
-      const measuring = qualitySort === 'manual' ? null : sortSourcesByQuality({
+      const measuring = !isQualityActive(qualitySort) ? null : sortSourcesByQuality({
         nexus_hls: finalHlsSources,
         bravo: canUseBravo ? localBravoSources : [],
         mp4: fetchedMp4Sources,
@@ -2414,7 +2338,6 @@ const WatchMovie: React.FC = () => {
           setEmbedUrl(embedOriginLink ?? uqloadLink ?? null);
           setEmbedType('custom');
           currentSourceRef.current = 'custom';
-          setOnlyVostfrAvailable(false);
           uqloadPromoted = true;
         }
       }
@@ -2431,7 +2354,7 @@ const WatchMovie: React.FC = () => {
           { id: 'nexus_file', hasData: finalFileSources.length > 0 },
           { id: 'bravo', hasData: localBravoSources.length > 0 && canUseBravo, items: localBravoSources },
           { id: 'mp4', hasData: fetchedMp4Sources.length > 0, items: fetchedMp4Sources },
-          { id: 'darkino', hasData: !!(darkinoResult && typeof darkinoResult === 'object' && 'available' in darkinoResult && darkinoResult.available && darkinoResult.sources.length > 0) },
+          { id: 'darkino', hasData: !!(darkinoResult && typeof darkinoResult === 'object' && 'available' in darkinoResult && darkinoResult.available && darkinoResult.sources.length > 0), items: (darkinoResult || undefined)?.sources },
           { id: 'fstream', hasData: fstreamProcessedSources.length > 0, items: fstreamProcessedSources },
           { id: 'omega', hasData: !!(omegaResult && getSupervideoFromOmega(omegaResult)) },
           { id: 'wiflix', hasData: wiflixProcessedSources.length > 0, items: wiflixProcessedSources },
@@ -2452,6 +2375,7 @@ const WatchMovie: React.FC = () => {
         // semble dispo mais est invalide), on marque le slot unavailable et on retry
         // pour retomber sur le candidat suivant.
         let applied = false;
+        let launched: TopLevelSourceId | null = null;
         const availList: SourceAvailability[] = [...availability];
         // Max iterations = #sources, garde-fou contre boucle infinie.
         for (let i = 0; i < availList.length; i++) {
@@ -2465,6 +2389,7 @@ const WatchMovie: React.FC = () => {
           // eslint-disable-next-line no-await-in-loop
           if (await applyEmbedConfig(target)) {
             applied = true;
+            launched = target;
             break;
           }
           // applyEmbedConfig a renvoyé false → retirer ce candidat et retry
@@ -2472,10 +2397,14 @@ const WatchMovie: React.FC = () => {
           if (idx >= 0) availList[idx] = { ...availList[idx], hasData: false };
         }
 
+        setMissingLanguage(findMissingLanguage(launched, availability));
         if (!applied) {
+          const release = String(tmdbResponse.data.release_date ?? '').slice(0, 10);
+          setUnreleasedDate(release > localDay() ? release : null);
           // Aucune source dispo → fallback vostfr (ancien comportement fin de chain)
           setSelectedSource('vostfr');
-          setOnlyVostfrAvailable(true);
+          setEmbedUrl(`https://player.videasy.net/movie/${id}`);
+          setEmbedType('vostfr');
           setLoadingError(false);
         }
       }
@@ -2496,7 +2425,8 @@ const WatchMovie: React.FC = () => {
 
       // Default to VOSTFR when no sources are available
       setSelectedSource('vostfr');
-      setOnlyVostfrAvailable(true);
+      setEmbedUrl(`https://player.videasy.net/movie/${id}`);
+      setEmbedType('vostfr');
       setLoadingError(false);
 
       // Make sure to set all loading states to false in case of a top-level error
@@ -2596,7 +2526,6 @@ const WatchMovie: React.FC = () => {
         setShowEmbedQuality(false);
         // Déjà débloquée pour ce film : rien à redemander, on bascule.
         if (swiftfluxPlayback) {
-          setOnlyVostfrAvailable(false);
           setEmbedUrl(null);
           setEmbedType(null);
           setVideoSource('');
@@ -2712,7 +2641,6 @@ const WatchMovie: React.FC = () => {
       }
 
       // When any source is picked from the menu, hide the "no content" message and the menu itself.
-      setOnlyVostfrAvailable(false);
       setShowEmbedQuality(false);
 
       // Handle HLS source selections
@@ -2869,7 +2797,7 @@ const WatchMovie: React.FC = () => {
     // State values used in logic
     darkinoSources, mp4Sources, darkinoAvailable, nexusHlsSources, nexusFileSources, fstreamSources, wiflixSources, j1fSources, swiftflowSources, sortedFstream, sortedWiflix, sortedJ1f, sortedSwiftflow, viperSources, purstreamSources, kisskhSources, canUseBravo, swiftfluxPlayback,
     // State setters
-    setOnlyVostfrAvailable, setShowEmbedQuality, setEmbedUrl, setEmbedType, setSwiftfluxGateOpen,
+    setShowEmbedQuality, setEmbedUrl, setEmbedType, setSwiftfluxGateOpen,
     setSelectedSource, setSelectedDarkinoSource, setSelectedMp4Source, setSelectedNexusHlsSource, setSelectedNexusFileSource, setSelectedFstreamSource, setSelectedWiflixSource, setSelectedViperSource, setVideoSource,
     // Refs (currentSourceRef.current is mutated, so the ref object itself is a dependency)
     currentSourceRef, autoFallbackGuard
@@ -3040,31 +2968,6 @@ const WatchMovie: React.FC = () => {
     };
   }, []);
 
-  // Age restriction blocking screen
-  if (isBlocked) {
-    return (
-      <div className="min-h-screen bg-gradient-to-b from-gray-900 to-black flex items-center justify-center px-4">
-        <div className="text-center max-w-md">
-          <div className="w-20 h-20 bg-red-600/20 rounded-full flex items-center justify-center mx-auto mb-6">
-            <svg className="w-10 h-10 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-          </div>
-          <h2 className="text-2xl font-bold text-white mb-3">{t('details.contentBlocked')}</h2>
-          <p className="text-gray-400 mb-6">
-            {t('details.contentBlockedDesc', { rating: getClassificationLabel(contentCert, t), age: currentProfile?.ageRestriction ?? 0 })}
-          </p>
-          <button
-            onClick={() => navigate(-1)}
-            className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors font-medium"
-          >
-            {t('details.goBack')}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   const preMidSourceDetail = (() => {
     switch (selectedSource) {
       case 'darkino': {
@@ -3164,21 +3067,15 @@ const WatchMovie: React.FC = () => {
         radar={radar}
         onBack={() => navigate(-1)}
         onVisibleChange={setLoadingScreenOpen}
-        endsOn={onlyVostfrAvailable ? 'notFound' : 'player'}
+        endsOn={unreleasedDate ? 'notFound' : 'player'}
       />
       {isLoading ? (
         <div className="h-full bg-black" />
-      ) : adPopupBypass ? (
-        <div className="flex flex-col items-center justify-center h-full bg-black">
-          <div className="text-white text-2xl font-bold mb-4">{t('watch.mustWatchAd')}</div>
-          <div className="text-gray-400 text-lg">{t('watch.reloadToRetry')}</div>
-        </div>
-      ) : adPopupTriggered && !shouldLoadIframe && !hasClickedAd ? (
-        <AdWaitingScreen />
-      ) : onlyVostfrAvailable ? (
+      ) : unreleasedDate ? (
         <div className="h-full bg-black text-white">
           <WatchNotFoundScreen
-            kind="movie"
+            movie
+            releaseDate={unreleasedDate}
             backdropUrl={backdropPath ? `https://image.tmdb.org/t/p/w1280${backdropPath}` : null}
             logoUrl={logoUrl}
             title={movieTitle}
@@ -3186,78 +3083,22 @@ const WatchMovie: React.FC = () => {
             genres={loadingDetails.genres}
             rating={loadingDetails.rating}
             onBack={() => navigate(`/movie/${id}`)}
-            onChooseVo={() => { setShowEmbedQuality(true); setOnlyVostfrAvailable(true); }}
+            onChooseVo={() => setUnreleasedDate(null)}
           />
-          {/* Sources Menu Overlay */}
-          <PlayerOverlayPortal>
-          <AnimatePresence>
-            {showEmbedQuality && (
-              <motion.div
-                key="embed-quality-menu"
-                initial={{ opacity: 0, x: 300 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 300 }}
-                transition={{ duration: 0.3, ease: 'easeOut' }}
-                className="fixed inset-0 z-[10000] bg-black/50 flex justify-end pointer-events-auto"
-              >
-                <div className="bg-black border-l border-gray-800 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
-                  <div className="flex justify-between items-center p-4 border-b border-gray-700/60 sticky top-0 bg-black z-10" data-source-panel-header>
-                    <h3 className="text-white text-lg font-bold">{t('watch.changeSource')}</h3>
-                    <button
-                      onClick={() => setShowEmbedQuality(false)}
-                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold focus:outline-none"
-                    >
-                      ×
-                    </button>
-                  </div>
-                  <div className="p-4">
-                    <HLSPlayer
-                      priorityCategory="moviesTv"
-                      autoFallbackGuard={autoFallbackGuard}
-                      src={''}
-                      className="hidden"
-                      movieId={id || undefined}
-                      controls={false}
-                      nexusHlsSources={nexusHlsSources}
-                      nexusFileSources={nexusFileSources}
-                      purstreamSources={purstreamSources}
-                      darkinoSources={darkinoSources}
-                      mp4Sources={mp4Sources}
-                      swiftfluxAvailable={swiftfluxEntries.length > 0}
-                      swiftfluxUrl={swiftfluxPlayback?.url}
-                      frembedAvailable={frembedAvailable}
-                      customSources={customSources}
-                      omegaSources={sortedOmega}
-                      coflixSources={sortedCoflix}
-                      fstreamSources={sortedFstream}
-                      wiflixSources={sortedWiflix}
-                      j1fSources={sortedJ1f}
-                      swiftflowSources={sortedSwiftflow}
-                      viperSources={sortedViper}
-                      kisskhSources={kisskhSources}
-                      kisskhSubtitles={kisskhSubtitles}
-                      loadingKisskh={loadingKisskh}
-
-                      autoPlay={false}
-                      onlyQualityMenu={true}
-                      embedType={embedType || undefined}
-                      embedUrl={embedUrl || undefined}
-                      title={movieTitle}
-                      initialTime={watchProgress}
-                    />
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-          </PlayerOverlayPortal>
         </div>
+      ) : adPopupBypass ? (
+        <div className="flex flex-col items-center justify-center h-full bg-black">
+          <div className="text-white text-2xl font-bold mb-4">{t('watch.mustWatchAd')}</div>
+          <div className="text-gray-400 text-lg">{t('watch.reloadToRetry')}</div>
+        </div>
+      ) : adPopupTriggered && !shouldLoadIframe && !hasClickedAd ? (
+        <AdWaitingScreen />
       ) : selectedSource === 'fstream' && fstreamSources.length > 0 && (!adPopupTriggered || shouldLoadIframe || hasClickedAd) ? (
         <div className="w-full h-full flex items-center justify-center">
           {/* Back to Info Button */}
           <button
             onClick={() => navigate(`/movie/${id}`)}
-            className="fixed top-6 left-8 z-[9999] flex items-center gap-2 px-3 py-2 rounded-lg bg-black/70 hover:bg-black/90 text-white shadow-lg transition-all duration-200"
+            className="fixed top-6 left-8 z-[9999] flex items-center gap-2 px-3 py-2 rounded-[10px] bg-black/70 hover:bg-black/90 text-white shadow-lg transition-all duration-200"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -3271,7 +3112,7 @@ const WatchMovie: React.FC = () => {
             {/* Bouton Ouvrir dans une nouvelle page */}
             <button
               onClick={() => openInNewTab(embedUrl)}
-              className="flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-800/90 border border-gray-600 hover:bg-gray-700/90 text-white font-medium text-sm transition-all duration-200"
+              className="flex items-center gap-2 px-3 py-2 rounded-[14px] bg-gray-800/90 border border-gray-600 hover:bg-gray-700/90 text-white font-medium text-sm transition-all duration-200"
               title={t('watch.openInNewPage')}
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -3282,7 +3123,7 @@ const WatchMovie: React.FC = () => {
             {/* Bouton Changer de source */}
             <button
               onClick={() => setShowEmbedQuality(true)}
-              className="flex items-center gap-2 px-3 py-2 rounded-lg bg-black/90 border border-gray-700 hover:bg-gray-800/80 text-white font-medium text-sm transition-all duration-200"
+              className="flex items-center gap-2 px-3 py-2 rounded-[10px] bg-black/90 border border-gray-700 hover:bg-gray-800/80 text-white font-medium text-sm transition-all duration-200"
             >
               <svg className="w-4 h-4 text-red-500" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
               <span className="hidden sm:inline">{t('watch.sources')}</span>
@@ -3313,12 +3154,12 @@ const WatchMovie: React.FC = () => {
                 transition={{ duration: 0.3, ease: 'easeOut' }}
                 className="fixed inset-0 z-[10000] bg-black/50 flex justify-end pointer-events-auto"
               >
-                <div className="bg-black border-l border-gray-800 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
-                  <div className="flex justify-between items-center p-4 border-b border-gray-700/60 sticky top-0 bg-black z-10" data-source-panel-header>
+                <div className="bg-gray-800 border-l border-white/10 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
+                  <div className="flex justify-between items-center p-4 border-b border-white/10 sticky top-0 bg-gray-800 z-10" data-source-panel-header>
                     <h3 className="text-white text-lg font-bold">{t('watch.changeSource')}</h3>
                     <button
                       onClick={() => setShowEmbedQuality(false)}
-                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold focus:outline-none"
+                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold"
                     >
                       ×
                     </button>
@@ -3374,62 +3215,6 @@ const WatchMovie: React.FC = () => {
             src={darkinoSources[selectedDarkinoSource]?.m3u8 || darkinoSources[0]?.m3u8 || ""}
             className="w-full h-full"
             autoPlay={true}
-            onError={() => {
-              // If there's an error, try other sources
-              if (selectedDarkinoSource < darkinoSources.length - 1) {
-                const nextIndex = selectedDarkinoSource + 1;
-                setSelectedDarkinoSource(nextIndex);
-              } else {
-                // All darkino sources failed, try mp4
-                if (mp4Sources.length > 0) {
-                  setSelectedSource('mp4');
-                  setSelectedMp4Source(0);
-                  setVideoSource(mp4Sources[0].url);
-                } else {
-                  // Fallback order: Supervideo (Omega), Multi (Coflix), Frembed, Movix (custom)
-                  const supervideo = omegaData ? getSupervideoFromOmega(omegaData) : null;
-                  if (supervideo && omegaData) {
-                    setSelectedSource('omega');
-                    setSelectedOmegaPlayer(omegaData.player_links.findIndex((p: { player: string; link: string; is_hd: boolean; label?: string }) => p === supervideo));
-                    setEmbedUrl(supervideo.link);
-                    setEmbedType('omega');
-                  } else if (sortedWiflix.length > 0) {
-                    console.log('✅ Selecting WIFLIX/LYNX as fallback source');
-                    setSelectedSource('wiflix');
-                    setSelectedWiflixSource(0);
-                    setEmbedUrl(sortedWiflix[0].url);
-                    setEmbedType('wiflix');
-                    setEmbedType('wiflix');
-                  } else if (viperSources.length > 0) {
-                    setSelectedSource('viper' as any);
-                    setSelectedViperSource(0);
-                    setEmbedUrl(viperSources[0].url);
-                    setEmbedType('viper');
-                  } else {
-                    const multi = coflixData ? getMultiFromCoflix(coflixData) : null;
-                    if (multi && coflixData) {
-                      setSelectedSource('coflix');
-                      setSelectedPlayerLink(coflixData.player_links.findIndex((p: { decoded_url: string; clone_url?: string; quality: string; language: string }) => p === multi));
-                      setEmbedUrl(getCoflixPreferredUrl(multi));
-                      setEmbedType('coflix');
-                    } else if (frembedAvailable) {
-                      setSelectedSource('frembed');
-                      setVideoSource(`${getFrembedBase()}/api/film.php?id=${id}`);
-                      setEmbedUrl(`${getFrembedBase()}/api/film.php?id=${id}`);
-                      setEmbedType('frembed');
-                    } else if (customSources.length > 0) {
-                      setSelectedSource('custom');
-                      setEmbedUrl(customSources[0]);
-                      setEmbedType('custom');
-                    } else {
-                      setSelectedSource('vostfr');
-                      setEmbedUrl(`https://player.videasy.net/movie/${id}`);
-                      setEmbedType('vostfr');
-                    }
-                  }
-                }
-              }
-            }}
             nextMovie={nextMovie}
             onNextMovie={handleNextMovie}
             poster={playerPoster}
@@ -3471,12 +3256,12 @@ const WatchMovie: React.FC = () => {
                 transition={{ duration: 0.3, ease: 'easeOut' }}
                 className="fixed inset-0 z-[10000] bg-black/50 flex justify-end pointer-events-auto"
               >
-                <div className="bg-black border-l border-gray-800 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
-                  <div className="flex justify-between items-center p-4 border-b border-gray-700/60 sticky top-0 bg-black z-10" data-source-panel-header>
+                <div className="bg-gray-800 border-l border-white/10 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
+                  <div className="flex justify-between items-center p-4 border-b border-white/10 sticky top-0 bg-gray-800 z-10" data-source-panel-header>
                     <h3 className="text-white text-lg font-bold">{t('watch.changeSource')}</h3>
                     <button
                       onClick={() => setShowEmbedQuality(false)}
-                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold focus:outline-none"
+                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold"
                     >
                       ×
                     </button>
@@ -3539,22 +3324,6 @@ const WatchMovie: React.FC = () => {
             disableCrossOrigin
             className="w-full h-full"
             autoPlay={true}
-            onError={() => {
-              // Source vide = porte pas encore franchie : l'erreur est attendue,
-              // elle ne doit pas rouvrir la porte en boucle.
-              if (!swiftfluxPlayback) return;
-              // Image non décodable : repasser par la porte relancerait la même
-              // lecture sans image. On laisse choisir une autre source.
-              if (!isHevcPlayable()) {
-                setSwiftfluxPlayback(null);
-                setShowEmbedQuality(true);
-                return;
-              }
-              // Le lien est à usage unique du point de vue de l'interface : on
-              // repasse par la porte plutôt que de réessayer une URL périmée.
-              setSwiftfluxPlayback(null);
-              setSwiftfluxGateOpen(true);
-            }}
             nextMovie={nextMovie}
             onNextMovie={handleNextMovie}
             poster={playerPoster}
@@ -3595,12 +3364,12 @@ const WatchMovie: React.FC = () => {
                 transition={{ duration: 0.3, ease: 'easeOut' }}
                 className="fixed inset-0 z-[10000] bg-black/50 flex justify-end pointer-events-auto"
               >
-                <div className="bg-black border-l border-gray-800 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
-                  <div className="flex justify-between items-center p-4 border-b border-gray-700/60 sticky top-0 bg-black z-10" data-source-panel-header>
+                <div className="bg-gray-800 border-l border-white/10 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
+                  <div className="flex justify-between items-center p-4 border-b border-white/10 sticky top-0 bg-gray-800 z-10" data-source-panel-header>
                     <h3 className="text-white text-lg font-bold">{t('watch.changeSource')}</h3>
                     <button
                       onClick={() => setShowEmbedQuality(false)}
-                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold focus:outline-none"
+                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold"
                     >
                       ×
                     </button>
@@ -3652,21 +3421,6 @@ const WatchMovie: React.FC = () => {
             src={videoSource || mp4Sources[selectedMp4Source]?.url || ""}
             className="w-full h-full"
             autoPlay={true}
-            onError={() => {
-              // Try next MP4 source if available
-              if (selectedMp4Source < mp4Sources.length - 1) {
-                const nextIndex = selectedMp4Source + 1;
-                setSelectedMp4Source(nextIndex);
-                setVideoSource(mp4Sources[nextIndex].url);
-              } else if (darkinoSources.length > 0) {
-                setSelectedSource('darkino');
-                setSelectedDarkinoSource(0);
-              } else if (mp4Sources.length > 0) {
-                setSelectedSource('mp4');
-                setSelectedMp4Source(0);
-                setVideoSource(mp4Sources[0].url);
-              }
-            }}
             nextMovie={nextMovie}
             onNextMovie={handleNextMovie}
             poster={playerPoster}
@@ -3708,12 +3462,12 @@ const WatchMovie: React.FC = () => {
                 transition={{ duration: 0.3, ease: 'easeOut' }}
                 className="fixed inset-0 z-[10000] bg-black/50 flex justify-end pointer-events-auto"
               >
-                <div className="bg-black border-l border-gray-800 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
-                  <div className="flex justify-between items-center p-4 border-b border-gray-700/60 sticky top-0 bg-black z-10" data-source-panel-header>
+                <div className="bg-gray-800 border-l border-white/10 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
+                  <div className="flex justify-between items-center p-4 border-b border-white/10 sticky top-0 bg-gray-800 z-10" data-source-panel-header>
                     <h3 className="text-white text-lg font-bold">{t('watch.changeSource')}</h3>
                     <button
                       onClick={() => setShowEmbedQuality(false)}
-                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold focus:outline-none"
+                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold"
                     >
                       ×
                     </button>
@@ -3766,21 +3520,6 @@ const WatchMovie: React.FC = () => {
             src={videoSource || nexusHlsSources[selectedNexusHlsSource]?.url || ""}
             className="w-full h-full"
             autoPlay={true}
-            onError={() => {
-              // Try next Nexus HLS source if available
-              if (selectedNexusHlsSource < nexusHlsSources.length - 1) {
-                const nextIndex = selectedNexusHlsSource + 1;
-                setSelectedNexusHlsSource(nextIndex);
-                setVideoSource(nexusHlsSources[nextIndex].url);
-              } else if (nexusFileSources.length > 0) {
-                setSelectedSource('nexus_file');
-                setSelectedNexusFileSource(0);
-                setVideoSource(nexusFileSources[0].url);
-              } else if (darkinoSources.length > 0) {
-                setSelectedSource('darkino');
-                setSelectedDarkinoSource(0);
-              }
-            }}
             nextMovie={nextMovie}
             onNextMovie={handleNextMovie}
             poster={playerPoster}
@@ -3822,12 +3561,12 @@ const WatchMovie: React.FC = () => {
                 transition={{ duration: 0.3, ease: 'easeOut' }}
                 className="fixed inset-0 z-[10000] bg-black/50 flex justify-end pointer-events-auto"
               >
-                <div className="bg-black border-l border-gray-800 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
-                  <div className="flex justify-between items-center p-4 border-b border-gray-700/60 sticky top-0 bg-black z-10" data-source-panel-header>
+                <div className="bg-gray-800 border-l border-white/10 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
+                  <div className="flex justify-between items-center p-4 border-b border-white/10 sticky top-0 bg-gray-800 z-10" data-source-panel-header>
                     <h3 className="text-white text-lg font-bold">{t('watch.changeSource')}</h3>
                     <button
                       onClick={() => setShowEmbedQuality(false)}
-                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold focus:outline-none"
+                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold"
                     >
                       ×
                     </button>
@@ -3883,21 +3622,6 @@ const WatchMovie: React.FC = () => {
             src={videoSource || nexusFileSources[selectedNexusFileSource]?.url || ""}
             className="w-full h-full"
             autoPlay={true}
-            onError={() => {
-              // Try next Nexus File source if available
-              if (selectedNexusFileSource < nexusFileSources.length - 1) {
-                const nextIndex = selectedNexusFileSource + 1;
-                setSelectedNexusFileSource(nextIndex);
-                setVideoSource(nexusFileSources[nextIndex].url);
-              } else if (nexusHlsSources.length > 0) {
-                setSelectedSource('nexus_hls');
-                setSelectedNexusHlsSource(0);
-                setVideoSource(nexusHlsSources[0].url);
-              } else if (darkinoSources.length > 0) {
-                setSelectedSource('darkino');
-                setSelectedDarkinoSource(0);
-              }
-            }}
             nextMovie={nextMovie}
             onNextMovie={handleNextMovie}
             poster={playerPoster}
@@ -3939,12 +3663,12 @@ const WatchMovie: React.FC = () => {
                 transition={{ duration: 0.3, ease: 'easeOut' }}
                 className="fixed inset-0 z-[10000] bg-black/50 flex justify-end pointer-events-auto"
               >
-                <div className="bg-black border-l border-gray-800 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
-                  <div className="flex justify-between items-center p-4 border-b border-gray-700/60 sticky top-0 bg-black z-10" data-source-panel-header>
+                <div className="bg-gray-800 border-l border-white/10 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
+                  <div className="flex justify-between items-center p-4 border-b border-white/10 sticky top-0 bg-gray-800 z-10" data-source-panel-header>
                     <h3 className="text-white text-lg font-bold">{t('watch.changeSource')}</h3>
                     <button
                       onClick={() => setShowEmbedQuality(false)}
-                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold focus:outline-none"
+                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold"
                     >
                       ×
                     </button>
@@ -4000,25 +3724,6 @@ const WatchMovie: React.FC = () => {
             src={darkinoSources[selectedDarkinoSource]?.m3u8 || darkinoSources[0]?.m3u8 || ""}
             className="w-full h-full"
             autoPlay={true}
-            onError={() => {
-              // Try next Darkino source if available
-              if (selectedDarkinoSource < darkinoSources.length - 1) {
-                const nextIndex = selectedDarkinoSource + 1;
-                setSelectedDarkinoSource(nextIndex);
-                setVideoSource(darkinoSources[nextIndex].m3u8);
-              } else if (nexusFileSources.length > 0) {
-                setSelectedSource('nexus_file');
-                setSelectedNexusFileSource(0);
-                setVideoSource(nexusFileSources[0].url);
-              } else if (nexusHlsSources.length > 0) {
-                setSelectedSource('nexus_hls');
-                setSelectedNexusHlsSource(0);
-                setVideoSource(nexusHlsSources[0].url);
-              } else if (darkinoSources.length > 0) {
-                setSelectedSource('darkino');
-                setSelectedDarkinoSource(0);
-              }
-            }}
             nextMovie={nextMovie}
             onNextMovie={handleNextMovie}
             poster={playerPoster}
@@ -4060,12 +3765,12 @@ const WatchMovie: React.FC = () => {
                 transition={{ duration: 0.3, ease: 'easeOut' }}
                 className="fixed inset-0 z-[10000] bg-black/50 flex justify-end pointer-events-auto"
               >
-                <div className="bg-black border-l border-gray-800 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
-                  <div className="flex justify-between items-center p-4 border-b border-gray-700/60 sticky top-0 bg-black z-10" data-source-panel-header>
+                <div className="bg-gray-800 border-l border-white/10 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
+                  <div className="flex justify-between items-center p-4 border-b border-white/10 sticky top-0 bg-gray-800 z-10" data-source-panel-header>
                     <h3 className="text-white text-lg font-bold">{t('watch.changeSource')}</h3>
                     <button
                       onClick={() => setShowEmbedQuality(false)}
-                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold focus:outline-none"
+                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold"
                     >
                       ×
                     </button>
@@ -4114,7 +3819,7 @@ const WatchMovie: React.FC = () => {
           {/* Back to Info Button */}
           <button
             onClick={() => navigate(`/movie/${id}`)}
-            className="fixed top-6 left-8 z-[9999] flex items-center gap-2 px-3 py-2 rounded-lg bg-black/70 hover:bg-black/90 text-white shadow-lg transition-all duration-200"
+            className="fixed top-6 left-8 z-[9999] flex items-center gap-2 px-3 py-2 rounded-[10px] bg-black/70 hover:bg-black/90 text-white shadow-lg transition-all duration-200"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -4128,7 +3833,7 @@ const WatchMovie: React.FC = () => {
             {/* Bouton Ouvrir dans une nouvelle page */}
             <button
               onClick={() => openInNewTab(embedUrl)}
-              className="flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-800/90 border border-gray-600 hover:bg-gray-700/90 text-white font-medium text-sm transition-all duration-200"
+              className="flex items-center gap-2 px-3 py-2 rounded-[14px] bg-gray-800/90 border border-gray-600 hover:bg-gray-700/90 text-white font-medium text-sm transition-all duration-200"
               title={t('watch.openInNewPage')}
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -4139,7 +3844,7 @@ const WatchMovie: React.FC = () => {
             {/* Bouton Changer de source */}
             <button
               onClick={() => setShowEmbedQuality(true)}
-              className="flex items-center gap-2 px-3 py-2 rounded-lg bg-black/90 border border-gray-700 hover:bg-gray-800/80 text-white font-medium text-sm transition-all duration-200"
+              className="flex items-center gap-2 px-3 py-2 rounded-[10px] bg-black/90 border border-gray-700 hover:bg-gray-800/80 text-white font-medium text-sm transition-all duration-200"
             >
               <svg className="w-4 h-4 text-red-500" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
               <span className="hidden sm:inline">{t('watch.sources')}</span>
@@ -4188,12 +3893,12 @@ const WatchMovie: React.FC = () => {
                 transition={{ duration: 0.3, ease: 'easeOut' }}
                 className="fixed inset-0 z-[10000] bg-black/50 flex justify-end pointer-events-auto"
               >
-                <div className="bg-black border-l border-gray-800 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
-                  <div className="flex justify-between items-center p-4 border-b border-gray-700/60 sticky top-0 bg-black z-10" data-source-panel-header>
+                <div className="bg-gray-800 border-l border-white/10 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
+                  <div className="flex justify-between items-center p-4 border-b border-white/10 sticky top-0 bg-gray-800 z-10" data-source-panel-header>
                     <h3 className="text-white text-lg font-bold">{t('watch.changeSource')}</h3>
                     <button
                       onClick={() => setShowEmbedQuality(false)}
-                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold focus:outline-none"
+                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold"
                     >
                       ×
                     </button>
@@ -4246,7 +3951,7 @@ const WatchMovie: React.FC = () => {
           {/* Back to Info Button */}
           <button
             onClick={() => navigate(`/movie/${id}`)}
-            className="fixed top-6 left-8 z-[9999] flex items-center gap-2 px-3 py-2 rounded-lg bg-black/70 hover:bg-black/90 text-white shadow-lg transition-all duration-200"
+            className="fixed top-6 left-8 z-[9999] flex items-center gap-2 px-3 py-2 rounded-[10px] bg-black/70 hover:bg-black/90 text-white shadow-lg transition-all duration-200"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -4260,7 +3965,7 @@ const WatchMovie: React.FC = () => {
             {/* Bouton Ouvrir dans une nouvelle page */}
             <button
               onClick={() => window.open(selectedSource === 'vostfr' ? `https://player.videasy.net/movie/${id}` : `${getFrembedBase()}/api/film.php?id=${id}`, '_blank', 'noopener')}
-              className="flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-800/90 border border-gray-600 hover:bg-gray-700/90 text-white font-medium text-sm transition-all duration-200"
+              className="flex items-center gap-2 px-3 py-2 rounded-[14px] bg-gray-800/90 border border-gray-600 hover:bg-gray-700/90 text-white font-medium text-sm transition-all duration-200"
               title={t('watch.openInNewPage')}
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -4271,7 +3976,7 @@ const WatchMovie: React.FC = () => {
             {/* Bouton Changer de source */}
             <button
               onClick={() => setShowEmbedQuality(true)}
-              className="flex items-center gap-2 px-3 py-2 rounded-lg bg-black/90 border border-gray-700 hover:bg-gray-800/80 text-white font-medium text-sm transition-all duration-200"
+              className="flex items-center gap-2 px-3 py-2 rounded-[10px] bg-black/90 border border-gray-700 hover:bg-gray-800/80 text-white font-medium text-sm transition-all duration-200"
             >
               <svg className="w-4 h-4 text-red-500" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
               <span className="hidden sm:inline">{t('watch.sources')}</span>
@@ -4298,12 +4003,12 @@ const WatchMovie: React.FC = () => {
                 transition={{ duration: 0.3, ease: 'easeOut' }}
                 className="fixed inset-0 z-[10000] bg-black/50 flex justify-end pointer-events-auto"
               >
-                <div className="bg-black border-l border-gray-800 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
-                  <div className="flex justify-between items-center p-4 border-b border-gray-700/60 sticky top-0 bg-black z-10" data-source-panel-header>
+                <div className="bg-gray-800 border-l border-white/10 shadow-2xl w-full max-w-md h-full overflow-y-auto z-[10000]">
+                  <div className="flex justify-between items-center p-4 border-b border-white/10 sticky top-0 bg-gray-800 z-10" data-source-panel-header>
                     <h3 className="text-white text-lg font-bold">{t('watch.changeSource')}</h3>
                     <button
                       onClick={() => setShowEmbedQuality(false)}
-                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold focus:outline-none"
+                      className="text-gray-400 hover:text-red-500 transition-colors text-2xl font-bold"
                     >
                       ×
                     </button>

@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import { formatDuration } from '../../utils/duration.ts';
 import { currentStage, isWaiting, type UhdSteps } from './uhdProgress';
 
 /** Ce que l'on sait d'un titre pour l'écrire : type, saisons, durée, genres. */
@@ -63,13 +64,6 @@ export function seasonsText(t: TFunction, seasons: number[] = []): string {
   return t('uhd.seasons', { list });
 }
 
-/** « 2 h 45 », « 52 min ». */
-export function runtimeText(t: TFunction, minutes = 0): string {
-  if (!(minutes > 0)) return '';
-  if (minutes < 60) return t('uhd.runtimeMinutes', { minutes });
-  return t('uhd.runtime', { hours: Math.floor(minutes / 60), minutes: String(minutes % 60).padStart(2, '0') });
-}
-
 /** Saisons et épisodes concernés par la 4K, pour une série. */
 export function episodesText(t: TFunction, item: UhdDescribed): string {
   if (item.kind !== 'tv') return '';
@@ -97,12 +91,12 @@ export function episodesTitle(t: TFunction, item: UhdDescribed): string | undefi
 }
 
 /** « Prêt dans 12 min », « Prêt dans 2 h 05 », pour un titre à sa dernière étape. */
-export function readyInText(t: TFunction, seconds: number): string {
+export function readyInText(t: TFunction, seconds: number, language: string): string {
   const minutes = Math.ceil(seconds / 60);
   if (minutes <= 1) return t('uhd.readyIn.soon');
   if (minutes < 60) return t('uhd.readyIn.minutes', { count: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 48) return t('uhd.readyIn.hours', { hours, minutes: String(minutes % 60).padStart(2, '0') });
+  if (hours < 48) return t('uhd.readyIn.hours', { time: formatDuration(minutes, language) });
   return t('uhd.readyIn.days', { count: Math.round(hours / 24) });
 }
 

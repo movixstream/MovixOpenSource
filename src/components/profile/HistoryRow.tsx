@@ -47,7 +47,8 @@ export default function HistoryRow({ item, dateFormat, onExplainEstimate, onMark
   const { t, i18n } = useTranslation();
   const isTv = item.mediaType === 'tv';
   const title = item.title || t('profilePage.history.untitled', 'Titre inconnu');
-  const code = isTv ? episodeCode(item.season, item.episode) : null;
+  const numbers = isTv ? episodeCode(item.season, item.episode) : null;
+  const code = numbers && t('watch.seasonEpisodeShort', numbers);
   const date = dateFormat(item.lastWatchedAt);
   const watchedMark = <span>{t('profilePage.history.watchedMark', 'Vu')}</span>;
 
@@ -98,7 +99,7 @@ export default function HistoryRow({ item, dateFormat, onExplainEstimate, onMark
         <Link
           to={watchPath(item, encodeId)}
           title={title}
-          className={`block truncate text-[15px] font-semibold after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-white/70 ${item.title ? 'text-white' : 'text-white/60'}`}
+          className={`block truncate text-[15px] font-semibold after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-white ${item.title ? 'text-white' : 'text-white/60'}`}
         >
           {title}
         </Link>
@@ -169,7 +170,7 @@ const SKELETON_WIDTHS = [
  */
 export function HistoryRowsSkeleton({ count }: { count: number }) {
   return (
-    <ul className="animate-skeleton-fade divide-y divide-white/[0.06] overflow-hidden rounded-xl bg-gray-900 motion-reduce:animate-none" aria-hidden="true">
+    <ul className="animate-skeleton-fade divide-y divide-white/[0.06] overflow-hidden rounded-xl bg-white/5 motion-reduce:animate-none" aria-hidden="true">
       {Array.from({ length: count }, (_, index) => {
         const widths = SKELETON_WIDTHS[index % SKELETON_WIDTHS.length];
         return (

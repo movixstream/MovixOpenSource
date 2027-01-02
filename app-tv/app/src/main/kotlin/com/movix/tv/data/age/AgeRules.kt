@@ -113,5 +113,5 @@ object AgeRules {
     // Nom, avatar et nombre des profils : `data/account/ProfileRules.kt`.
 
     private inline fun <T> ordered(all: List<T>, preferred: List<String>, country: (T) -> String): List<T> =
-        preferred.mapNotNull { code -> all.firstOrNull { country(it) == code } } + all.filter { country(it) !in preferred }
+        preferred.flatMap { code -> all.filter { country(it) == code } } + all.filter { country(it) !in preferred }
 }

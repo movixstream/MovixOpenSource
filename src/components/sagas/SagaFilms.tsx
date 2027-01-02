@@ -37,9 +37,9 @@ interface SagaFilmsProps {
 
 /** « 2004 · 2 h 22 · ★ 8,0 » : seules les parties connues sont écrites. */
 const FilmMeta: React.FC<{ film: SagaFilm; className: string }> = ({ film, className }) => {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const year = getYear(film.release_date);
-  const runtime = formatRuntime(film.runtime, t);
+  const runtime = formatRuntime(film.runtime, i18n.language);
   const rating = film.vote_average > 0 ? formatRating(film.vote_average, i18n.language) : null;
 
   const parts: React.ReactNode[] = [];
@@ -120,7 +120,7 @@ const SagaFilmRow: React.FC<{ film: SagaFilm; index: number; watched: boolean; i
       >
         <span
           className={cn(
-            'relative block aspect-[2/3] overflow-hidden rounded-[9px] border border-white/10 bg-gray-900',
+            'relative block aspect-[2/3] overflow-hidden rounded-xl border border-white/10 bg-gray-900',
             isNext && 'outline outline-2 outline-offset-2 outline-red-600',
           )}
         >

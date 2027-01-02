@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Media } from '@/components/EmblaCarousel';
 import { getTmdbLanguage } from '@/i18n';
 import { isLikelyAnime } from '@/utils/animeSignals';
+import { pickMovieCertification } from '@/utils/certificationUtils';
 import { rememberMedia } from '@/utils/mediaSearchIndex';
 import { parseMovieReleases } from '@/utils/movieRelease';
 import { normalizeAlternateTitles, normalizeKeywords, type AlternateTitle } from '@/utils/tmdbMetadata';
@@ -11,13 +12,13 @@ import {
   groupDetailsCrew,
   type DetailsCastMember, type DetailsGroupedCrewMember,
 } from '../credits';
-import type { DetailsCertifications } from '../certification';
 import type { DetailsTmdbImage } from '../DetailsImagesGallery';
 import { useDetailCharacters } from '../useDetailCharacters';
 
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 
 export interface MovieExtended {
+  adult?: boolean;
   title: string;
   overview: string;
   poster_path: string;
@@ -50,26 +51,6 @@ export interface MovieExtended {
 /** Film recommandé par TMDB, tel que la rangée « Films similaires » le lit. */
 export type RecommendedMovie = Pick<Media, 'id' | 'title' | 'poster_path' | 'backdrop_path' | 'overview' | 'vote_average' | 'release_date'>;
 
-/** Sorties d'un pays dans la réponse TMDB `/release_dates`. */
-interface TmdbReleaseRegion {
-  iso_3166_1: string;
-  release_dates?: Array<{ type: number; certification: string }>;
-}
-
-/** Classification française (sortie en salle), à défaut américaine. */
-function pickMovieCertifications(regions: TmdbReleaseRegion[]): DetailsCertifications {
-  const certifications: DetailsCertifications = {};
-  const fr = regions.find((region) => region.iso_3166_1 === 'FR');
-  // Sortie en salle, ou en salle limitée.
-  const frTheatrical = fr?.release_dates?.find((release) => release.type === 3 || release.type === 2);
-  if (frTheatrical?.certification) certifications['FR'] = frTheatrical.certification;
-  if (!certifications['FR']) {
-    const us = regions.find((region) => region.iso_3166_1 === 'US');
-    const usRated = us?.release_dates?.find((release) => release.certification !== '');
-    if (usRated?.certification) certifications['US'] = usRated.certification;
-  }
-  return certifications;
-}
 
 /**
  * Données TMDB de la fiche film : la fiche, le générique, les dates de sortie
@@ -89,7 +70,7 @@ export function useMovieDetails(id: string | null) {
   const [alternateTitles, setAlternateTitles] = useState<AlternateTitle[]>([]);
   const [keywords, setKeywords] = useState<string[]>([]);
   const [releaseDates, setReleaseDates] = useState<{ id: string; data: unknown } | null>(null);
-  const [certifications, setCertifications] = useState<DetailsCertifications>({});
+  const [certification, setCertification] = useState('');
   const [bestBackdrop, setBestBackdrop] = useState<DetailsTmdbImage | null>(null);
   const [recommendations, setRecommendations] = useState<RecommendedMovie[]>([]);
 
@@ -138,7 +119,7 @@ export function useMovieDetails(id: string | null) {
         );
         // La même réponse alimente les dates et les classifications.
         setReleaseDates({ id, data: releases.data });
-        setCertifications(pickMovieCertifications(releases.data.results));
+        setCertification(pickMovieCertification(releases.data.results));
       } catch (fetchError) {
         console.error('Error fetching movie details:', fetchError);
         setError(t('details.movieLoadError'));
@@ -226,7 +207,7 @@ export function useMovieDetails(id: string | null) {
   }, [movie, id, alternateTitles, keywords, characters]);
 
   return {
-    movie, loading, error, cast, crew, alternateTitles, keywords, movieReleases, certifications,
+    movie, loading, error, cast, crew, alternateTitles, keywords, movieReleases, certification,
     bestBackdrop, recommendations, characters, charactersLoading, hasCharactersTab,
   };
 }

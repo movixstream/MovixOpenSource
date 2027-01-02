@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { getTmdbLanguage } from '@/i18n';
 import type { DetailsImageSet } from '../DetailsImagesGallery';
-import { sortDetailsVideos, type DetailsVideo } from '../videos';
+import { pickTrailer, type DetailsVideo } from '../videos';
 
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 
@@ -41,14 +41,15 @@ export function useMovieVideos(id: string | null) {
       try {
         const url = `https://api.themoviedb.org/3/movie/${id}/videos`;
         const response = await axios.get(url, { params: { api_key: TMDB_API_KEY, language: getTmdbLanguage() } });
-        let fetched: DetailsVideo[] = response.data.results;
-        if (fetched.length === 0) {
+        const localized: DetailsVideo[] = response.data.results;
+        setVideos(localized);
+        let english: DetailsVideo[] = [];
+        if (!localized.some((video) => video.type === 'Trailer')) {
           const en = await axios.get(url, { params: { api_key: TMDB_API_KEY, language: 'en-US' } });
-          fetched = en.data.results;
+          english = en.data.results;
+          if (localized.length === 0) setVideos(english);
         }
-        setVideos(fetched);
-        // La bande-annonce officielle la plus nette et la plus récente.
-        setTrailerVideoId(sortDetailsVideos(fetched).find((video) => video.type === 'Trailer')?.key ?? null);
+        setTrailerVideoId(pickTrailer(localized, english)?.key ?? null);
       } catch (error) {
         console.error('Error fetching videos:', error);
         setTrailerVideoId(null);

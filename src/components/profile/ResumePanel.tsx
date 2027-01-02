@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Clapperboard, Play } from 'lucide-react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { backdropUrl } from './storage';
-import { buttonClass } from './ui';
+import { buttonClass } from '@/components/ui/buttonClass';
+import { DetailsLinkButton } from '@/components/details/DetailsButton';
 import type { ResumeItem } from './useResumeItem';
 
 export default function ResumePanel({ item, loading }: { item: ResumeItem | null; loading: boolean }) {
@@ -13,12 +14,12 @@ export default function ResumePanel({ item, loading }: { item: ResumeItem | null
   const [imageFailed, setImageFailed] = useState(false);
 
   if (loading) {
-    return <div className="h-full min-h-[280px] animate-pulse-soft rounded-2xl bg-gray-900" aria-hidden="true" />;
+    return <div className="h-full min-h-[280px] animate-pulse-soft rounded-xl bg-white/5" aria-hidden="true" />;
   }
 
   if (!item) {
     return (
-      <section className="flex h-full min-h-[280px] flex-col justify-end gap-4 rounded-2xl bg-gray-900 p-6">
+      <section className="flex h-full min-h-[280px] flex-col justify-end gap-4 rounded-xl bg-white/5 p-6">
         <Clapperboard className="h-8 w-8 text-red-500" aria-hidden="true" />
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-white">{t('profilePage.resume.emptyTitle', 'Rien en cours')}</h2>
@@ -26,7 +27,7 @@ export default function ResumePanel({ item, loading }: { item: ResumeItem | null
             {t('profilePage.resume.emptyDesc', 'Lance un film ou un épisode : tu pourras le reprendre ici en un clic.')}
           </p>
         </div>
-        <Link to="/" className={buttonClass('light', 'md', 'self-start')}>{t('profilePage.emptyStates.exploreCatalog')}</Link>
+        <Link to="/" className={buttonClass({}, 'self-start')}>{t('profilePage.emptyStates.exploreCatalog')}</Link>
       </section>
     );
   }
@@ -39,7 +40,7 @@ export default function ResumePanel({ item, loading }: { item: ResumeItem | null
   return (
     <section
       aria-label={t('profilePage.resume.label', 'Reprendre')}
-      className="relative flex h-full min-h-[280px] flex-col justify-end overflow-hidden rounded-2xl bg-gray-900"
+      className="relative flex h-full min-h-[280px] flex-col justify-end overflow-hidden rounded-xl bg-gray-900"
     >
       {image && !imageFailed && (
         <img
@@ -64,13 +65,12 @@ export default function ResumePanel({ item, loading }: { item: ResumeItem | null
         )}
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Link to={item.watchPath} className={buttonClass('light', 'md')}>
-            <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+          <DetailsLinkButton to={item.watchPath} variant="primary" size="compact" icon={<Play className="fill-current" aria-hidden="true" />}>
             {t('profilePage.resume.action', 'Reprendre')}
-          </Link>
-          <Link to={item.detailsPath} className={buttonClass('secondary', 'md')}>
+          </DetailsLinkButton>
+          <DetailsLinkButton to={item.detailsPath} size="compact">
             {t('profilePage.resume.details', 'Voir la fiche')}
-          </Link>
+          </DetailsLinkButton>
           {item.remainingMinutes !== null && item.remainingMinutes > 0 && (
             <span className="text-sm tabular-nums text-white/70">
               {t('profilePage.resume.remaining', { count: item.remainingMinutes, defaultValue: 'Reste {{count}} min' })}

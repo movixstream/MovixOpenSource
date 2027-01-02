@@ -27,7 +27,7 @@ const ChromecastPage: React.FC = () => {
 
   return (
     <TutoLayout
-      icon={<Cast className="w-10 h-10 text-blue-400" />}
+      icon={<Cast className="w-10 h-10 text-red-400" />}
       title={t('help.chromecast.title')}
       heroSub={t('help.chromecast.heroSub')}
       sections={sections}

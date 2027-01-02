@@ -141,7 +141,7 @@ async function verifyTurnstileFromRequest(req, turnstileToken, kind = 'visible')
   const isValid = await verifyTurnstile(turnstileToken, ip, key);
 
   if (!isValid) {
-    return { valid: false, status: 403, error: 'Vérification de sécurité échouée. Réessayez.' };
+    return { valid: false, status: 403, error: 'Vérification de sécurité échouée. Réessaie.' };
   }
 
   return { valid: true };

@@ -1,5 +1,6 @@
 package com.movix.tv.ui.account
 
+import com.movix.tv.ui.components.Spinner
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -88,10 +89,10 @@ fun LinkScreen(onLinked: () -> Unit, onUseVipKey: () -> Unit, onLater: () -> Uni
             val poll = runCatching { container.accountApi.poll(s.deviceCode) }.getOrNull() ?: continue
             when (poll.status) {
                 "approved" -> {
-                    if (container.accounts.onLinked(poll) != null) {
-                        container.sync.onLinked()
-                        onLinked()
-                    }
+                    // Réponse incomplète : ce code ne servira plus, un nouveau est demandé.
+                    if (container.accounts.onLinked(poll) == null) break
+                    container.sync.onLinked()
+                    onLinked()
                     return@LaunchedEffect
                 }
                 "slow_down" -> interval += 5_000
@@ -122,7 +123,7 @@ fun LinkScreen(onLinked: () -> Unit, onUseVipKey: () -> Unit, onLater: () -> Uni
             Text(stringResource(R.string.link_title), style = MovixType.Title)
             Spacer(Modifier.height(24.dp))
             Step(1, buildAnnotatedString {
-                val site = start?.verificationUrl?.substringAfter("://")?.substringBefore("?") ?: "movix.luxe/tv"
+                val site = start?.verificationUrl?.substringAfter("://")?.substringBefore("?") ?: "…"
                 append(stringResource(R.string.link_step1_before))
                 withStyle(SpanStyle(color = MovixColors.Text, fontWeight = FontWeight.Bold)) { append(site) }
                 append(stringResource(R.string.link_step1_after))
@@ -131,8 +132,7 @@ fun LinkScreen(onLinked: () -> Unit, onUseVipKey: () -> Unit, onLater: () -> Uni
             Step(2, buildAnnotatedString { append(stringResource(R.string.link_step2)) })
             Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val code = start?.userCode ?: "·····"
-                code.padEnd(5, '·').take(5).forEach { c ->
+                start?.userCode.orEmpty().padEnd(5).take(5).forEach { c ->
                     Box(
                         Modifier.size(62.dp, 76.dp)
                             .background(MovixColors.Panel, RoundedCornerShape(12.dp))
@@ -150,20 +150,21 @@ fun LinkScreen(onLinked: () -> Unit, onUseVipKey: () -> Unit, onLater: () -> Uni
                     start == null -> stringResource(R.string.link_loading)
                     else -> stringResource(R.string.link_expires, remaining / 60, remaining % 60)
                 },
-                style = MovixType.Meta.copy(color = if (failed) MovixColors.Red else MovixColors.Muted),
+                style = MovixType.Meta.copy(color = if (failed) MovixColors.Error else MovixColors.Muted),
             )
         }
 
         Column(Modifier.align(Alignment.TopEnd).padding(top = 120.dp, end = 120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(250.dp).background(MovixColors.Text, RoundedCornerShape(18.dp)).padding(18.dp)) {
-                start?.verificationUrl?.let { Qr(it, Modifier.fillMaxSize()) }
+            val url = start?.verificationUrl
+            Box(Modifier.size(250.dp).background(if (url == null) MovixColors.Panel else MovixColors.Text, RoundedCornerShape(18.dp)).padding(18.dp), contentAlignment = Alignment.Center) {
+                if (url == null) Spinner() else Qr(url, Modifier.fillMaxSize())
             }
             Spacer(Modifier.height(14.dp))
             Text(stringResource(R.string.link_scan), style = MovixType.Meta)
             Spacer(Modifier.height(30.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PillButton(stringResource(R.string.link_use_vip), onUseVipKey, Modifier.focusRequester(first))
-                PillButton(stringResource(R.string.link_later), onLater)
+                PillButton(stringResource(R.string.link_use_vip), onUseVipKey)
+                PillButton(stringResource(R.string.link_later), onLater, Modifier.focusRequester(first))
             }
         }
     }
@@ -194,7 +195,7 @@ private fun Step(n: Int, text: androidx.compose.ui.text.AnnotatedString) {
 
 /** QR dessiné à la main (modules noirs sur la carte claire), recalculé seulement si l'URL change. */
 @Composable
-private fun Qr(content: String, modifier: Modifier) {
+internal fun Qr(content: String, modifier: Modifier) {
     val qr = remember(content) { runCatching { QrCode.encodeText(content, QrCode.Ecc.MEDIUM) }.getOrNull() } ?: return
     Canvas(modifier) {
         val cell = size.minDimension / qr.size
