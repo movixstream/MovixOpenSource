@@ -34,7 +34,7 @@ export default function StreamedSourceSelector({ streams, currentStreamIndex, on
                                 aria-label={option.name}
                                 aria-pressed={viewingNative === option.native}
                                 onClick={() => setViewingNative(option.native)}
-                                className={`min-h-11 rounded-md px-2 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 ${viewingNative === option.native ? 'bg-white text-black' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
+                                className={`min-h-11 rounded-md px-2 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${viewingNative === option.native ? 'bg-red-600 text-white' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
                             >
                                 {option.label}
                             </button>
@@ -62,12 +62,12 @@ export default function StreamedSourceSelector({ streams, currentStreamIndex, on
                                 type="button"
                                 aria-pressed={active}
                                 onClick={() => onChange(target)}
-                                className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-400 ${active ? 'bg-red-600/20 text-red-300' : 'text-white hover:bg-white/5'}`}
+                                className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white ${active ? 'bg-red-600 text-white' : 'text-white hover:bg-white/5'}`}
                             >
                                 <div className="min-w-0 flex-1">
                                     <span className="block text-sm font-semibold">{t('liveTV.streamedServerNumber', { number: index + 1 })}</span>
                                     {(language || details.broadcaster) && (
-                                        <span className={`mt-1 block break-words text-xs leading-relaxed ${active ? 'text-red-100/80' : 'text-gray-400'}`}>
+                                        <span className={`mt-1 block break-words text-xs leading-relaxed ${active ? 'text-white/80' : 'text-gray-400'}`}>
                                             {[language, details.broadcaster].filter(Boolean).join(' · ')}
                                         </span>
                                     )}

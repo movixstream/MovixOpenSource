@@ -46,7 +46,7 @@ export default function HistoryRowActions({ rowKey, title, actions, onAction, on
           data-history-actions={rowKey}
           aria-label={menuLabel}
           title={menuLabel}
-          className="relative z-10 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition-[background-color,transform] duration-150 hover:bg-white/10 active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 data-[state=open]:bg-white/10 [&_svg]:opacity-70 hover:[&_svg]:opacity-100"
+          className="relative z-10 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition-[background-color,transform] duration-150 hover:bg-white/10 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white data-[state=open]:bg-white/10 [&_svg]:opacity-70 hover:[&_svg]:opacity-100"
         >
           <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -69,7 +69,7 @@ export default function HistoryRowActions({ rowKey, title, actions, onAction, on
         {actions.length > 0 && <DropdownMenuSeparator className="my-1 h-px bg-white/10" />}
         <DropdownMenuItem
           onSelect={onDelete}
-          className="min-h-10 gap-2 px-3 text-[15px] text-red-300 hover:bg-red-600/20 focus:bg-red-600/20 focus:text-red-200"
+          className="min-h-10 gap-2 px-3 text-[15px] text-red-400 hover:bg-white/10 focus:bg-white/10 focus:text-red-400"
         >
           <Trash2 className="h-4 w-4" aria-hidden="true" />
           {t('profilePage.history.actions.delete', 'Supprimer de l’historique')}

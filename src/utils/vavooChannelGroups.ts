@@ -87,7 +87,7 @@ const normalizeQuality = (rawQuality: string): { quality: string; rank: number }
   return { quality: normalized, rank: 40 };
 };
 
-const buildGroupKey = (name: string): string => name
+export const buildGroupKey = (name: string): string => name
   .normalize('NFD')
   .replace(/\p{Diacritic}/gu, '')
   .toLocaleUpperCase('fr-FR')
@@ -304,4 +304,25 @@ export const groupVavooChannels = <T extends VavooChannelInput>(
       _vavooVariants: variants,
     } as VavooGroupedChannel<T>;
   });
+};
+
+/** Les chaînes connues (avec un logo) d'abord, sans changer l'ordre sinon. */
+export const logosFirst = <T>(channels: T[], hasLogo: (channel: T) => boolean): T[] =>
+  channels.filter(hasLogo).concat(channels.filter((channel) => !hasLogo(channel)));
+
+/**
+ * Sans accents ni ponctuation ; les noms qui commencent par la recherche
+ * d'abord. [otherNames] : autres noms d'une même chaîne, cherchés aussi.
+ */
+export const searchChannels = <T extends { name: string }>(
+  channels: T[],
+  query: string,
+  otherNames: (channel: T) => string[] = () => [],
+): T[] => {
+  const wanted = buildGroupKey(query);
+  if (!wanted) return channels;
+  const starts = (channel: T) => buildGroupKey(channel.name).indexOf(wanted) === 0;
+  const found = channels.filter((channel) =>
+    [channel.name].concat(otherNames(channel)).some((name) => buildGroupKey(name).indexOf(wanted) >= 0));
+  return found.filter(starts).concat(found.filter((channel) => !starts(channel)));
 };

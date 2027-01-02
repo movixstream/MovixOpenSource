@@ -32,10 +32,10 @@ const { DnsModule } = NativeModules;
 // seule la couleur active est fixée, sans forcer le pouce ni le rail éteint.
 function switchColors(value: boolean) {
   if (Platform.OS === 'ios') {
-    return { trackColor: { false: undefined, true: '#8b5cf6' } };
+    return { trackColor: { false: undefined, true: '#dc2626' } };
   }
   return {
-    trackColor: { false: '#333333', true: '#8b5cf6' },
+    trackColor: { false: '#333333', true: '#dc2626' },
     thumbColor: value ? '#ffffff' : '#888888',
   };
 }
@@ -578,7 +578,7 @@ const styles = StyleSheet.create({
     marginBottom: 28,
   },
   sectionTitle: {
-    color: '#8b5cf6',
+    color: '#f87171',
     fontSize: 13,
     fontWeight: '600',
     textTransform: 'uppercase',
@@ -671,7 +671,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   linkText: {
-    color: '#8b5cf6',
+    color: '#f87171',
     fontSize: 14,
     fontWeight: '500',
   },

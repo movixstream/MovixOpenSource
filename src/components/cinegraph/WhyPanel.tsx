@@ -1,3 +1,5 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import { forwardRef, useRef, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, useDragControls, useReducedMotionConfig } from 'framer-motion';
@@ -9,7 +11,8 @@ import { cn } from '@/lib/utils';
 import type { CineMap, MapEntity, MapItem } from '@/services/cineGraph/types';
 import { EntityImage } from './cards';
 import { bridgeFor, reasonLines, type Bridge } from './reasons';
-import { ZONE_META, zoneTitle } from './zones';
+import { ZONE_META } from './zoneMeta';
+import { zoneTitle } from './zones';
 
 interface WhyPanelProps {
   map: CineMap;
@@ -118,7 +121,7 @@ export default function WhyPanel({ map, itemKey, docked, onClose, onSelect, onEx
   const entity: MapEntity | undefined = isRoot ? map.root : item;
   if (!entity) return null;
 
-  const color = item ? ZONE_META[item.zone].color : '#e50914';
+  const color = item ? ZONE_META[item.zone].color : 'rgb(var(--movix-red-600))';
   const zone = item ? map.zones.find((candidate) => candidate.kind === item.zone) : undefined;
   const lines = item ? reasonLines(t, item, map) : [];
   const related = (item?.related ?? []).map((key) => map.items[key]).filter((entry): entry is MapItem => Boolean(entry));
@@ -197,7 +200,7 @@ export default function WhyPanel({ map, itemKey, docked, onClose, onSelect, onEx
             {!!entity.rating && entity.rating > 0 && (
               <span className="cg-why-rating">
                 <Star size={13} fill="currentColor" aria-hidden="true" />
-                {entity.rating.toFixed(1)}
+                {formatRating(entity.rating, i18n.language)}
               </span>
             )}
           </div>
@@ -241,16 +244,16 @@ export default function WhyPanel({ map, itemKey, docked, onClose, onSelect, onEx
           {entity.overview && <p className="cg-why-overview">{entity.overview}</p>}
 
           <div className="cg-why-actions">
-            <button type="button" className="cinegraph-detail-link primary" onClick={() => onOpen(entity)}>
-              {isPerson ? <User size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
-              {t(isPerson ? 'cinegraph.viewProfile' : 'cinegraph.viewRecord')}
-            </button>
             {!isRoot && (
-              <button type="button" className="cinegraph-detail-link secondary" onClick={() => onExplore(entity)}>
+              <button type="button" className="cinegraph-detail-link primary" onClick={() => onExplore(entity)}>
                 <Network size={16} aria-hidden="true" />
                 {t('cinegraph.exploreFromHere')}
               </button>
             )}
+            <button type="button" className={`cinegraph-detail-link ${isRoot ? 'primary' : 'secondary'}`} onClick={() => onOpen(entity)}>
+              {isPerson ? <User size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+              {t(isPerson ? 'cinegraph.viewProfile' : 'cinegraph.viewRecord')}
+            </button>
           </div>
         </div>
       </motion.aside>

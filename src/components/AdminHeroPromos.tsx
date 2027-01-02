@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LoadFailure } from '@/components/LoadFailure';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { AlertTriangle, GalleryHorizontalEnd, Plus, RefreshCw } from 'lucide-react';
+import { GalleryHorizontalEnd, Plus } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import {
@@ -159,19 +160,7 @@ const AdminHeroPromos: React.FC = () => {
   }
 
   if (loadState === 'error' || !draft || !payload) {
-    return (
-      <div className="flex flex-col items-center gap-4 rounded-2xl border border-red-500/25 bg-red-500/[0.06] px-6 py-10 text-center">
-        <AlertTriangle className="h-8 w-8 text-red-300" aria-hidden="true" />
-        <div>
-          <p className="font-semibold text-white">{t('heroPromo.admin.loadError')}</p>
-          {loadError && <p className="mt-1 text-sm text-white/55">{loadError}</p>}
-        </div>
-        <Button type="button" variant="outline" onClick={() => void load()}>
-          <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
-          {t('heroPromo.admin.retry')}
-        </Button>
-      </div>
-    );
+    return <LoadFailure title={t('heroPromo.admin.loadError')} description={loadError} onRetry={() => void load()} />;
   }
 
   const saved = payload.settings;
@@ -228,7 +217,7 @@ const AdminHeroPromos: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Bandeau : ce qui tourne en ce moment (réglages enregistrés, pas le brouillon). */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-black/20 p-4 text-xs">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-4 text-xs">
         <span className="font-semibold uppercase tracking-wider text-white/40">{t('heroPromo.admin.overview.liveLabel')}</span>
         <span
           className={cn(

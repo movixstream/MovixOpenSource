@@ -1,6 +1,6 @@
 import { Languages } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { DetailsSelect } from './DetailsSelect';
+import { Select } from '@/components/ui/select';
 
 export interface DetailsLanguageOption {
   /** Code TMDB, `no-text` ou `all`. */
@@ -19,12 +19,12 @@ export interface DetailsLanguageSelectProps {
 
 /**
  * Liste des langues de la galerie d'images : le menu des fiches
- * (`DetailsSelect`), filtrable par nom ou par code de langue.
+ * (`Select`), filtrable par nom ou par code de langue.
  */
 export function DetailsLanguageSelect({ value, options, onChange, className }: DetailsLanguageSelectProps) {
   const { t } = useTranslation();
   return (
-    <DetailsSelect
+    <Select
       value={value}
       options={options.map((option) => ({
         value: option.code,

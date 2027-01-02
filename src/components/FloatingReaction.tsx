@@ -4,13 +4,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 interface FloatingReactionProps {
     id: string;
     emoji: string;
+    nickname: string;
     onComplete: (id: string) => void;
 }
 
 /**
  * A single floating emoji reaction that animates upward in a zigzag pattern
  */
-const FloatingReaction: React.FC<FloatingReactionProps> = ({ id, emoji, onComplete }) => {
+const FloatingReaction: React.FC<FloatingReactionProps> = ({ id, emoji, nickname, onComplete }) => {
     const [startX] = useState(() => Math.random() * 100); // Random start position 0-100%
 
     useEffect(() => {
@@ -48,15 +49,16 @@ const FloatingReaction: React.FC<FloatingReactionProps> = ({ id, emoji, onComple
                 pointerEvents: 'none',
                 zIndex: 100
             }}
-            className="text-4xl select-none drop-shadow-lg"
+            className="flex flex-col items-center select-none drop-shadow-lg"
         >
-            {emoji}
+            <span className="text-4xl">{emoji}</span>
+            <span className="mt-1 max-w-[8rem] truncate rounded-full bg-black/70 px-2 py-0.5 text-xs font-medium text-white">{nickname}</span>
         </motion.div>
     );
 };
 
 interface FloatingReactionsContainerProps {
-    reactions: Array<{ id: string; emoji: string }>;
+    reactions: Array<{ id: string; emoji: string; nickname: string }>;
     onReactionComplete: (id: string) => void;
 }
 
@@ -75,6 +77,7 @@ export const FloatingReactionsContainer: React.FC<FloatingReactionsContainerProp
                         key={reaction.id}
                         id={reaction.id}
                         emoji={reaction.emoji}
+                        nickname={reaction.nickname}
                         onComplete={onReactionComplete}
                     />
                 ))}
@@ -83,20 +86,7 @@ export const FloatingReactionsContainer: React.FC<FloatingReactionsContainerProp
     );
 };
 
-// Common emojis that trigger reactions
-export const REACTION_EMOJIS = ['😂', '❤️', '🔥', '👏', '😍', '🥳', '😮', '😢', '👍', '💯', '🎉', '😱'];
-
-/**
- * Detect if a message contains reaction emojis
- */
-export const extractReactionEmojis = (text: string): string[] => {
-    const found: string[] = [];
-    for (const emoji of REACTION_EMOJIS) {
-        if (text.includes(emoji)) {
-            found.push(emoji);
-        }
-    }
-    return found;
-};
+/** Mêmes réactions que sur les télés. */
+export const REACTION_EMOJIS = ['😂', '❤️', '🔥', '👏', '😍', '🥳'];
 
 export default FloatingReaction;

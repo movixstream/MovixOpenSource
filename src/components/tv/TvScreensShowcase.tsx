@@ -82,7 +82,7 @@ export function TvScreensShowcase({ calm }: TvScreensShowcaseProps) {
           opaque dessous et seul le nouveau apparaît par-dessus. Un fondu
           croisé laissait voir le fond noir à mi-chemin (scintillement), et une
           image montée au clic n'était pas toujours décodée. */}
-      <div className="relative aspect-video overflow-hidden rounded-xl bg-zinc-900 ring-1 ring-white/10 lg:row-span-2">
+      <div className="relative aspect-video overflow-hidden rounded-xl bg-gray-900 ring-1 ring-white/10 lg:row-span-2">
         {SCREENS.map((item, index) => {
           const isActive = index === active;
           const isPrevious = index === previous;
@@ -137,7 +137,7 @@ export function TvScreensShowcase({ calm }: TvScreensShowcaseProps) {
                   hoverTimer.current = window.setTimeout(() => setActive(index), HOVER_INTENT_MS);
                 }}
                 onPointerLeave={cancelHover}
-                className="group w-32 shrink-0 snap-start text-left focus-visible:outline-none sm:w-40 lg:flex lg:w-full lg:items-center lg:gap-3 lg:rounded-lg lg:p-1.5 lg:hover:bg-white/[0.04]"
+                className="group w-32 shrink-0 snap-start rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:w-40 lg:flex lg:w-full lg:items-center lg:gap-3 lg:rounded-lg lg:p-1.5 lg:hover:bg-white/[0.04]"
               >
                 <span className="relative block lg:w-20 lg:shrink-0">
                   {selected && (
@@ -147,7 +147,7 @@ export function TvScreensShowcase({ calm }: TvScreensShowcaseProps) {
                     className={cn(
                       'block aspect-video overflow-hidden rounded-lg ring-1 transition-opacity',
                       selected ? 'opacity-100 ring-white/25' : 'opacity-60 ring-white/10 group-hover:opacity-90',
-                      'group-focus-visible:ring-2 group-focus-visible:ring-white/80',
+                      'group-focus-visible:ring-2 group-focus-visible:ring-white',
                     )}
                   >
                     <img
@@ -164,7 +164,7 @@ export function TvScreensShowcase({ calm }: TvScreensShowcaseProps) {
                 <span
                   className={cn(
                     'mt-2.5 block truncate text-sm font-semibold transition-colors lg:mt-0',
-                    selected ? 'text-white' : 'text-zinc-400 group-hover:text-zinc-200',
+                    selected ? 'text-white' : 'text-gray-400 group-hover:text-gray-200',
                   )}
                 >
                   {t(`tvApp.screens.items.${item.id}.label`)}
@@ -177,7 +177,7 @@ export function TvScreensShowcase({ calm }: TvScreensShowcaseProps) {
 
       <div role="tabpanel" id={`${baseId}-panel`} aria-labelledby={`${baseId}-tab-${active}`} className="lg:col-start-2">
         <h3 className="text-lg font-bold text-white sm:text-xl">{t(`tvApp.screens.items.${screen.id}.title`)}</h3>
-        <p className="mt-1.5 text-sm leading-relaxed text-zinc-300 sm:text-base">{t(`tvApp.screens.items.${screen.id}.text`)}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-gray-300 sm:text-base">{t(`tvApp.screens.items.${screen.id}.text`)}</p>
       </div>
     </div>
   );

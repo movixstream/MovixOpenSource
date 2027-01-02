@@ -14,6 +14,7 @@ import { Settings } from 'lucide-react';
 import { Button } from '../ui/button';
 import { PinButton } from '../ui/PinButton';
 import type { TopLevelSourceId } from '../../types/sourcePriority';
+import { Switch } from '../ui/switch';
 
 /**
  * Labels UI pour les sources top-level (Films/Séries).
@@ -40,38 +41,6 @@ export const SOURCE_LABELS: Record<TopLevelSourceId, string> = {
   custom: 'Lecteur Movix',
 };
 
-interface SwitchProps {
-  checked: boolean;
-  onCheckedChange: (v: boolean) => void;
-  ariaLabel?: string;
-}
-
-/**
- * Minimal toggle inspiré du `renderToggle` existant dans SettingsPage.
- * Style homogène avec le reste de la page.
- */
-const Switch: React.FC<SwitchProps> = ({ checked, onCheckedChange, ariaLabel }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    aria-label={ariaLabel}
-    onClick={(e) => {
-      e.stopPropagation();
-      onCheckedChange(!checked);
-    }}
-    className={`relative w-10 h-6 rounded-full transition-colors duration-200 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 ${
-      checked ? 'bg-indigo-500' : 'bg-gray-600'
-    }`}
-  >
-    <span
-      className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transform transition-transform duration-200 ${
-        checked ? 'translate-x-4' : 'translate-x-0'
-      }`}
-    />
-  </button>
-);
-
 interface SourceCardProps {
   id: TopLevelSourceId;
   enabled: boolean;
@@ -90,7 +59,7 @@ export const SourceCard: React.FC<SourceCardProps> = ({
   const { t } = useTranslation();
   const label = SOURCE_LABELS[id];
   return (
-    <div className="flex items-center justify-between gap-2 rounded-md border border-neutral-800 bg-neutral-900/50 px-3 py-2">
+    <div className="flex items-center justify-between gap-2 rounded-md border border-white/10 bg-white/5 px-3 py-2">
       <div className="flex items-center gap-2 min-w-0">
         <span className="font-medium text-white truncate">{label}</span>
         {isFirst && (
@@ -106,7 +75,7 @@ export const SourceCard: React.FC<SourceCardProps> = ({
         <Switch
           checked={enabled}
           onCheckedChange={onToggle}
-          ariaLabel={t('settings.sourcePriority.toggleSourceAria', { label })}
+          aria-label={t('settings.sourcePriority.toggleSourceAria', { label })}
         />
         <PinButton isPinned={isPinned} onToggle={onTogglePin} />
         <Button
@@ -130,12 +99,12 @@ export const SourceToggleCard: React.FC<Pick<SourceCardProps, 'id' | 'enabled' |
   const { t } = useTranslation();
   const label = SOURCE_LABELS[id];
   return (
-    <div className="flex items-center justify-between gap-2 rounded-md border border-neutral-800 bg-neutral-900/50 px-3 py-2">
+    <div className="flex items-center justify-between gap-2 rounded-md border border-white/10 bg-white/5 px-3 py-2">
       <span className={`font-medium truncate ${enabled ? 'text-white' : 'text-white/40'}`}>{label}</span>
       <Switch
         checked={enabled}
         onCheckedChange={onToggle}
-        ariaLabel={t('settings.sourcePriority.toggleSourceAria', { label })}
+        aria-label={t('settings.sourcePriority.toggleSourceAria', { label })}
       />
     </div>
   );

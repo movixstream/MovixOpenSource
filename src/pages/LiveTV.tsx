@@ -1,14 +1,18 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, memo } from 'react';
+import { favoritesFirstRecent, genresByCount, LIVE_TV_FAVORITES_TAB, LIVE_TV_LAST_CATALOG_KEY, startCatalog, withoutFavorites } from '@/utils/liveTvPrefs';
 import ReactCountryFlag from 'react-country-flag';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
-import { Tv, Radio, Search, Crown, Puzzle, Lock, Globe, Wifi, Star, Smartphone } from 'lucide-react';
+import { Tv, Radio, Search, Crown, Puzzle, Lock, Globe, Wifi, WifiOff, Star, Smartphone } from 'lucide-react';
+import { EmptyState } from '../components/profile/ui';
 import { toast } from 'sonner';
 
 
 import { useSearchParams } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { useTranslation } from 'react-i18next';
+import i18n from '@/i18n';
 import { isExtensionAvailable, fetchFromExtension } from '../utils/extensionProxy';
 import { isLiveTvSourceEnabled, subscribeToPrefsChanges, type LiveTvSourceKey } from '../utils/extractionPrefs';
 import LiveTVPlayer from '../components/LiveTVPlayer';
@@ -21,7 +25,7 @@ import { hasAdToOpen } from '../services/monetizationConfig';
 import { isUserVip } from '../utils/authUtils';
 import { cn } from '../lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';
-import { groupVavooChannels, type VavooChannelVariant } from '../utils/vavooChannelGroups';
+import { groupVavooChannels, logosFirst, searchChannels, type VavooChannelVariant } from '../utils/vavooChannelGroups';
 
 interface Catalog {
   type: string;
@@ -41,6 +45,8 @@ interface Channel {
   name: string;
   poster: string;
   genres?: string[];
+  /** Genre d’une chaîne Vavoo : « Sports », « News »… */
+  description?: string;
   // Match-specific fields
   _timestamp?: number;
   _timeText?: string;
@@ -81,9 +87,16 @@ interface LiveTVFavorite {
   catalogId?: string;
 }
 
+/** Rencontres d'une page laissée ouverte : « En direct » et le score suivent l'heure, avec le même délai que sur les télés. */
+const EVENTS_REFRESH_MS = 60_000;
+
 const LIVE_TV_FAVORITES_STORAGE_KEY = 'live_tv_favorite_channels';
 
 const buildLiveTvFavoriteKey = (source: string, id: string | number): string => `${source}:${String(id)}`;
+
+const isTimedEventChannel = ({ id }: { id: string }) => id.startsWith('match_') || id.startsWith('streamed_');
+
+const channelServerIds = (channel: Channel): string[] => channel._vavooVariants?.map((variant) => variant.id) || [channel.id];
 
 // Les anciens favoris de la source IPTV Web (retirée) sont ignorés à la lecture.
 const readLiveTvFavorites = (): LiveTVFavorite[] => {
@@ -157,6 +170,7 @@ const sourceDisplayNames: { [key: string]: string } = {
 
 // Get source key from catalog ID
 const getSourceKey = (catalogId: string): string => {
+  if (catalogId === LIVE_TV_FAVORITES_TAB) return LIVE_TV_FAVORITES_TAB;
   if (catalogId.startsWith('northlive_')) return 'northlive';
   if (catalogId.startsWith('vavoo_')) return 'vavoo';
   if (catalogId.startsWith('matches_')) return 'fctv';
@@ -164,43 +178,18 @@ const getSourceKey = (catalogId: string): string => {
   return 'other';
 };
 
-// Format time remaining for upcoming matches with HH:MM:SS format
-//
-// `isPast` — l'heure annoncée est dépassée. On ne dit pas « en cours » pour
-// autant : c'est le statut renvoyé par l'amont qui fait foi, et une entrée
-// comme « DAZN Transfer by Fabrizio Romano » garde une heure passée tout en
-// étant annoncée « à venir ». L'appelant décide quoi afficher.
-const formatTimeRemaining = (timestamp: number, t: (key: string, params?: Record<string, unknown>) => string): { text: string; isImminent: boolean; isPast: boolean } => {
-  const now = Date.now();
-  const diff = timestamp - now;
+/** Source d'une chaîne, d'après son identifiant : l'onglet « Favoris » mêle les sources. */
+const channelSource = (channel: { id: string }): string =>
+  channel.id.startsWith('match_') ? 'fctv' : getSourceKey(channel.id);
 
-  if (diff <= 0) return { text: '', isImminent: false, isPast: true };
+const channelFavoriteKeys = (channel: Channel): string[] =>
+  channelServerIds(channel).map((id) => buildLiveTvFavoriteKey(channelSource(channel), id));
 
-  const totalSeconds = Math.floor(diff / 1000);
-  const days = Math.floor(totalSeconds / 86400);
-  const hours = Math.floor((totalSeconds % 86400) / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  
-  // If less than 5 minutes, show HH:MM:SS format and mark as imminent (clickable)
-  if (totalSeconds < 300) {
-    return {
-      text: `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`,
-      isImminent: true,
-      isPast: false,
-    };
-  }
-
-  // Otherwise show relative time
-  if (days > 0) {
-    return { text: t('liveTV.inDays', { days, hours }), isImminent: false, isPast: false };
-  } else if (hours > 0) {
-    return { text: t('liveTV.inHours', { hours, minutes }), isImminent: false, isPast: false };
-  } else if (minutes > 0) {
-    return { text: t('liveTV.inMinutes', { minutes }), isImminent: false, isPast: false };
-  } else {
-    return { text: t('liveTV.imminent'), isImminent: true, isPast: false };
-  }
+/** Heure du coup d'envoi, avec le jour si ce n'est pas aujourd'hui, comme sur les télés. */
+const kickoff = (at: number): string => {
+  const date = new Date(at);
+  const today = date.toDateString() === new Date().toDateString();
+  return date.toLocaleString(i18n.language, { hour: '2-digit', minute: '2-digit', ...(today ? {} : { day: 'numeric', month: 'short' }) });
 };
 
 interface FavoriteChannelButtonProps {
@@ -218,10 +207,8 @@ const FavoriteChannelButton: React.FC<FavoriteChannelButtonProps> = ({ active, a
         onClick={onToggle}
         whileTap={{ scale: 0.7 }}
         className={cn(
-          'absolute top-2 right-2 z-20 p-2 rounded-full backdrop-blur-sm transition-all duration-200 md:opacity-0 md:group-hover:opacity-100',
-          active
-            ? 'bg-yellow-500/20 border border-yellow-400/30'
-            : 'bg-black/40 hover:bg-black/60'
+          'absolute top-2 right-2 z-20 p-2 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-sm transition-all duration-200',
+          !active && 'md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100'
         )}
       >
         <motion.div
@@ -344,50 +331,6 @@ const VirtualizedChannelGrid = <T,>({
   );
 };
 
-// Live-updating "time until kickoff" label, isolated from the parent LiveTV
-// component so a 1s tick re-renders only this leaf instead of the whole
-// channel grid (potentially hundreds of motion.div cards). Replaces a global
-// `setInterval(() => setCountdownUpdate(n => n + 1), 1000)` + `void
-// countdownUpdate;` trick that forced LiveTV to re-render every second. — perf
-type TimeRemainingT = (key: string, params?: Record<string, unknown>) => string;
-const TimeRemaining = memo(({ timestamp, t }: { timestamp: number; t: TimeRemainingT }) => {
-  const [, force] = useState(0);
-  useEffect(() => {
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const schedule = () => {
-      if (cancelled) return;
-      const diff = timestamp - Date.now();
-      const seconds = Math.floor(diff / 1000);
-      // 1s ticks are only useful while we display HH:MM:SS (within ~5min of
-      // kickoff, see formatTimeRemaining). Otherwise the relative label
-      // changes at minute resolution at best — use a 30s tick.
-      const next = seconds < 300 ? 1000 : 30000;
-      timer = setTimeout(() => {
-        force((n) => n + 1);
-        schedule();
-      }, next);
-    };
-    schedule();
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [timestamp]);
-
-  const result = formatTimeRemaining(timestamp, t);
-  // Heure dépassée sans que l'amont ait basculé la rencontre en direct : il
-  // n'y a plus de compte à rebours à montrer, et prétendre « en cours »
-  // serait faux. L'appelant affiche l'horaire à la place.
-  if (result.isPast) return null;
-  return (
-    <p className={cn('text-[10px] font-mono font-bold mt-1', result.isImminent ? 'text-emerald-400' : 'text-amber-400/70')}>
-      {result.text}
-    </p>
-  );
-});
-TimeRemaining.displayName = 'TimeRemaining';
-
 interface LiveTVPlaybackHandle {
   openPlayer: (channel: Channel) => void;
   openAd: (channel: Channel) => void;
@@ -395,8 +338,12 @@ interface LiveTVPlaybackHandle {
 
 // Le lecteur et le popup partagent un état isolé de la grille : ouvrir ou
 // fermer une surcouche ne doit pas recalculer toutes les cartes derrière.
-const LiveTVPlayback = React.forwardRef<LiveTVPlaybackHandle>(
-  (_props, ref) => {
+const LiveTVPlayback = React.forwardRef<LiveTVPlaybackHandle, {
+  /** Chaînes à parcourir sans fermer le lecteur. */
+  channels: Channel[];
+  onPick: (channel: Channel) => void;
+}>(
+  ({ channels, onPick }, ref) => {
     const [pendingChannel, setPendingChannel] = useState<Channel | null>(null);
     const [selectedChannel, setSelectedChannel] = useState<Channel | null>(null);
     const closingPlayerRef = useRef(false);
@@ -483,6 +430,8 @@ const LiveTVPlayback = React.forwardRef<LiveTVPlaybackHandle>(
               channelName={selectedChannel.name}
               channelPoster={selectedChannel.poster}
               vavooVariants={selectedChannel._vavooVariants}
+              channels={channels}
+              onPick={onPick}
               onClose={handleClosePlayer}
             />
           )}
@@ -541,6 +490,11 @@ const LiveTV: React.FC = () => {
   const [loadingChannels, setLoadingChannels] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [pickedGenre, setPickedGenre] = useState({ catalog: '', genre: '' });
+  // « Réessayer » relit seulement ce qui manque : la liste choisie et la recherche restent.
+  const [manifestAttempt, setManifestAttempt] = useState(0);
+  const [channelsAttempt, setChannelsAttempt] = useState(0);
+  const retry = () => (catalogs.length === 0 ? setManifestAttempt : setChannelsAttempt)((n) => n + 1);
   // Countdown ticking is now per-card via the <TimeRemaining/> component above.
 
   const [favoriteChannels, setFavoriteChannels] = useState<LiveTVFavorite[]>(() => readLiveTvFavorites());
@@ -557,6 +511,16 @@ const LiveTV: React.FC = () => {
     return isLiveTvSourceEnabled(srcKey as LiveTvSourceKey);
   });
 
+  /** Liste choisie à la main : retrouvée à la prochaine ouverture. */
+  const openCatalog = (id: string) => {
+    setSelectedCatalog(id);
+    try {
+      localStorage.setItem(LIVE_TV_LAST_CATALOG_KEY, id);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
   // Get unique sources from catalogs
   const availableSources = [...new Set(catalogs.map(c => getSourceKey(c.id)))]
     .filter(s => s !== 'other')
@@ -569,31 +533,40 @@ const LiveTV: React.FC = () => {
   const hasExtension = isExtensionAvailable();
   const hasFullAccess = isVip || hasExtension;
 
-  const isSourceFree = (source: string) => source === 'northlive' || source === 'vavoo' || source === 'streamed';
+  const isSourceFree = (source: string) => source === LIVE_TV_FAVORITES_TAB || source === 'northlive' || source === 'vavoo' || source === 'streamed';
   const isSourceAccessible = (source: string) =>
     isSourceFree(source) ? true : hasFullAccess;
   const hasAccess = isSourceAccessible(selectedSource);
+  /** Favoris des sources ouvertes à cette personne. */
+  const usableFavorites = favoriteChannels.filter(({ source }) =>
+    availableSources.includes(source) && isSourceAccessible(source));
+  const showFavoritesTab = usableFavorites.length > 0 || selectedSource === LIVE_TV_FAVORITES_TAB;
 
-  const groupedChannels = useMemo(
-    () => selectedSource === 'vavoo' ? groupVavooChannels(channels) : channels,
-    [channels, selectedSource]
-  );
+  const groupedChannels = useMemo(() => {
+    if (selectedSource !== 'vavoo') return channels;
+    // Meilleur serveur sans logo : celui d'un autre serveur de la même chaîne.
+    const posters = new Map(channels.map((channel) => [channel.id, channel.poster]));
+    const grouped = groupVavooChannels(channels).map((channel) => ({
+      ...channel,
+      poster: channel._vavooVariants.map((variant) => posters.get(variant.id)).find(Boolean) ?? channel.poster,
+    }));
+    return logosFirst(grouped, (channel) => Boolean(channel.poster));
+  }, [channels, selectedSource]);
 
   const filteredChannels = useMemo(() => {
-    const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
-
-    return groupedChannels.filter((channel) => {
-      // Exclure les chaînes désactivées (nom contenant # au début et à la fin)
-      const name = channel.name.trim();
-      if (name.startsWith('#') && name.endsWith('#')) return false;
-      if (!normalizedSearch) return true;
-
-      return name.toLocaleLowerCase().includes(normalizedSearch)
-        || channel._vavooVariants?.some((variant) => (
-          variant.originalName.toLocaleLowerCase().includes(normalizedSearch)
-        ));
-    });
+    // Exclure les chaînes désactivées (nom contenant # au début et à la fin)
+    const shown = groupedChannels.filter(({ name }) => !/^#.*#$/.test(name.trim()));
+    return searchChannels<Channel>(shown, searchQuery, (channel) => channel._vavooVariants?.map((variant) => variant.originalName) ?? []);
   }, [groupedChannels, searchQuery]);
+
+  // Genre des chaînes Vavoo ; une chaîne groupée prend celui du premier serveur qui en a un.
+  const genreOf = useMemo(() => {
+    const genres = new Map(channels.map((channel) => [channel.id, channel.description]));
+    return (channel: Channel) => (channelSource(channel) === 'vavoo' ? channelServerIds(channel).map((id) => genres.get(id)).find(Boolean) : undefined);
+  }, [channels]);
+  const genres = useMemo(() => genresByCount(groupedChannels.map(genreOf)), [groupedChannels, genreOf]);
+  // Un genre choisi ne vaut que pour sa liste.
+  const genre = pickedGenre.catalog === selectedCatalog && genres.includes(pickedGenre.genre) ? pickedGenre.genre : '';
 
   const favoriteChannelKeys = useMemo(
     () => new Set(favoriteChannels.map((favorite) => favorite.key)),
@@ -621,8 +594,7 @@ const LiveTV: React.FC = () => {
   }, []);
 
   const getFavoriteVariantId = useCallback((source: string, channel: Channel): string | null => {
-    const channelIds = channel._vavooVariants?.map((variant) => variant.id) || [channel.id];
-    return channelIds.find((id) => favoriteChannelKeys.has(buildLiveTvFavoriteKey(source, id))) || null;
+    return channelServerIds(channel).find((id) => favoriteChannelKeys.has(buildLiveTvFavoriteKey(source, id))) || null;
   }, [favoriteChannelKeys]);
 
   const isFavoriteDisplayChannel = useCallback((source: string, channel: Channel): boolean => (
@@ -638,6 +610,8 @@ const LiveTV: React.FC = () => {
       poster?: string | null;
       kind: 'channel';
       catalogId?: string;
+      /** Tous les serveurs de la chaîne. */
+      serverIds: string[];
     }
   ) => {
     event.preventDefault();
@@ -647,7 +621,7 @@ const LiveTV: React.FC = () => {
     const exists = favoriteChannelKeys.has(favoriteKey);
 
     if (exists) {
-      const nextFavorites = favoriteChannels.filter((favorite) => favorite.key !== favoriteKey);
+      const nextFavorites = withoutFavorites(favoriteChannels, payload.serverIds.map((id) => buildLiveTvFavoriteKey(payload.source, id)));
       persistFavoriteChannels(nextFavorites);
       toast.success(`${payload.name} ${t('liveTV.removedFromFavoritesToast')}`, { duration: 2000 });
       return;
@@ -700,11 +674,25 @@ const LiveTV: React.FC = () => {
     return Array.isArray(data?.metas) ? data.metas : [];
   }, [API_BASE, t]);
 
+  /** Favoris de toutes les listes. Une liste injoignable n'empêche pas de les montrer. */
+  const fetchFavorites = async (): Promise<Channel[]> => {
+    const ids = [...new Set(usableFavorites.map(({ catalogId }) => catalogId).filter((id): id is string => Boolean(id)))];
+    const lists = await Promise.all(ids.map(async (id) => {
+      const found = await fetchCatalogChannelsById(id).catch((): Channel[] => []);
+      return getSourceKey(id) === 'vavoo' ? groupVavooChannels(found) : found;
+    }));
+    return favoritesFirstRecent<LiveTVFavorite, Channel>(usableFavorites, lists.flat(), channelFavoriteKeys, ({ id, name, poster }) => (
+      // Une rencontre disparue est finie ; une chaîne garde le serveur retenu.
+      isTimedEventChannel({ id }) ? null : { id, type: 'tv', name, poster: poster ?? '' }
+    ));
+  };
+
   // Fetch catalogs from manifest
   useEffect(() => {
     const fetchManifest = async () => {
       try {
         setLoadingCatalogs(true);
+        setError(null);
         // 1. Toujours récupérer le manifest local (qui contient Linkzy)
         let localCatalogs: Catalog[] = [];
         try {
@@ -737,30 +725,36 @@ const LiveTV: React.FC = () => {
         const filteredCatalogs = Array.from(catalogsMap.values());
 
         if (filteredCatalogs.length === 0) {
-           throw new Error(t('liveTV.loadCategoriesError'));
+           throw new Error(t('liveTV.loadChannelsError'));
         }
 
         setCatalogs(filteredCatalogs);
 
         // Auto-select source and catalog. northlive (free) wins for everyone so
         // the page works with no extension/VIP; else the first available catalog.
-        if (filteredCatalogs.length > 0) {
-          const preferred =
-            filteredCatalogs.find(c => getSourceKey(c.id) === 'northlive') ||
-            filteredCatalogs[0];
+        if (localStorage.getItem(LIVE_TV_LAST_CATALOG_KEY) === LIVE_TV_FAVORITES_TAB && favoriteChannels.length > 0) {
+          setSelectedCatalog(LIVE_TV_FAVORITES_TAB);
+          setSelectedSource(LIVE_TV_FAVORITES_TAB);
+        } else if (filteredCatalogs.length > 0) {
+          const preferred = startCatalog(
+            filteredCatalogs,
+            localStorage.getItem(LIVE_TV_LAST_CATALOG_KEY),
+            (id) => isSourceAccessible(getSourceKey(id)) && isLiveTvSourceEnabled(getSourceKey(id) as LiveTvSourceKey),
+            (id) => getSourceKey(id) === 'northlive',
+          )!;
           setSelectedCatalog(preferred.id);
           setSelectedSource(getSourceKey(preferred.id));
         }
       } catch (err) {
         console.error('Error fetching manifest:', err);
-        setError(err instanceof Error ? err.message : t('liveTV.loadingError'));
+        setError(t('liveTV.loadChannelsError'));
       } finally {
         setLoadingCatalogs(false);
       }
     };
 
     fetchManifest();
-  }, [hasFullAccess]);
+  }, [hasFullAccess, manifestAttempt]);
 
   useEffect(() => {
     if (!launchTarget || catalogs.length === 0) return;
@@ -791,48 +785,40 @@ const LiveTV: React.FC = () => {
   useEffect(() => {
     if (!selectedCatalog || !hasAccess) return;
 
-    const fetchChannels = async () => {
+    let cancelled = false;
+    /** `quiet` : relecture d'une page ouverte ; une panne garde la liste affichée. */
+    const fetchChannels = async (quiet: boolean) => {
       try {
-        setLoadingChannels(true);
-        setError(null);
-        let data;
-
-        if (isExtensionAvailable() && !selectedCatalog.startsWith('northlive_') && !selectedCatalog.startsWith('vavoo_') && !selectedCatalog.startsWith('streamed_')) {
-          data = await fetchFromExtension('GET_CATALOG', { type: 'tv', id: selectedCatalog });
-        } else {
-          const response = await fetch(`${API_BASE}/api/livetv/catalog/tv/${selectedCatalog}`);
-          if (!response.ok) {
-            throw new Error(t('liveTV.loadChannelsError'));
-          }
-          data = await response.json();
+        if (!quiet) {
+          setLoadingChannels(true);
+          setError(null);
         }
-
-        setChannels(data.metas || []);
+        const found = await (selectedCatalog === LIVE_TV_FAVORITES_TAB ? fetchFavorites() : fetchCatalogChannelsById(selectedCatalog));
+        if (cancelled) return;
+        setChannels(found);
+        setError(null);
       } catch (err) {
         console.error('Error fetching channels:', err);
-        setError(err instanceof Error ? err.message : t('liveTV.loadingError'));
+        if (cancelled || quiet) return;
+        setError(t('liveTV.loadChannelsError'));
         setChannels([]);
       } finally {
-        setLoadingChannels(false);
+        if (!cancelled && !quiet) setLoadingChannels(false);
       }
     };
 
-    fetchChannels();
-  }, [selectedCatalog, hasAccess]);
+    void fetchChannels(false);
+    const hasEvents = selectedCatalog.startsWith('matches_') || selectedCatalog.startsWith('streamed_');
+    const timer = hasEvents ? window.setInterval(() => void fetchChannels(true), EVENTS_REFRESH_MS) : undefined;
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [selectedCatalog, hasAccess, channelsAttempt]);
 
   const playbackRef = useRef<LiveTVPlaybackHandle>(null);
   const openPlayer = useCallback((channel: Channel) => playbackRef.current?.openPlayer(channel), []);
 
-  const isTimedEventChannel = (channel: Channel) => channel.id.startsWith('match_') || channel.id.startsWith('streamed_');
-
-  // Imminent = le coup d'envoi est dans moins de cinq minutes. Le test ne
-  // portait que sur la borne haute : une heure déjà passée donnait un écart
-  // négatif, donc « imminent » pour l'éternité.
-  const isImminentEventChannel = (channel: Channel) => {
-    if (!channel._timestamp) return false;
-    const diff = channel._timestamp - Date.now();
-    return diff > 0 && diff < 300000;
-  };
 
   // Une rencontre n'est cliquable que si l'amont annonce au moins un serveur.
   // « En direct » ne suffisait pas : un match live sans serveur renvoyait un
@@ -840,16 +826,27 @@ const LiveTV: React.FC = () => {
   const isPlayableEventChannel = (channel: Channel) =>
     !isTimedEventChannel(channel) || (channel._serverCount || 0) > 0;
 
-  const displayedChannels = filteredChannels;
+  const displayedChannels = useMemo(
+    () => (genre ? filteredChannels.filter((channel) => genreOf(channel) === genre) : filteredChannels),
+    [filteredChannels, genre, genreOf]
+  );
 
+  // Dans l'onglet « Favoris », une chaîne retirée quitte la liste aussitôt.
+  const inFavorites = selectedSource === LIVE_TV_FAVORITES_TAB;
   const favoriteDisplayedChannels = useMemo(
-    () => displayedChannels.filter((channel) => isFavoriteDisplayChannel(selectedSource, channel)),
-    [displayedChannels, isFavoriteDisplayChannel, selectedSource]
+    () => (inFavorites ? [] : displayedChannels.filter((channel) => isFavoriteDisplayChannel(channelSource(channel), channel))),
+    [displayedChannels, inFavorites, isFavoriteDisplayChannel]
   );
 
   const regularDisplayedChannels = useMemo(
-    () => displayedChannels.filter((channel) => !isFavoriteDisplayChannel(selectedSource, channel)),
-    [displayedChannels, isFavoriteDisplayChannel, selectedSource]
+    () => displayedChannels.filter((channel) => isFavoriteDisplayChannel(channelSource(channel), channel) === inFavorites),
+    [displayedChannels, inFavorites, isFavoriteDisplayChannel]
+  );
+
+  /** Chaînes que le lecteur parcourt, dans l'ordre affiché. */
+  const playableChannels = useMemo(
+    () => [...favoriteDisplayedChannels, ...regularDisplayedChannels].filter(isPlayableEventChannel),
+    [favoriteDisplayedChannels, regularDisplayedChannels]
   );
 
   const handleChannelClick = useCallback((channel: Channel) => {
@@ -888,7 +885,7 @@ const LiveTV: React.FC = () => {
 
     const prioritizedCatalogIds = [
       target.catalogId,
-      selectedCatalog,
+      inFavorites ? undefined : selectedCatalog,
       ...sourceCatalogs.map((catalog) => catalog.id),
     ].filter((catalogId, index, array): catalogId is string => Boolean(catalogId) && array.indexOf(catalogId) === index);
 
@@ -917,7 +914,7 @@ const LiveTV: React.FC = () => {
     }
 
     return null;
-  }, [catalogs, channels, fetchCatalogChannelsById, selectedCatalog]);
+  }, [catalogs, channels, fetchCatalogChannelsById, inFavorites, selectedCatalog]);
 
   useEffect(() => {
     // Une demande reçue dès le montage attend le manifeste avant résolution.
@@ -980,11 +977,10 @@ const LiveTV: React.FC = () => {
   // Helper pour formater le nom du catalogue proprement
   const formatCatalogName = (catalog: Catalog) => {
 
-    // Vavoo categories are country/region groups (proper nouns) — keep them
-    // verbatim (the generic keyword translation below would mangle e.g.
-    // "France Sport" → "Sport"). The emoji comes from categoryEmojis.
+    // Listes Vavoo par pays : mêmes noms que les télés (`live_country_…`). La
+    // traduction par mots-clés plus bas changerait « France Sport » en « Sport ».
     if (catalog.id === 'vavoo_all') return t('common.all');
-    if (catalog.id.startsWith('vavoo_')) return catalog.name;
+    if (catalog.id.startsWith('vavoo_')) return t(`liveTV.countries.${catalog.id.slice('vavoo_'.length)}`, { defaultValue: catalog.name });
 
     // Idem pour les sports FCTV : le backend renvoie déjà « Football »,
     // « Sports de combat »… et la traduction par mots-clés ci-dessous les
@@ -1084,7 +1080,7 @@ const LiveTV: React.FC = () => {
           className={cn(
             'w-3.5 h-3.5 transition-[color,opacity] duration-200',
             isActive
-              ? 'text-red-400'
+              ? 'text-white'
               : isLocked
                 ? 'text-white opacity-25'
                 : 'text-white opacity-60 group-hover/icon:opacity-90',
@@ -1096,6 +1092,7 @@ const LiveTV: React.FC = () => {
   };
 
   const sourceIcons: Record<string, React.ReactNode> = {
+    [LIVE_TV_FAVORITES_TAB]: <Star className="w-3.5 h-3.5" />,
     'fctv': <span className="text-sm leading-none">⚽</span>,
     'streamed': <span className="text-sm leading-none">🏟️</span>,
   };
@@ -1104,32 +1101,34 @@ const LiveTV: React.FC = () => {
     if (!isSourceAccessible(newSource)) return;
 
     setSelectedSource(newSource);
+    if (newSource === LIVE_TV_FAVORITES_TAB) {
+      openCatalog(LIVE_TV_FAVORITES_TAB);
+      return;
+    }
     const firstCatalog = catalogs.find(c => getSourceKey(c.id) === newSource);
-    if (firstCatalog) setSelectedCatalog(firstCatalog.id);
+    if (firstCatalog) openCatalog(firstCatalog.id);
   };
 
   // Skeleton loader component
   const ChannelSkeleton = () => {
     const isEvent = selectedCatalog.startsWith('matches_') || selectedCatalog.startsWith('streamed_');
     const isNameOnly = isEvent || selectedCatalog.startsWith('northlive_');
-    const landscape = isNameOnly;
     return (
       <div className={channelGridClassName} aria-hidden="true">
         {Array.from({ length: 18 }, (_, index) => (
-          <div key={index} className={cn('relative rounded-xl overflow-hidden border border-white/[0.04] bg-white/[0.02]', landscape ? 'media-aspect-video' : 'media-aspect-poster')}>
+          <div key={index}>
+          <div className="relative rounded-xl overflow-hidden border border-white/[0.04] bg-white/[0.02] media-aspect-video">
             <div className="absolute inset-0"><Skeleton height="100%" className="!rounded-none" /></div>
-            <div className="absolute top-2 left-2"><Skeleton width={42} height={18} baseColor="#2a2a2a" /></div>
+            {isEvent && <div className="absolute top-2 left-2"><Skeleton width={42} height={18} baseColor="#2a2a2a" /></div>}
             <div className="absolute top-2 right-2"><Skeleton variant="circle" width={28} height={28} baseColor="#2a2a2a" /></div>
-            {isNameOnly ? (
+            {isNameOnly && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-3">
                 <Skeleton width={28} height={28} baseColor="#2a2a2a" />
                 <Skeleton width="80%" height={16} containerClassName="w-full flex justify-center" baseColor="#2a2a2a" />
               </div>
-            ) : (
-              <div className="absolute inset-x-0 bottom-0 p-2.5 pt-8">
-                <Skeleton width="75%" height={16} baseColor="#2a2a2a" />
-              </div>
             )}
+          </div>
+          {!isNameOnly && <Skeleton width="75%" height={20} className="mt-2" />}
           </div>
         ))}
       </div>
@@ -1142,9 +1141,10 @@ const LiveTV: React.FC = () => {
     'grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6';
 
   const renderChannelCard = (channel: Channel, index: number) => {
-    const isMatch = selectedCatalog.startsWith('matches_') || selectedCatalog.startsWith('streamed_');
-    const isNorthlive = selectedCatalog.startsWith('northlive_');
-    const isVavoo = selectedCatalog.startsWith('vavoo_');
+    const source = channelSource(channel);
+    const isMatch = isTimedEventChannel(channel);
+    const isNorthlive = source === 'northlive';
+    const isVavoo = source === 'vavoo';
     const vavooServers = Array.from(new Set(
       channel._vavooVariants?.map((variant) => variant.server).filter(Boolean) || []
     ));
@@ -1154,20 +1154,14 @@ const LiveTV: React.FC = () => {
     // d'équipe — juste l'emoji du sport, comme les cartes northlive.
     const isNoImage = isEventCard || isNorthlive;
     const isMatchLive = Boolean(channel._isLive);
-    // timeRemaining display is rendered via <TimeRemaining/> below.
     const isClickableMatch = !isEventCard || isPlayableEventChannel(channel);
-    const favoriteVariantId = getFavoriteVariantId(selectedSource, channel);
+    const favoriteVariantId = getFavoriteVariantId(source, channel);
     const isFavorite = favoriteVariantId !== null;
-    // Le libellé suit le statut réel de la rencontre, pas le fait qu'elle soit
-    // cliquable : un match programmé pour demain mais pourvu d'un serveur
-    // s'affichait « imminent », et « en cours » par-dessus le marché.
-    const eventStatusLabel = !isEventCard
+    // « En direct » suit le statut donné par la source, pas l'heure ni le fait
+    // que la rencontre soit cliquable ; avant, l'heure du coup d'envoi.
+    const eventStatusLabel = isMatchLive
       ? t('liveTV.liveTag')
-      : isMatchLive
-        ? t('liveTV.liveTag')
-        : isImminentEventChannel(channel)
-          ? t('liveTV.imminentTag')
-          : t('liveTV.upcomingTag');
+      : channel._timestamp ? kickoff(channel._timestamp) : channel._timeText;
 
 
     return (
@@ -1181,30 +1175,34 @@ const LiveTV: React.FC = () => {
       >
         <div className={cn(
           'relative rounded-xl overflow-hidden border transition-all duration-300',
-          isNoImage ? 'media-aspect-video' : 'media-aspect-poster',
+          'media-aspect-video',
           isEventCard && !isClickableMatch
             ? 'bg-white/[0.015] border-white/[0.03] opacity-50'
-            : 'bg-white/[0.02] border-white/[0.04] group-hover:border-white/10 group-hover:bg-white/[0.04]'
+            : 'bg-white/5 border-white/10 group-hover:bg-white/10'
         )}>
-          <FavoriteChannelButton
-            active={isFavorite}
-            activeLabel={t('liveTV.removeFromFavorites')}
-            inactiveLabel={t('liveTV.addToFavorites')}
-            onToggle={(event) => toggleFavoriteChannel(event, {
-              source: selectedSource,
-              id: favoriteVariantId || channel.id,
-              name: channel.name,
-              poster: channel.poster,
-              kind: 'channel',
-              catalogId: selectedCatalog,
-            })}
-          />
+          {/* Une rencontre finie resterait dans les favoris pour rien. */}
+          {!isEventCard && (
+            <FavoriteChannelButton
+              active={isFavorite}
+              activeLabel={t('liveTV.removeFromFavorites')}
+              inactiveLabel={t('liveTV.addToFavorites')}
+              onToggle={(event) => toggleFavoriteChannel(event, {
+                source,
+                id: favoriteVariantId || channel.id,
+                name: channel.name,
+                poster: channel.poster,
+                kind: 'channel',
+                catalogId: selectedCatalog,
+                serverIds: channelServerIds(channel),
+              })}
+            />
+          )}
           {!isNoImage && channel.poster ? (
-            <img src={channel.poster} alt={channel.name} className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+            <img src={channel.poster} alt={channel.name} className="absolute inset-0 h-full w-full object-contain p-4" loading="lazy" />
           ) : (
             <div className={cn(
               'absolute inset-0 flex flex-col items-center justify-center gap-1 p-3 text-center',
-              isEventCard && isClickableMatch ? 'bg-gradient-to-br from-emerald-950/40 to-transparent' : ''
+              isEventCard && isClickableMatch ? 'bg-white/5' : ''
             )}>
               {isEventCard ? (
                 <>
@@ -1212,20 +1210,8 @@ const LiveTV: React.FC = () => {
                   <h3 className="text-xs font-medium text-white/60 line-clamp-2 leading-tight">
                     {channel.name}
                   </h3>
-                  {isMatchLive ? (
-                    channel._score ? (
-                      <p className="text-[10px] font-medium text-emerald-400/80">{channel._score}</p>
-                    ) : null
-                  ) : (
-                    <>
-                      {/* Compte à rebours tant que le coup d'envoi est devant
-                          nous ; sinon <TimeRemaining/> ne rend rien et
-                          l'horaire prend le relais. */}
-                      {channel._timestamp ? <TimeRemaining timestamp={channel._timestamp} t={t} /> : null}
-                      {(!channel._timestamp || channel._timestamp <= Date.now()) && channel._timeText ? (
-                        <p className="text-[10px] font-medium text-amber-400/70">{channel._timeText}</p>
-                      ) : null}
-                    </>
+                  {isMatchLive && channel._score && (
+                    <p className="text-[10px] font-medium text-white">{channel._score}</p>
                   )}
                 </>
               ) : (
@@ -1233,7 +1219,7 @@ const LiveTV: React.FC = () => {
                    <Tv className="w-6 h-6 mb-1 text-white opacity-10" />
                    <h3 className="text-xs font-medium text-white/60 line-clamp-2 leading-tight">{channel.name}</h3>
                    {isVavoo && channel._vavooVariants && channel._vavooVariants.length > 1 && vavooServers.length > 0 && (
-                     <div className="mt-1.5 flex max-w-full items-center gap-1 rounded-full border border-white/[0.06] bg-white/[0.03] px-2 py-1 text-[9px] font-medium text-white/35">
+                     <div className="mt-1.5 flex max-w-full items-center gap-1 rounded-full border border-white/[0.06] bg-white/[0.03] px-2 py-1 text-[10px] font-medium text-white/35">
                        <Wifi className="h-3 w-3 shrink-0 text-white opacity-35" />
                        <span className="truncate">
                          {t('liveTV.vavooServers')}: {vavooServers.join(' · ')}
@@ -1245,26 +1231,17 @@ const LiveTV: React.FC = () => {
             </div>
           )}
 
-          {!isNoImage && (
-            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-          )}
-
-          <div className={cn(
-            'absolute top-2 left-2 flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wide uppercase',
-            isEventCard
-              ? isClickableMatch ? 'bg-emerald-500 text-white' : 'bg-white/10 text-white/40'
-              : 'bg-red-500 text-white'
-          )}>
-            <span className={cn('w-1.5 h-1.5 rounded-full', isEventCard && !isClickableMatch ? 'bg-white/30' : 'bg-white animate-pulse')} />
-            {eventStatusLabel}
-          </div>
-
-          {!isNoImage && (
-            <div className="absolute inset-x-0 bottom-0 p-2.5 pt-8 bg-gradient-to-t from-black/80 to-transparent">
-              <h3 className="text-xs font-medium text-white truncate">{channel.name}</h3>
+          {isEventCard && eventStatusLabel && (
+            <div className={cn(
+              'absolute top-2 left-2 flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide',
+              isMatchLive ? 'bg-red-600 text-white' : 'bg-white/15 text-white/80'
+            )}>
+              <span className={cn('w-1.5 h-1.5 rounded-full', isClickableMatch ? 'bg-white animate-pulse' : 'bg-white/30')} />
+              {eventStatusLabel}
             </div>
           )}
         </div>
+        {!isNoImage && channel.poster && <h3 className="mt-2 truncate text-sm font-medium text-white/80 group-hover:text-white">{channel.name}</h3>}
       </motion.div>
     );
   };
@@ -1273,7 +1250,7 @@ const LiveTV: React.FC = () => {
     <div className="min-h-screen bg-[#0a0a0b] text-white pt-20">
 
       {/* ── HEADER ── */}
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+      <div className={DETAILS_GRID}>
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
@@ -1282,16 +1259,16 @@ const LiveTV: React.FC = () => {
         >
           <div className="flex flex-col gap-5">
             {/* Title row */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="relative">
-                  <div className="p-2.5 bg-red-500/10 rounded-xl border border-red-500/20">
+                  <div className="p-2.5 bg-white/10 rounded-xl border border-white/10">
                     <Tv className="w-6 h-6 text-red-500" />
                   </div>
                   <div className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-red-500 rounded-full animate-pulse" />
                 </div>
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                  <h1 className="text-3xl font-bold text-white tracking-tight">
                     {t('liveTV.title')}
                   </h1>
                   <p className="text-white/40 text-xs sm:text-sm mt-0.5">{t('liveTV.watchFavoriteChannels')}</p>
@@ -1299,7 +1276,7 @@ const LiveTV: React.FC = () => {
               </div>
 
               {/* Search */}
-              <div className="relative w-48 sm:w-64 md:w-80">
+              <div className="relative w-full sm:w-64 md:w-80">
                 <Input
                   type="text"
                   placeholder={t('liveTV.searchChannel')}
@@ -1320,10 +1297,10 @@ const LiveTV: React.FC = () => {
             {/* ── SOURCE PILL TABS ── */}
             {!loadingCatalogs && availableSources.length > 0 && (
               <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none -mx-1 px-1">
-                {availableSources.map((source) => {
+                {(showFavoritesTab ? [LIVE_TV_FAVORITES_TAB, ...availableSources] : availableSources).map((source) => {
                   const isLocked = !isSourceAccessible(source);
                   const isActive = selectedSource === source;
-                  const label = sourceDisplayNames[source] || source;
+                  const label = source === LIVE_TV_FAVORITES_TAB ? t('liveTV.favorites') : sourceDisplayNames[source] || source;
 
                   return (
                     <motion.button
@@ -1333,7 +1310,7 @@ const LiveTV: React.FC = () => {
                       className={cn(
                         'group/icon relative flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all duration-200 border shrink-0',
                         isActive
-                          ? 'bg-red-500/15 text-red-400 border-red-500/30 shadow-sm shadow-red-500/10'
+                          ? 'bg-red-600 text-white border-red-600'
                           : isLocked
                             ? 'bg-white/[0.02] text-white/25 border-white/[0.04] cursor-not-allowed'
                             : 'bg-white/[0.03] text-white/60 border-white/[0.06] hover:bg-white/[0.06] hover:text-white/90 hover:border-white/10'
@@ -1361,19 +1338,19 @@ const LiveTV: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <Link to="/vip">
-                    <Button size="sm" className="h-7 gap-1.5 border border-amber-500/20 bg-amber-500/20 px-3 text-xs text-amber-300 hover:bg-amber-500/30">
+                    <Button size="sm" className="gap-1.5 border border-amber-500/20 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30">
                       <Crown className="w-3.5 h-3.5" />
                       {t('common.vip')}
                     </Button>
                   </Link>
                   <Link to="/extension">
-                    <Button size="sm" variant="outline" className="h-7 gap-1.5 border-emerald-500/20 px-3 text-xs text-emerald-400 hover:bg-emerald-500/5">
+                    <Button size="sm" variant="outline" className="gap-1.5">
                       <Puzzle className="w-3.5 h-3.5" />
                       {t('common.extension')}
                     </Button>
                   </Link>
                   <Link to="/app">
-                    <Button size="sm" variant="outline" className="h-7 gap-1.5 border-white/15 px-3 text-xs text-white/70 hover:bg-white/5">
+                    <Button size="sm" variant="outline" className="gap-1.5">
                       <Smartphone className="w-3.5 h-3.5 text-white opacity-70" />
                       {t('liveTV.mobileApp')}
                     </Button>
@@ -1401,11 +1378,11 @@ const LiveTV: React.FC = () => {
                   return (
                     <button
                       key={catalog.id}
-                      onClick={() => setSelectedCatalog(catalog.id)}
+                      onClick={() => openCatalog(catalog.id)}
                       className={cn(
-                        'group/icon flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm whitespace-nowrap transition-all duration-200 border shrink-0',
+                        'group/icon flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] text-sm whitespace-nowrap transition-all duration-200 border shrink-0',
                         active
-                          ? 'bg-white/10 text-white border-white/15 font-medium'
+                          ? 'bg-red-600 text-white border-red-600 font-medium'
                           : 'bg-white/[0.02] text-white/50 border-transparent hover:bg-white/[0.05] hover:text-white/70'
                       )}
                     >
@@ -1416,6 +1393,25 @@ const LiveTV: React.FC = () => {
                 })}
               </div>
             ) : null}
+            {genres.length > 1 && !loadingChannels && (
+              <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                {['', ...genres].map((g) => (
+                  <button
+                    key={g}
+                    aria-pressed={g === genre}
+                    onClick={() => setPickedGenre({ catalog: selectedCatalog, genre: g })}
+                    className={cn(
+                      'px-3.5 py-1.5 rounded-[10px] text-sm whitespace-nowrap transition-all duration-200 border shrink-0',
+                      g === genre
+                        ? 'bg-red-600 text-white border-red-600 font-medium'
+                        : 'bg-white/[0.02] text-white/50 border-transparent hover:bg-white/[0.05] hover:text-white/70'
+                    )}
+                  >
+                    {t(`liveTV.genres.${g === 'Sports' ? 'sport' : g.toLowerCase() || 'all'}`, { defaultValue: g })}
+                  </button>
+                ))}
+              </div>
+            )}
           </motion.div>
         )}
 
@@ -1423,16 +1419,15 @@ const LiveTV: React.FC = () => {
         {loadingCatalogs && <ChannelSkeleton />}
 
         {/* ── ERROR STATE ── */}
-        {error && !loadingCatalogs && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center py-24 gap-4">
-            <div className="p-4 rounded-2xl bg-red-500/[0.06] border border-red-500/10">
-              <Wifi className="w-8 h-8 text-red-400 opacity-60" />
-            </div>
-            <p className="text-white/50 text-sm max-w-xs text-center">{error}</p>
-            <Button variant="outline" size="sm" onClick={() => window.location.reload()} className="text-xs">
-              {t('liveTV.retry')}
-            </Button>
-          </motion.div>
+        {error && !loadingCatalogs && !loadingChannels && (
+          <div className="py-8" role="alert">
+            <EmptyState
+              icon={<WifiOff />}
+              title={error}
+              description={t('common.checkConnection')}
+              action={{ label: t('common.retry'), onClick: retry }}
+            />
+          </div>
         )}
 
         {/* ── NO ACCESS ── */}
@@ -1443,7 +1438,7 @@ const LiveTV: React.FC = () => {
             className="flex flex-col items-center justify-center py-28 gap-6"
           >
             <div className="relative">
-              <div className="p-6 bg-white/[0.02] rounded-3xl border border-white/[0.06]">
+              <div className="p-6 bg-white/[0.02] rounded-xl border border-white/[0.06]">
                 <Tv className="w-14 h-14 text-white opacity-15" />
               </div>
               <div className="absolute -bottom-1 -right-1 p-1.5 bg-amber-500/20 rounded-lg border border-amber-500/20">
@@ -1456,13 +1451,13 @@ const LiveTV: React.FC = () => {
             </div>
             <div className="flex gap-2.5">
               <Link to="/extension">
-                <Button variant="outline" size="sm" className="border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/5 gap-1.5 text-xs">
+                <Button variant="outline" size="sm" className="gap-1.5">
                   <Puzzle className="w-3.5 h-3.5" />
                   {t('common.extension')}
                 </Button>
               </Link>
               <Link to="/vip">
-                <Button size="sm" className="bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white border-0 gap-1.5 text-xs shadow-lg shadow-amber-900/20">
+                <Button size="sm" className="gap-1.5 bg-yellow-500 text-black hover:bg-yellow-400">
                   <Crown className="w-3.5 h-3.5" />
                   {t('common.vip')}
                 </Button>
@@ -1472,17 +1467,15 @@ const LiveTV: React.FC = () => {
         )}
 
         {/* ── CHANNELS GRID ── */}
-        {!loadingCatalogs && hasAccess && (
+        {!loadingCatalogs && hasAccess && (loadingChannels || !error) && (
           <div className="pb-12">
             {loadingChannels ? (
               <ChannelSkeleton />
             ) : favoriteDisplayedChannels.length === 0 && regularDisplayedChannels.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-24 gap-3">
-                <Radio className="w-10 h-10 text-white opacity-10" />
-                <p className="text-white/40 text-sm">
-                  {searchQuery ? t('liveTV.noChannelMatch') : t('liveTV.noChannelInCategory')}
-                </p>
-              </div>
+              <EmptyState
+                icon={<Radio />}
+                title={inFavorites ? t('liveTV.noFavorites') : /^(matches|streamed)_/.test(selectedCatalog ?? '') ? t('liveTV.noEvents') : t('liveTV.noChannels')}
+              />
             ) : (
               <motion.div
                 key={selectedCatalog}
@@ -1530,7 +1523,7 @@ const LiveTV: React.FC = () => {
       </div>
 
       <LiveTVLaunchRequest onLaunch={setLaunchTarget} />
-      <LiveTVPlayback ref={playbackRef} />
+      <LiveTVPlayback ref={playbackRef} channels={playableChannels} onPick={handleChannelClick} />
     </div>
   );
 };

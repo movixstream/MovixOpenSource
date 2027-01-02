@@ -156,3 +156,18 @@ test('une date numérique ancienne est présentée comme une date, sans avertiss
   assert.match(text, /digital.*2005.*France/i);
   assert.doesNotMatch(text, /unconfirmed|available|released/i);
 });
+
+test('alerte : mêmes jours que le serveur (dates-de-sortie.json)', () => {
+  const { parseMovieReleases, movieReleaseDays } = load();
+  for (const { nom, date, sorties, cinema, home } of JSON.parse(readFileSync('tests/fixtures/dates-de-sortie.json', 'utf8'))) {
+    const regions = sorties.map(([country, type, day]) => region(country, release(type, day)));
+    assert.deepEqual(movieReleaseDays(parseMovieReleases(data(...regions), date)), { cinema, home }, nom);
+  }
+});
+
+test('alerte : sorties encore attendues (alertes-films.json)', () => {
+  const { awaitedReleases } = load();
+  for (const { nom, today, cinema, home, releases } of JSON.parse(readFileSync('tests/fixtures/alertes-films.json', 'utf8')).choix) {
+    assert.deepEqual(awaitedReleases({ cinema, home }, today), releases, nom);
+  }
+});

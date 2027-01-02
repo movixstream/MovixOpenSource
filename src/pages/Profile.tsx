@@ -1,10 +1,11 @@
 // Page profil (/profile) : la bibliothèque du profil actif.
 //
 // En haut, la carte de membre et le dernier titre en cours ; puis les
-// chiffres de l'année ; puis les onglets À voir, Favoris, Déjà vu,
-// Historique (qui a son propre « En cours »), Alertes et Listes. Les réglages du compte vivent dans /settings.
+// chiffres de l'année ; puis les trois états d'un titre (À voir, En cours, Vu)
+// et les onglets Favoris, Alertes et Listes. Les réglages du compte vivent dans /settings.
 // La logique est rangée dans src/components/profile/.
 
+import { DETAILS_GRID } from '@/components/details/layout';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -14,14 +15,17 @@ import { toast } from 'sonner';
 import { useProfile } from '@/context/ProfileContext';
 import { getResolvedAccountProvider } from '@/utils/accountAuth';
 import { isUserAuthenticated, isUserVip } from '@/utils/authUtils';
+import { getTmdbLanguage } from '@/i18n';
 import { AlertService } from '@/services/alertService';
+import { fetchHistoryList, isHistoryDisabled } from '@/services/historyService';
 import AvatarSelector from '@/components/AvatarSelector';
 import FilterSystem, { type FilterItemType, type FilterOptions } from '@/components/FilterSystem';
 import { useOptimizedFilter } from '@/hooks/useOptimizedFilter';
 import MemberCard from '@/components/profile/MemberCard';
 import ResumePanel from '@/components/profile/ResumePanel';
 import ReferralCard from '@/components/referral/ReferralCard';
-import ProfileTabs, { tabButtonId, tabPanelId, type ProfileTab } from '@/components/profile/ProfileTabs';
+import { Tabs, type Tab } from '@/components/ui/Tabs';
+import { tabId, tabPanelId } from '@/components/ui/tabNavigation';
 import LibraryGrid from '@/components/profile/LibraryGrid';
 import AlertsTab from '@/components/profile/AlertsTab';
 import HistoryTab from '@/components/profile/HistoryTab';
@@ -34,14 +38,14 @@ import { readJson } from '@/components/profile/storage';
 import { EmptyState, Spinner } from '@/components/profile/ui';
 import type { MainListType, ProfileTabId, WatchItem } from '@/components/profile/types';
 
-const TAB_IDS: ProfileTabId[] = ['watchlist', 'favorites', 'watched', 'history', 'alerts', 'custom-lists', 'sessions'];
+const TAB_IDS: ProfileTabId[] = ['watchlist', 'in-progress', 'watched', 'favorites', 'alerts', 'custom-lists', 'sessions'];
 const FILTERABLE_TABS = new Set<ProfileTabId>(['watchlist', 'favorites', 'watched']);
 const TYPE_ORDER: FilterItemType[] = ['all', 'movie', 'tv', 'collection', 'shared-list', 'live-tv'];
 
 const parseTab = (search: string): ProfileTabId => {
   const value = new URLSearchParams(search).get('tab');
-  // Ancien onglet « En cours » (liens et favoris) : l'historique s'ouvre sur son « En cours ».
-  if (value === 'in-progress') return 'history';
+  // Ancien onglet « Historique » (liens et favoris).
+  if (value === 'history') return 'in-progress';
   return TAB_IDS.includes(value as ProfileTabId) ? (value as ProfileTabId) : 'watchlist';
 };
 
@@ -112,7 +116,17 @@ const Profile: React.FC = () => {
   const [account, setAccount] = useState<StoredUserProfile>(readAccountProfile);
   const [vip, setVip] = useState(() => ({ isVip: isUserVip(), until: readVipUntil() }));
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
-  const [alertCount, setAlertCount] = useState(() => Object.keys(AlertService.getAllAlerts()).length);
+  const [alertCount, setAlertCount] = useState(() => AlertService.listAlerts().length);
+
+  // Compte d'« En cours », lu sur le serveur ; absent tant qu'il est inconnu.
+  const [inProgressCount, setInProgressCount] = useState<number>();
+  useEffect(() => {
+    if (activeTab === 'in-progress' || isHistoryDisabled()) return;
+    void fetchHistoryList({ status: 'in_progress', page: 1, pageSize: 1, language: getTmdbLanguage() })
+      .then((result) => result.ok && setInProgressCount(result.data.counts.inProgress));
+    // À l'ouverture seulement : l'onglet donne ensuite son propre compte.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const library = useProfileLibrary();
   const customLists = useCustomLists();
@@ -217,11 +231,11 @@ const Profile: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t, account]);
 
-  const tabs: ProfileTab[] = [
+  const tabs: Tab<ProfileTabId>[] = [
     { id: 'watchlist', label: t('profilePage.tabs.watchlist'), count: library.watchlist.length },
-    { id: 'favorites', label: t('profilePage.tabs.favorites'), count: library.favorites.length },
+    { id: 'in-progress', label: t('profilePage.tabs.inProgress', 'En cours'), count: inProgressCount },
     { id: 'watched', label: t('profilePage.tabs.watched'), count: library.watched.length },
-    { id: 'history', label: t('profilePage.tabs.history', 'Historique') },
+    { id: 'favorites', label: t('profilePage.tabs.favorites'), count: library.favorites.length },
     { id: 'alerts', label: t('profilePage.tabs.alerts'), count: alertCount },
     { id: 'custom-lists', label: t('profilePage.tabs.customLists'), count: customLists.lists.length },
   ];
@@ -233,7 +247,7 @@ const Profile: React.FC = () => {
   const emptyStates: Record<MainListType, { icon: React.ReactNode; title: string; description: string }> = {
     watchlist: { icon: <Film />, title: t('profilePage.emptyStates.watchlistEmpty'), description: t('profilePage.emptyStates.watchlistEmptyDesc') },
     favorites: { icon: <Heart />, title: t('profilePage.emptyStates.noFavorites'), description: t('profilePage.emptyStates.noFavoritesDesc') },
-    watched: { icon: <Eye />, title: t('profilePage.emptyStates.historyEmpty'), description: t('profilePage.emptyStates.historyEmptyDesc') },
+    watched: { icon: <Eye />, title: t('profilePage.history.empty.finishedTitle'), description: t('profilePage.history.empty.finishedDesc') },
   };
 
   const renderTab = () => {
@@ -249,7 +263,7 @@ const Profile: React.FC = () => {
       }
       return <LibraryGrid items={filtered} listType={activeTab} onRemove={(item) => removeItem(item, activeTab)} />;
     }
-    if (activeTab === 'history') return <HistoryTab />;
+    if (activeTab === 'in-progress') return <HistoryTab onCountChange={setInProgressCount} />;
     if (activeTab === 'alerts') return <AlertsTab onCountChange={setAlertCount} />;
     if (activeTab === 'custom-lists') {
       return <CustomListsTab lists={customLists.lists} saveLists={customLists.saveLists} loading={customLists.loading} />;
@@ -279,7 +293,7 @@ const Profile: React.FC = () => {
     });
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 pb-24 pt-4 sm:px-6 sm:pt-6 lg:px-8">
+    <main className={`${DETAILS_GRID} pb-24 pt-4 sm:pt-6`}>
       {/* grid-cols-1 = minmax(0, 1fr) : sans lui, la bande perforée de la carte
           (largeur min-content ~566 px) élargit la colonne au-delà de l'écran. */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -304,15 +318,15 @@ const Profile: React.FC = () => {
       {/* Parrainage : rien pour un compte à code d'accès seul ou si l'admin l'a coupé. */}
       <ReferralCard className="mt-3" />
 
-      <section className="mt-12 sm:mt-16" aria-labelledby={tabButtonId(activeTab)}>
+      <section className="mt-12 sm:mt-16" aria-labelledby={tabId('profile', activeTab)}>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">{t('profilePage.library.title', 'Ta bibliothèque')}</h2>
         </div>
         <div className="mt-4">
-          <ProfileTabs tabs={tabs} active={activeTab} onChange={changeTab} label={t('profilePage.library.title', 'Ta bibliothèque')} />
+          <Tabs id="profile" className="-mx-4 max-w-none px-4 sm:mx-0 sm:px-0" tabs={tabs} active={activeTab} onChange={changeTab} label={t('profilePage.library.title', 'Ta bibliothèque')} />
         </div>
 
-        <div id={tabPanelId} role="tabpanel" aria-labelledby={tabButtonId(activeTab)} className="mt-6 min-h-[40vh]">
+        <div id={tabPanelId('profile', activeTab)} role="tabpanel" aria-labelledby={tabId('profile', activeTab)} className="mt-6 min-h-[40vh]">
           {activeFilter && activeSource.length > 0 && (
             <FilterSystem
               onFiltersChange={handleFiltersChange}

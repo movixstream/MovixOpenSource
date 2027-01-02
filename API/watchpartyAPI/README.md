@@ -44,6 +44,7 @@ Les variables exposées par `API/watchpartyAPI/.env.example` sont :
 - `WATCHPARTY_ADMIN_SECRET`
 - `WATCHPARTY_MAX_BODY`, `WATCHPARTY_MAX_ROOMS`, `WATCHPARTY_MAX_ROOMS_PER_IP`
 - `WATCHPARTY_HOST_AWAY_GRACE_MS` : place gardée à l'hôte parti choisir le prochain contenu
+- `WATCHPARTY_AWAY_GRACE_MS` : durée d'une coupure à partir de laquelle un participant compte comme absent
 
 L'IP client utilisée par le rate limiting est lue dans `CF-Connecting-IP`, avec
 `X-Forwarded-For` puis `req.ip` en repli — aucun réglage `trust proxy` à faire,

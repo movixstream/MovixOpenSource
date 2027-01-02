@@ -86,29 +86,22 @@ private val InitialColors = listOf(
     Color(0xFFEA580C), Color(0xFFDB2777), Color(0xFF0891B2),
 )
 
-/** Couleur de fond d'un profil (sous ses initiales), stable pour un même identifiant. */
+/** Couleur de fond d'un profil (sous son initiale), stable pour un même identifiant. */
 internal fun initialColor(key: String): Color = InitialColors[Math.floorMod(key.hashCode(), InitialColors.size)]
 
-internal fun initials(name: String): String {
-    val words = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-    return when {
-        words.isEmpty() -> "?"
-        words.size == 1 -> words[0].take(2).uppercase()
-        else -> (words[0].take(1) + words[1].take(1)).uppercase()
-    }
-}
+internal fun initial(name: String): String = name.trim().take(1).uppercase().ifEmpty { "?" }
 
 /**
- * Visage rond d'un profil, [size] de diamètre : ses initiales sur sa couleur,
+ * Visage rond d'un profil, [size] de diamètre : son initiale sur sa couleur,
  * puis l'avatar par-dessus. La vignette embarquée s'affiche tout de suite,
  * sans réseau ; l'image du site, plus nette à cette taille, la recouvre dès
- * qu'elle est chargée. Les initiales restent si l'avatar manque.
+ * qu'elle est chargée. L'initiale reste si l'avatar manque.
  */
 @Composable
 internal fun AvatarFace(url: String?, name: String, colorKey: String, size: Dp, modifier: Modifier = Modifier) {
     val thumb = rememberAvatarThumb(url)
     Box(modifier.size(size).clip(CircleShape).background(initialColor(colorKey)), contentAlignment = Alignment.Center) {
-        Text(initials(name), style = MovixType.Title.copy(fontFamily = Bricolage, fontSize = (size.value * 0.34f).sp, color = Color.White))
+        Text(initial(name), style = MovixType.Title.copy(fontFamily = Bricolage, fontSize = (size.value * 0.42f).sp, color = Color.White))
         if (thumb != null) Image(thumb, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         if (url != null) {
             AsyncImage(model = rememberAvatarRequest(url, size), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

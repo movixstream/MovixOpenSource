@@ -4,9 +4,9 @@ import * as http from 'http';
 import * as os from 'os';
 import * as path from 'path';
 import { AddressInfo } from 'net';
-import { ApiHostResolver, siteDomain } from './apiHost';
+import { ApiHostResolver } from './apiHost';
 import { ExtractorRuntime, ExtractorScripts } from './extractor';
-import { CookieJar, fetchAll, setUrlRewriter, text } from './http';
+import { CookieJar, currentUrl, fetchAll, setUrlRewriter, text } from './http';
 import { openMedia, serveMedia } from './media';
 import { probe } from './probe';
 import { loadSandbox } from './sandbox';
@@ -24,6 +24,9 @@ const HOST_FILE = path.join(os.tmpdir(), 'movix-api-host');
 const MAX_BODY = 4 * 1024 * 1024;
 
 const extractor = new ExtractorRuntime(() => __EXTRACTOR__);
+const hosts = new ApiHostResolver(savedHost(), (host) => {
+  fs.writeFile(HOST_FILE, host, (e) => e && log('debug', 'api', errorMessage(e)));
+});
 let lastRequest = Date.now();
 export const idleMs = () => Date.now() - lastRequest;
 
@@ -59,7 +62,11 @@ function readJson(req: http.IncomingMessage): Promise<any> {
 type Handler = (body: any, res: http.ServerResponse, prefix: string) => Promise<any>;
 
 const handlers: { [name: string]: Handler } = {
-  ping: async () => ({ ok: true }),
+  /** [accepted] : domaines acceptés sur la télé. `proposed` : domaine inconnu, à accepter ou non. */
+  ping: async (b) => {
+    if (Array.isArray(b.accepted)) hosts.trust(b.accepted.map(String));
+    return { ok: true, proposed: hosts.proposed };
+  },
 
   /** Requête ordinaire (TMDB, Main API…) : la page n'a pas le droit de les faire elle-même. */
   fetch: async (b) => {
@@ -68,7 +75,13 @@ const handlers: { [name: string]: Handler } = {
   },
 
   /** Domaine principal du site, annoncé par movix.online. */
-  site: async () => ({ domain: await siteDomain() }),
+  site: async () => ({ domain: await hosts.site() }),
+
+  /** Serveur de l'API en service. */
+  host: async () => ({ host: hostnameOf(await hosts.rewrite('https://api.movix.men/')) }),
+
+  /** Adresse du moment, pour une connexion que la page ouvre elle-même. */
+  address: async (b) => ({ url: await currentUrl(String(b.url)) }),
 
   /** Une ligne JSON par route qui a répondu. */
   sources: async (b, res) => {
@@ -115,11 +128,7 @@ export function startServer(port = 0, fixedToken?: string): Promise<ServerInfo> 
   lastRequest = Date.now();
   if (running) return running;
   const token = fixedToken || crypto.randomBytes(18).toString('hex');
-  setUrlRewriter(
-    new ApiHostResolver(savedHost(), (host) => {
-      fs.writeFile(HOST_FILE, host, (e) => e && log('debug', 'api', errorMessage(e)));
-    }),
-  );
+  setUrlRewriter(hosts);
   const prefix = `/${token}`;
   const server = http.createServer((req, res) => {
     const url = req.url || '';
@@ -180,13 +189,16 @@ export function startServer(port = 0, fixedToken?: string): Promise<ServerInfo> 
 /**
  * Page de la bande-annonce : YouTube refuse un lecteur intégré sans page d'origine en http.
  * Elle dit à l'appli quand la vidéo joue (`movix:playing`, `movix:ended`, `movix:failed`) et lui
- * obéit (`{ func, args }`, commandes du lecteur YouTube). [banner] : muette, derrière l'accueil.
+ * obéit (`toggle`, `{ seek }`). Appli quittée ou télé en veille : pause, sans reprise au retour, sauf
+ * derrière l'accueil. [banner] : muette, derrière l'accueil.
  */
 export function trailerPage(key: string, banner = false): string {
   const params = `enablejsapi=1&autoplay=1&rel=0&playsinline=1&controls=0&iv_load_policy=3&disablekb=1${banner ? '&mute=1&start=10' : ''}`;
   return `<!doctype html><meta charset="utf-8"><meta name="referrer" content="origin"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0;background:#000;overflow:hidden}</style><iframe id="v" src="https://www.youtube.com/embed/${key}?${params}" allow="autoplay; encrypted-media"></iframe><script>
 var v=document.getElementById('v'),time=0,state=-1;
 function yt(m){v.contentWindow.postMessage(JSON.stringify(m),'https://www.youtube.com')}
+function away(){if(document.hidden)yt({event:'command',func:'pauseVideo',args:[]});${banner ? "else yt({event:'command',func:'playVideo',args:[]})" : ''}}
+document.addEventListener('visibilitychange',away);
 var hello=setInterval(function(){yt({event:'listening',id:1})},400);
 v.onload=function(){yt({event:'listening',id:1})};
 addEventListener('message',function(e){
@@ -202,7 +214,7 @@ addEventListener('message',function(e){
   var i=m.info||{};
   if(typeof i.currentTime==='number')time=i.currentTime;
   var s=m.event==='onStateChange'?m.info:i.playerState;
-  if(typeof s==='number'&&s!==state){state=s;if(s===1)parent.postMessage('movix:playing','*');if(s===0)parent.postMessage('movix:ended','*')}
+  if(typeof s==='number'&&s!==state){state=s;if(s===1&&document.hidden)away();if(s===1)parent.postMessage('movix:playing','*');if(s===0)parent.postMessage('movix:ended','*')}
 });
 </script>`;
 }

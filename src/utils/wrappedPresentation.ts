@@ -1,7 +1,8 @@
 import type { TFunction } from 'i18next';
 import type { WrappedData, WrappedTopContent } from '@/services/wrappedService';
 import type { WrappedScene, WrappedShareCardData } from '@/types/wrapped';
-import { selectWrappedScenes, wrappedGenreKey, wrappedTraitFacts } from './wrappedStory.ts';
+import { genreName } from './genreNames.ts';
+import { selectWrappedScenes, WRAPPED_GENRE_IDS, wrappedGenreKey, wrappedTraitFacts } from './wrappedStory.ts';
 import { wrappedThemeFor } from './wrappedTheme.ts';
 
 // Les formateurs Intl sont coûteux à créer pendant un survol de graphique.
@@ -55,16 +56,7 @@ export function wrappedImageUrl(path: string | null | undefined, size: 'w185' | 
     }
 }
 
-/**
- * « Top X % » à afficher d'après le classement de l'API (part des membres qui
- * ont regardé moins, de 1 à 99). null quand le classement manque ou qu'il
- * place le membre dans la moitié basse : « top 80 % » ne se met pas en avant.
- */
-export function wrappedTopPercent(percentile: number | null | undefined): number | null {
-    if (typeof percentile !== 'number' || !Number.isFinite(percentile)) return null;
-    const top = Math.max(1, Math.round(100 - percentile));
-    return top <= 50 ? top : null;
-}
+export { wrappedTopPercent } from './wrappedRank.ts';
 
 export function formatWrappedDuration(minutes: number, locale: string): string {
     return formatWrappedDurationParts(minutes, locale).join(' ');
@@ -125,7 +117,7 @@ export function wrappedTypeLabel(type: string, t: TFunction): string {
 
 export function wrappedGenre(name: string, t: TFunction): string {
     const key = wrappedGenreKey(name);
-    return key ? t(`wrappedStory.genres.${key}`) : name;
+    return key ? genreName(t, WRAPPED_GENRE_IDS[key], name) : name;
 }
 
 export function wrappedPersona(data: WrappedData, t: TFunction): string {

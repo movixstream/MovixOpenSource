@@ -97,7 +97,7 @@ function takeServerResolved(...embedUrls: string[]): string | null {
 function notResolved(hoster: string): M3u8Result {
   return {
     success: false,
-    error: `Source ${hoster} non résolue par le serveur (installez l'extension pour l'extraction locale)`,
+    error: `Source ${hoster} non résolue par le serveur (installe l'extension pour l'extraction locale)`,
   };
 }
 
@@ -201,7 +201,7 @@ async function tryExtensionFirst(type: string, url: string, serverFallback: () =
 
   return {
     success: false,
-    error: `Extension/userscript indisponible pour ${type} (extraction locale requise — installez l'extension ou passez VIP)`,
+    error: `Extension/userscript indisponible pour ${type} (extraction locale requise — installe l'extension ou passe VIP)`,
   };
 }
 

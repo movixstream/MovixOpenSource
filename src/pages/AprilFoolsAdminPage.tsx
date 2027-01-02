@@ -14,11 +14,13 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import CustomDropdown from '../components/CustomDropdown';
+import { Select } from '@/components/ui/select';
 import AnimatedBorderCard from '../components/ui/animated-border-card';
 import ShinyText from '../components/ui/shiny-text';
 import { SquareBackground } from '../components/ui/square-background';
 import { getOverlayPortalRoot } from '@/utils/overlayPortal';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 
 type AdminSection = 'links' | 'vip-keys' | 'vip-invoices' | 'wishboard';
 type RickrollAction = 'linkAdd' | 'vipCreate' | 'invoiceValidate' | 'wishboardApprove';
@@ -263,7 +265,7 @@ const AprilFoolsAdminPage: React.FC = () => {
           <div className="mt-5 flex justify-center">
             <Link
               to="/"
-              className="inline-flex items-center rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/70 transition hover:bg-white/10 hover:text-white"
+              className="inline-flex items-center rounded-[14px] border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/70 transition hover:bg-white/10 hover:text-white"
             >
               {t('aprilAdmin.backToSite')}
             </Link>
@@ -272,9 +274,9 @@ const AprilFoolsAdminPage: React.FC = () => {
 
         <div className="mb-8 grid grid-cols-2 gap-4 xl:grid-cols-4">
           {metrics.map((metric) => (
-            <div key={metric.label} className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
+            <div key={metric.label} className="rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
               <p className="text-xs uppercase tracking-[0.2em] text-white/35">{metric.label}</p>
-              <p className={`mt-3 text-3xl font-black ${metric.tone}`}>{metric.value}</p>
+              <p className={`mt-3 text-3xl font-bold ${metric.tone}`}>{metric.value}</p>
             </div>
           ))}
         </div>
@@ -296,7 +298,7 @@ const AprilFoolsAdminPage: React.FC = () => {
                   backgroundColor="10 10 10"
                   className={`h-full p-5 transition-all ${
                     isActive
-                      ? 'scale-[1.02] shadow-[0_18px_45px_rgba(0,0,0,0.22)]'
+                      ? 'scale-[1.02] shadow-2xl'
                       : 'opacity-90 hover:opacity-100'
                   }`}
                 >
@@ -331,64 +333,63 @@ const AprilFoolsAdminPage: React.FC = () => {
               </h2>
 
               <div className="max-w-3xl">
-                <form onSubmit={handleLinkSubmit} className="rounded-3xl border border-white/10 bg-white/5 p-5 space-y-4">
+                <form onSubmit={handleLinkSubmit} className="rounded-xl border border-white/10 bg-white/5 p-5 space-y-4">
                   <p className="text-sm font-semibold text-white">{t('aprilAdmin.links.formTitle')}</p>
                   <div className="space-y-2">
                     <p className="text-xs uppercase tracking-[0.18em] text-white/35">{t('aprilAdmin.links.fields.mediaType')}</p>
-                    <CustomDropdown
+                    <Select
                       options={mediaTypeOptions}
                       value={linkForm.mediaType}
                       onChange={(value) => setLinkForm((prev) => ({ ...prev, mediaType: value as LinkMediaType }))}
                       placeholder={t('aprilAdmin.links.fields.mediaType')}
-                      searchable={false}
+                     
                     />
                   </div>
-                  <input
+                  <Input
                     type="text"
                     value={linkForm.tmdbId}
                     onChange={(event) => setLinkForm((prev) => ({ ...prev, tmdbId: event.target.value }))}
                     placeholder={t('aprilAdmin.links.fields.tmdbId')}
-                    className="w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-white outline-none transition focus:border-blue-400/40"
+                    className="h-12 px-4"
                   />
                   {linkForm.mediaType === 'series' && (
                     <div className="grid grid-cols-2 gap-4">
-                      <input
+                      <Input
                         type="text"
                         value={linkForm.season}
                         onChange={(event) => setLinkForm((prev) => ({ ...prev, season: event.target.value }))}
                         placeholder={t('aprilAdmin.links.fields.season')}
-                        className="w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-white outline-none transition focus:border-blue-400/40"
+                        className="h-12 px-4"
                       />
-                      <input
+                      <Input
                         type="text"
                         value={linkForm.episode}
                         onChange={(event) => setLinkForm((prev) => ({ ...prev, episode: event.target.value }))}
                         placeholder={t('aprilAdmin.links.fields.episode')}
-                        className="w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-white outline-none transition focus:border-blue-400/40"
+                        className="h-12 px-4"
                       />
                     </div>
                   )}
-                  <textarea
+                  <Textarea
                     value={linkForm.iframeUrl}
                     onChange={(event) => setLinkForm((prev) => ({ ...prev, iframeUrl: event.target.value }))}
                     placeholder={t('aprilAdmin.links.fields.iframeUrl')}
                     rows={4}
-                    className="w-full resize-none rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-white outline-none transition focus:border-blue-400/40"
                   />
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 rounded-xl bg-blue-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-400"
+                    className="inline-flex items-center gap-2 rounded-[14px] bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-700"
                   >
                     <Plus className="h-4 w-4" />
                     {t('aprilAdmin.links.addButton')}
                   </button>
                 </form>
 
-                <div className="hidden rounded-3xl border border-white/10 bg-white/5 p-5">
+                <div className="hidden rounded-xl border border-white/10 bg-white/5 p-5">
                   <p className="mb-4 text-sm font-semibold text-white">{t('aprilAdmin.links.listTitle')}</p>
                   <div className="space-y-3">
                     {[].map((link) => (
-                      <div key={link.id} className="rounded-2xl border border-white/10 bg-black/30 p-4">
+                      <div key={link.id} className="rounded-xl border border-white/10 bg-black/30 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
                             <p className="text-base font-semibold text-white">{link.title}</p>
@@ -415,39 +416,39 @@ const AprilFoolsAdminPage: React.FC = () => {
               </h2>
 
               <div className="grid gap-6 xl:grid-cols-[0.95fr_1.05fr]">
-                <form onSubmit={handleVipSubmit} className="rounded-3xl border border-white/10 bg-white/5 p-5 space-y-4">
+                <form onSubmit={handleVipSubmit} className="rounded-xl border border-white/10 bg-white/5 p-5 space-y-4">
                   <p className="text-sm font-semibold text-white">{t('aprilAdmin.vipKeys.formTitle')}</p>
-                  <input
+                  <Input
                     type="text"
                     value={vipForm.code}
                     onChange={(event) => setVipForm((prev) => ({ ...prev, code: event.target.value }))}
                     placeholder={t('aprilAdmin.vipKeys.fields.label')}
-                    className="w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 font-mono text-white outline-none transition focus:border-emerald-400/40"
+                    className="h-12 px-4 font-mono"
                   />
                   <div className="space-y-2">
                     <p className="text-xs uppercase tracking-[0.18em] text-white/35">{t('aprilAdmin.vipKeys.fields.duration')}</p>
-                    <CustomDropdown
+                    <Select
                       options={vipDurationOptions}
                       value={vipForm.duration}
                       onChange={(value) => setVipForm((prev) => ({ ...prev, duration: value }))}
                       placeholder={t('aprilAdmin.vipKeys.fields.duration')}
-                      searchable={false}
+                     
                     />
                   </div>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-black transition hover:bg-emerald-400"
+                    className="inline-flex items-center gap-2 rounded-[14px] bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-700"
                   >
                     <Plus className="h-4 w-4" />
                     {t('aprilAdmin.vipKeys.createButton')}
                   </button>
                 </form>
 
-                <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
+                <div className="rounded-xl border border-white/10 bg-white/5 p-5">
                   <p className="mb-4 text-sm font-semibold text-white">{t('aprilAdmin.vipKeys.listTitle')}</p>
                   <div className="space-y-3">
                     {fakeVipKeys.map((vipKey) => (
-                      <div key={vipKey.code} className="rounded-2xl border border-white/10 bg-black/30 p-4">
+                      <div key={vipKey.code} className="rounded-xl border border-white/10 bg-black/30 p-4">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <p className="font-mono text-sm text-emerald-200">{vipKey.code}</p>
@@ -458,7 +459,7 @@ const AprilFoolsAdminPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => openRickroll('vipCreate')}
-                              className="mt-3 inline-flex items-center rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white/70 transition hover:bg-white/10 hover:text-white"
+                              className="mt-3 inline-flex items-center rounded-[10px] border border-white/10 bg-white/5 px-3 py-2 text-xs text-white/70 transition hover:bg-white/10 hover:text-white"
                             >
                               {t('aprilAdmin.vipKeys.regenerateButton')}
                             </button>
@@ -481,7 +482,7 @@ const AprilFoolsAdminPage: React.FC = () => {
 
               <div className="space-y-4">
                 {fakeInvoices.map((invoice) => (
-                  <div key={invoice.id} className="rounded-3xl border border-white/10 bg-white/5 p-5">
+                  <div key={invoice.id} className="rounded-xl border border-white/10 bg-white/5 p-5">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                       <div>
                         <p className="text-lg font-semibold text-white">{invoice.id}</p>
@@ -496,14 +497,14 @@ const AprilFoolsAdminPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openRickroll('invoiceValidate')}
-                        className="rounded-xl bg-yellow-400 px-4 py-2 text-sm font-semibold text-black transition hover:bg-yellow-300"
+                        className="rounded-[10px] bg-yellow-400 px-4 py-2 text-sm font-semibold text-black transition hover:bg-yellow-300"
                       >
                         {t('aprilAdmin.vipInvoices.validateButton')}
                       </button>
                       <button
                         type="button"
                         onClick={() => openRickroll('invoiceValidate')}
-                        className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/70 transition hover:bg-white/10 hover:text-white"
+                        className="rounded-[14px] border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/70 transition hover:bg-white/10 hover:text-white"
                       >
                         {t('aprilAdmin.vipInvoices.refreshButton')}
                       </button>
@@ -523,7 +524,7 @@ const AprilFoolsAdminPage: React.FC = () => {
 
               <div className="space-y-4">
                 {fakeRequests.map((request) => (
-                  <div key={request.title} className="rounded-3xl border border-white/10 bg-white/5 p-5">
+                  <div key={request.title} className="rounded-xl border border-white/10 bg-white/5 p-5">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                       <div>
                         <p className="text-lg font-semibold text-white">{request.title}</p>
@@ -535,14 +536,14 @@ const AprilFoolsAdminPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openRickroll('wishboardApprove')}
-                        className="rounded-xl bg-red-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-400"
+                        className="rounded-[10px] bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
                       >
                         {t('aprilAdmin.wishboard.approveButton')}
                       </button>
                       <button
                         type="button"
                         onClick={() => openRickroll('wishboardApprove')}
-                        className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/70 transition hover:bg-white/10 hover:text-white"
+                        className="rounded-[14px] border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/70 transition hover:bg-white/10 hover:text-white"
                       >
                         {t('aprilAdmin.wishboard.scheduleButton')}
                       </button>
@@ -577,7 +578,7 @@ const AprilFoolsAdminPage: React.FC = () => {
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.95, opacity: 0 }}
                   transition={{ duration: RICKROLL_MODAL_DURATION_MS / 1000 }}
-                  className="relative w-full max-w-4xl overflow-hidden rounded-2xl border border-white/10 bg-[#090909] shadow-2xl"
+                  className="relative w-full max-w-4xl overflow-hidden rounded-2xl border border-white/10 bg-gray-800 shadow-2xl"
                 >
                   <div className="flex items-start justify-between gap-4 border-b border-white/10 px-6 py-5">
                     <div>
@@ -600,10 +601,10 @@ const AprilFoolsAdminPage: React.FC = () => {
                     </motion.button>
                   </div>
                   <div className="p-4 md:p-6">
-                    <div className="mb-4 rounded-2xl border border-amber-400/20 bg-amber-400/10 px-4 py-3 text-sm text-amber-100/90">
+                    <div className="mb-4 rounded-xl border border-amber-400/20 bg-amber-400/10 px-4 py-3 text-sm text-amber-100/90">
                       {t('aprilAdmin.rickroll.processingNote')}
                     </div>
-                    <div className="overflow-hidden rounded-2xl border border-white/10 bg-black">
+                    <div className="overflow-hidden rounded-xl border border-white/10 bg-black">
                       <iframe
                         key={rickrollAction}
                         src={RICKROLL_EMBED_URL}

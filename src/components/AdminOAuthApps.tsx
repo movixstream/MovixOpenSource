@@ -469,7 +469,7 @@ const AppCard: React.FC<AppCardProps> = ({ app, onEdit, onStats, onDelete, onTog
           : '0 0 0 0px rgba(253, 224, 71, 0)',
       }}
       transition={{ type: 'spring', stiffness: 280, damping: 22 }}
-      className={`relative rounded-2xl border ${app.isActive ? 'border-white/10 bg-white/5' : 'border-white/5 bg-white/[0.02] opacity-70'} p-5`}
+      className={`relative rounded-xl border ${app.isActive ? 'border-white/10 bg-white/5' : 'border-white/5 bg-white/[0.02] opacity-70'} p-5`}
     >
       {/* Overlay drop : couvre toute la carte avec une animation drop-zone. */}
       <AnimatePresence>
@@ -480,7 +480,7 @@ const AppCard: React.FC<AppCardProps> = ({ app, onEdit, onStats, onDelete, onTog
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
-            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-yellow-300/10 backdrop-blur-[2px]"
+            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-yellow-300/10 backdrop-blur-[2px]"
           >
             <motion.div
               initial={{ y: 8, opacity: 0 }}
@@ -533,7 +533,7 @@ const AppCard: React.FC<AppCardProps> = ({ app, onEdit, onStats, onDelete, onTog
                 exit={{ scale: 0, opacity: 0 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 18 }}
                 onClick={(e) => { e.stopPropagation(); setIconDeleteOpen(true); }}
-                className="absolute -right-1.5 -top-1.5 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white shadow-lg ring-2 ring-black/60 transition-colors hover:bg-red-400"
+                className="absolute -right-1.5 -top-1.5 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-white shadow-lg ring-2 ring-black/60 transition-colors hover:bg-red-700"
                 title={t('adminOauthApps.removeIcon')}
                 aria-label={t('adminOauthApps.removeIcon')}
               >
@@ -737,7 +737,7 @@ const CreateAppModal: React.FC<CreateAppModalProps> = ({ scopes, onClose, onCrea
     <ReusableModal isOpen onClose={onClose} title={t('adminOauthApps.createTitle')} className="max-w-2xl">
       {createdSecret ? (
         <div className="space-y-4">
-          <div className="rounded-lg border border-yellow-300/30 bg-yellow-300/10 p-4 text-sm text-yellow-100">
+          <div className="rounded-xl border border-yellow-300/30 bg-yellow-300/10 p-4 text-sm text-yellow-100">
             <p className="font-semibold">{t('adminOauthApps.secretNotShownAgain')}</p>
           </div>
           <div className="flex items-center gap-2">
@@ -810,7 +810,7 @@ const CreateAppModal: React.FC<CreateAppModalProps> = ({ scopes, onClose, onCrea
                   type="radio"
                   checked={publicClient}
                   onChange={() => setPublicClient(true)}
-                  className="accent-yellow-300"
+                  className="accent-red-600"
                 />
                 {t('adminOauthApps.publicLabel')}
               </label>
@@ -819,7 +819,7 @@ const CreateAppModal: React.FC<CreateAppModalProps> = ({ scopes, onClose, onCrea
                   type="radio"
                   checked={!publicClient}
                   onChange={() => setPublicClient(false)}
-                  className="accent-yellow-300"
+                  className="accent-red-600"
                 />
                 {t('adminOauthApps.confidentialLabel')}
               </label>

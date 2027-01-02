@@ -6,10 +6,10 @@
 // couleur et passerait la fin des dégradés en blanc transparent.
 const THEMABLE_COLORS = {
   black: "0 0 0",
-  "gray-700": "55 65 81",
-  "gray-800": "31 41 55",
-  "gray-900": "17 24 39",
-  "gray-950": "3 7 18",
+  "gray-700": "63 63 67",
+  "gray-800": "31 31 31",
+  "gray-900": "26 26 26",
+  "gray-950": "10 10 10",
   "red-50": "254 242 242",
   "red-100": "254 226 226",
   "red-200": "254 202 202",

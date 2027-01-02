@@ -1,5 +1,8 @@
 type UhdTarget = { kind: 'movie' | 'tv'; tmdb: number };
 
+/** Titre TMDB, pour la limite d'âge du profil. */
+export const uhdTitle = (item: UhdTarget) => ({ id: item.tmdb, media_type: item.kind });
+
 /** Fiche du titre. */
 export const uhdDetailsPath = (item: UhdTarget) => `/${item.kind}/${item.tmdb}`;
 

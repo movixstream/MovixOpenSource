@@ -33,7 +33,7 @@ export const LiquidButton = React.forwardRef<HTMLButtonElement, LiquidButtonProp
     data-tone={tone}
     className={cn(
       'liquid-button',
-      size === 'sm' ? 'h-8 gap-1.5 rounded-lg px-3.5 text-[13px]' : 'h-11 w-full gap-2.5 rounded-xl px-4 text-sm',
+      size === 'sm' ? 'h-8 gap-1.5 rounded-[10px] px-3.5 text-[13px]' : 'h-11 w-full gap-2.5 rounded-[14px] px-4 text-sm',
       className,
     )}
   >

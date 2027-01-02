@@ -95,7 +95,7 @@ const WhatIsMovixPage: React.FC = () => {
           <Reveal>
             <p className="max-w-[46em] text-[22px] leading-tight tracking-[-0.01em] md:text-[clamp(22px,2.2vw,32px)]">{t('whatIsMovix.intro.lead')}</p>
           </Reveal>
-          <div className="mt-16 grid gap-x-8 gap-y-9 text-[15px] leading-normal text-zinc-400 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-16 grid gap-x-8 gap-y-9 text-[15px] leading-normal text-gray-400 sm:grid-cols-2 lg:grid-cols-4">
             {(['who', 'what', 'where', 'follow'] as const).map((key, index) => (
               <Reveal key={key} delay={index * 0.07}>
                 <p className="relative">
@@ -127,7 +127,7 @@ const WhatIsMovixPage: React.FC = () => {
       <section id="histoire" className="scroll-mt-24 bg-[#111] py-24 md:py-32 lg:py-48">
         <div className={ABOUT_CONTAINER}>
           <Reveal className="mx-auto max-w-[560px]">
-            <span className="grid h-11 w-11 place-items-center rounded-full bg-red-600 text-lg font-extrabold" aria-hidden="true">M</span>
+            <span className="grid h-11 w-11 place-items-center rounded-full bg-red-600 text-lg font-bold" aria-hidden="true">M</span>
             <div className="mt-2 space-y-5 text-[17px] leading-relaxed">
               <p className="mt-5">{t('whatIsMovix.letter.p1')}</p>
               <p>{t('whatIsMovix.letter.p2')}</p>
@@ -142,7 +142,7 @@ const WhatIsMovixPage: React.FC = () => {
             </div>
             <div className="mt-9">
               <b className="block text-[22px] font-medium italic">{t('whatIsMovix.letter.sign')}</b>
-              <span className="text-[15px] text-zinc-400">{t('whatIsMovix.letter.role')}</span>
+              <span className="text-[15px] text-gray-400">{t('whatIsMovix.letter.role')}</span>
             </div>
           </Reveal>
         </div>

@@ -1,5 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { AntiSpoilerSettings } from '../components/AntiSpoilerSettings';
+import { hidesSpoiler, seenEpisodes } from '../components/profile/watchMarks';
+import i18n from '../i18n';
+import { readLocalStorage } from '../utils/browserStorage';
 
 const STORAGE_KEY = 'anti_spoiler';
 
@@ -61,9 +64,9 @@ export const useAntiSpoilerSettings = () => {
     updateSettings(newSettings);
   }, [settings, updateSettings]);
 
-  // Check if a specific content should be hidden
-  const shouldHide = useCallback((contentType: keyof Omit<AntiSpoilerSettings, 'enabled'>) => {
-    return settings.enabled && settings[contentType];
+  // Check if a specific content should be hidden.
+  const shouldHide = useCallback((contentType: keyof Omit<AntiSpoilerSettings, 'enabled'>, seen = false) => {
+    return hidesSpoiler(settings, contentType, seen);
   }, [settings]);
 
   // Get masked content for spoiler protection
@@ -77,12 +80,12 @@ export const useAntiSpoilerSettings = () => {
     
     // Use episode number for episode names
     if (contentType === 'episodeNames' && episodeNumber) {
-      return `Épisode ${episodeNumber}`;
+      return i18n.t('details.episodeNumber', { number: episodeNumber });
     }
     
     // Use "Résumé caché" for episode overviews
     if (contentType === 'episodeOverviews') {
-      return 'Résumé caché';
+      return i18n.t('antiSpoiler.overviewHidden');
     }
     
     // Default mask text
@@ -109,5 +112,15 @@ export const useAntiSpoilerSettings = () => {
     hasActiveSpoilerProtection,
   };
 };
+
+/** Épisodes déjà vus d'une série, relus quand `refresh` change. */
+export function useSeenEpisodes(showId: string | number | null | undefined, refresh?: unknown) {
+  const seen = useMemo(
+    () => (showId ? seenEpisodes(readLocalStorage, Number(showId)) : new Set<string>()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [showId, refresh],
+  );
+  return useCallback((season?: number | null, episode?: number | null) => seen.has(`S${season}E${episode}`), [seen]);
+}
 
 export default useAntiSpoilerSettings;

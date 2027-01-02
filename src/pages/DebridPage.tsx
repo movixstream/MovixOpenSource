@@ -1,3 +1,4 @@
+import { DETAILS_GRID } from '@/components/details/layout';
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSearchParams } from 'react-router-dom';
@@ -33,6 +34,7 @@ import { getDebridProviders, unlockDebridLink } from '@/services/debridService';
 import { isDebridProvider, selectAvailableDebridProvider } from '@/utils/debridProviders';
 import { copyText } from '@/utils/clipboard';
 import type { DebridProvider, DebridResult } from '@/types/debrid';
+import { Input } from '@/components/ui/input';
 
 // Hébergeurs non supportés
 const unsupportedHosts = [
@@ -300,7 +302,7 @@ const DebridPage: React.FC = () => {
 
   return (
     <SquareBackground squareSize={48} borderColor="rgba(220, 38, 38, 0.10)" className="min-h-screen bg-black text-white">
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10 h-full overflow-y-auto">
+      <div className={`${DETAILS_GRID} py-8 sm:py-12 relative z-10 h-full overflow-y-auto`}>
         {/* Back Button */}
         <Link to="/" className="inline-flex items-center text-white/50 hover:text-white transition-colors mb-8 group/icon">
           <ArrowLeft className="w-5 h-5 mr-2 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
@@ -315,11 +317,11 @@ const DebridPage: React.FC = () => {
             className="mb-6"
           >
             <div className="flex justify-center mb-6">
-              <div className="p-4 rounded-2xl bg-yellow-500/10 border border-yellow-500/20">
+              <div className="p-4 rounded-xl bg-yellow-500/10 border border-yellow-500/20">
                 <CleanUnlock className="w-10 h-10 text-yellow-400" />
               </div>
             </div>
-            <h1 className="text-3xl md:text-5xl font-black tracking-tight mb-4">
+            <h1 className="text-3xl font-bold tracking-tight mb-4">
               <ShinyText text={t('debrid.title')} speed={3} color="#ffffff" shineColor="#eab308" className="inline" />
             </h1>
           </motion.div>
@@ -392,18 +394,18 @@ const DebridPage: React.FC = () => {
                   {provider === 'debridr' && (
                     <p className="text-xs text-white/40">{t('debrid.debridrNotice')}</p>
                   )}
-                  <input
+                  <Input
                     type="url"
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleDebrid()}
                     placeholder={t('debrid.placeholder')}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-white/30 focus:outline-none focus:border-yellow-500/50 transition-colors"
+                    className="h-12 px-4"
                   />
                   <button
                     onClick={() => handleDebrid()}
                     disabled={isSubmitDisabled}
-                    className="w-full px-6 py-3 bg-yellow-600 hover:bg-yellow-700 disabled:bg-yellow-800/50 disabled:cursor-not-allowed rounded-xl text-white font-medium transition-colors flex items-center justify-center gap-2"
+                    className="w-full px-6 py-3 bg-yellow-600 hover:bg-yellow-700 disabled:bg-yellow-800/50 disabled:cursor-not-allowed rounded-[14px] text-white font-medium transition-colors flex items-center justify-center gap-2"
                   >
                     {isLoading ? <Loader className="w-5 h-5 animate-spin" /> : <CleanUnlock className="w-5 h-5" />}
                     {t('debrid.debridBtn')}
@@ -417,7 +419,7 @@ const DebridPage: React.FC = () => {
             <AnimatePresence>
               {error && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
-                  <div className="p-4 bg-red-900/20 border border-red-500/30 rounded-xl flex items-center gap-3">
+                  <div className="p-4 bg-white/10 border border-white/10 rounded-xl flex items-center gap-3">
                     <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0" />
                     <span className="text-red-300 text-sm">{error}</span>
                   </div>
@@ -460,14 +462,14 @@ const DebridPage: React.FC = () => {
                           href={result.link}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-green-600 hover:bg-green-700 rounded-xl text-white font-medium transition-colors"
+                          className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-red-600 hover:bg-red-700 rounded-[14px] text-white font-medium transition-colors"
                         >
                           <Download className="w-5 h-5" />
                           {t('debrid.downloadBtn')}
                         </a>
                         <button
                           onClick={() => copyToClipboard(result.link)}
-                          className="px-4 py-3 bg-white/10 hover:bg-white/20 rounded-xl text-white transition-colors"
+                          className="px-4 py-3 bg-white/10 hover:bg-white/20 rounded-[14px] text-white transition-colors"
                           title={t('download.copyBtn')}
                         >
                           <Copy className="w-5 h-5" />
@@ -482,10 +484,10 @@ const DebridPage: React.FC = () => {
             {/* Download History */}
             {history.length > 0 && (
               <motion.div variants={itemVariants}>
-                <AnimatedBorderCard highlightColor="99 102 241" backgroundColor="12 12 12" className="p-5">
+                <AnimatedBorderCard highlightColor="220 38 38" backgroundColor="12 12 12" className="p-5">
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
-                      <Clock className="w-5 h-5 text-indigo-400" />
+                      <Clock className="w-5 h-5 text-red-400" />
                       <h3 className="text-lg font-semibold text-white">{t('debrid.history')}</h3>
                       <span className="text-xs text-white/30 bg-white/5 px-2 py-0.5 rounded-full">{history.length}</span>
                     </div>
@@ -562,7 +564,7 @@ const DebridPage: React.FC = () => {
                                   </button>
                                   <button
                                     onClick={() => removeFromHistory(index)}
-                                    className="group/btn p-1.5 text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
+                                    className="group/btn p-1.5 text-red-400 hover:bg-white/10 rounded-lg transition-colors"
                                     title={t('debrid.removeFromHistory')}
                                   >
                                     <Trash2 className="w-3.5 h-3.5 opacity-30 group-hover/btn:opacity-100 transition-opacity" />
@@ -589,7 +591,7 @@ const DebridPage: React.FC = () => {
                     <p className="text-white/40 text-xs mb-3">{t('debrid.unsupportedDesc')}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {unsupportedHosts.map((host) => (
-                        <span key={host} className="text-xs px-2 py-1 rounded-full bg-red-500/10 border border-red-500/20 text-red-300/70">
+                        <span key={host} className="text-xs px-2 py-1 rounded-full bg-white/10 border border-white/10 text-red-400">
                           {host}
                         </span>
                       ))}

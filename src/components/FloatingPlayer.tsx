@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Maximize2, Play, Pause, Volume2, VolumeX } from 'lucide-react';
+import { SmoothRange } from '@/components/ui/SmoothRange';
+import { formatVolumePercent } from '@/utils/playerVolume';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useMiniPlayer } from '../context/MiniPlayerContext';
@@ -283,11 +285,10 @@ const FloatingPlayer: React.FC = () => {
     }
   };
 
-  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleVolumeChange = (newVolume: number) => {
     const video = videoRef.current;
     if (!video) return;
 
-    const newVolume = parseFloat(e.target.value);
     video.volume = newVolume;
     setVolume(newVolume);
     updateVolume(newVolume);
@@ -298,11 +299,10 @@ const FloatingPlayer: React.FC = () => {
     }
   };
 
-  const handleProgressChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleProgressChange = (newTime: number) => {
     const video = videoRef.current;
     if (!video) return;
 
-    const newTime = parseFloat(e.target.value);
     video.currentTime = newTime;
     setPlaybackTime(newTime);
     updateCurrentTime(newTime);
@@ -378,20 +378,8 @@ const FloatingPlayer: React.FC = () => {
           {/* Bottom controls */}
           <div className="absolute bottom-0 left-0 right-0 p-3 space-y-2">
             {/* Progress bar */}
-            <div className="w-full">
-              <input
-                type="range"
-                min="0"
-                max={duration || 0}
-                step="0.1"
-                value={playbackTime}
-                onChange={handleProgressChange}
-                onMouseDown={(e) => e.stopPropagation()}
-                className="w-full h-1 bg-gray-600 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-red-600 [&::-webkit-slider-thumb]:cursor-pointer [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-red-600 [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:cursor-pointer hover:[&::-webkit-slider-thumb]:bg-red-500 hover:[&::-moz-range-thumb]:bg-red-500"
-                style={{
-                  background: `linear-gradient(to right, #dc2626 0%, #dc2626 ${(playbackTime / (duration || 1)) * 100}%, #4b5563 ${(playbackTime / (duration || 1)) * 100}%, #4b5563 100%)`
-                }}
-              />
+            <div className="w-full" onMouseDown={(e) => e.stopPropagation()}>
+              <SmoothRange size="sm" label={t('watch.seekBarLabel')} min={0} max={duration || 0} step={0.1} value={playbackTime} formatValue={formatTime} animateExternalValue={false} onPreview={handleProgressChange} />
             </div>
 
             {/* Controls */}
@@ -414,16 +402,11 @@ const FloatingPlayer: React.FC = () => {
                 >
                   {isMuted || volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}
                 </button>
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.01"
-                  value={volume}
-                  onChange={handleVolumeChange}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  className="w-0 group-hover/volume:w-16 transition-all duration-200 h-1 bg-gray-600 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:border-0"
-                />
+                <div className="w-0 overflow-hidden transition-all duration-200 group-hover/volume:w-20" onMouseDown={(e) => e.stopPropagation()}>
+                  <div className="mx-2 w-16">
+                    <SmoothRange size="sm" label={t('watch.volume')} min={0} max={1} step={0.01} value={volume} formatValue={formatVolumePercent} animateExternalValue={false} onPreview={handleVolumeChange} />
+                  </div>
+                </div>
               </div>
 
               {/* Time display */}

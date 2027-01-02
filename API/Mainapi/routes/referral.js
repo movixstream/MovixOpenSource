@@ -70,7 +70,7 @@ function createLimiter(prefix, max, windowMs) {
     passOnStoreError: true,
     standardHeaders: true,
     legacyHeaders: false,
-    message: { success: false, error: 'Trop de requêtes. Réessayez dans un instant.', code: 'RATE_LIMITED' },
+    message: { success: false, error: 'Trop de requêtes. Réessaie dans un instant.', code: 'RATE_LIMITED' },
     keyGenerator: clientIpKey,
     validate: { xForwardedForHeader: false, ip: false }
   });
@@ -290,7 +290,7 @@ function handle(label, handler) {
       await handler(req, res);
     } catch (error) {
       console.error(`[Parrainage] ${label} :`, error?.message || error);
-      if (!res.headersSent) fail(res, 500, 'SERVER_ERROR', 'Erreur du parrainage, réessayez plus tard');
+      if (!res.headersSent) fail(res, 500, 'SERVER_ERROR', 'Erreur du parrainage, réessaie plus tard');
     }
   };
 }

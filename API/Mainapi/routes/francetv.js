@@ -347,7 +347,7 @@ router.post('/search', async (req, res) => {
       console.warn('[FTV] Got 404 — next-action hash is stale, invalidating cache...');
       ftvNextActionHash = null;
       ftvNextActionExpiry = 0;
-      return res.json({ success: true, programs: [], videos: [], error_hint: 'Hash expiré, réessayez' });
+      return res.json({ success: true, programs: [], videos: [], error_hint: 'Hash expiré, réessaie' });
     }
 
     // Parse RSC streaming format: lines like "1:{...json...}"
@@ -966,7 +966,7 @@ router.get('/info', async (req, res) => {
       return res.json({
         success: false,
         error: 'Type de page non reconnu (ni player ni programme)',
-        hint: 'Vérifiez que l\'URL pointe vers un film/vidéo ou une série sur france.tv',
+        hint: 'Vérifie que l\'URL pointe vers un film/vidéo ou une série sur france.tv',
       });
     }
 

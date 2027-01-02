@@ -1,0 +1,23 @@
+[
+  { "nom": "film commencé (5 % et plus) : quitte « À voir », le reste ne bouge pas",
+    "before": { "watchlist_movie": [{ "id": 1, "addedAt": "2027-01-01T10:00:00.000Z" }, { "id": 2, "addedAt": "2027-01-01T10:00:00.000Z" }], "progress_1": { "position": 300, "duration": 6000, "timestamp": "2027-01-02T10:00:00.000Z" }, "favorite_movie": [{ "id": 1 }] },
+    "after": { "watchlist_movie": [{ "id": 2, "addedAt": "2027-01-01T10:00:00.000Z" }] } },
+  { "nom": "film à moins de 5 % : rien ne change",
+    "before": { "watchlist_movie": [{ "id": 1, "addedAt": "2027-01-01T10:00:00.000Z" }], "progress_1": { "position": 299, "duration": 6000, "timestamp": "2027-01-02T10:00:00.000Z" } },
+    "after": {} },
+  { "nom": "vidéo de moins d'une minute : pas une vraie lecture",
+    "before": { "watchlist_movie": [{ "id": 1, "addedAt": "2027-01-01T10:00:00.000Z" }], "progress_1": { "position": 30, "duration": 59, "timestamp": "2027-01-02T10:00:00.000Z" } },
+    "after": {} },
+  { "nom": "remis dans « À voir » après la lecture : il y reste",
+    "before": { "watchlist_movie": [{ "id": 1, "addedAt": "2027-01-03T10:00:00.000Z" }], "progress_1": { "position": 3000, "duration": 6000, "timestamp": "2027-01-02T10:00:00.000Z" } },
+    "after": {} },
+  { "nom": "film vu : quitte « À voir »",
+    "before": { "watchlist_movie": [{ "id": 1, "addedAt": "2027-01-03T10:00:00.000Z" }], "watched_movie": [{ "id": 1 }] },
+    "after": { "watchlist_movie": [] } },
+  { "nom": "épisode commencé : la série quitte « À voir », avec ses anciennes clés d'épisodes",
+    "before": { "watchlist_tv": [{ "id": 7, "addedAt": "2027-01-01T10:00:00.000Z" }], "watchlist_episodes_tv_7": { "S1E1": true }, "progress_tv_7_s1_e1": { "position": 600, "duration": 3000, "timestamp": "2027-01-02T10:00:00.000Z" } },
+    "after": { "watchlist_tv": [], "watchlist_episodes_tv_7": null } },
+  { "nom": "un film et une série de même numéro ne se confondent pas",
+    "before": { "watchlist_tv": [{ "id": 7, "addedAt": "2027-01-01T10:00:00.000Z" }], "progress_7": { "position": 600, "duration": 3000, "timestamp": "2027-01-02T10:00:00.000Z" } },
+    "after": {} }
+]

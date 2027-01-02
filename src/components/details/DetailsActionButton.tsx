@@ -17,7 +17,7 @@ export interface DetailsActionButtonProps extends Omit<ButtonHTMLAttributes<HTML
 }
 
 const ACTION_CLASS = cn(
-  'flex min-h-[60px] min-w-0 flex-col items-center gap-1.5 rounded-[10px] py-2 text-xs font-medium text-white hover:bg-white/10',
+  'flex min-h-[60px] min-w-0 flex-col items-center gap-1.5 rounded-[10px] py-2 text-xs font-medium text-white hover:bg-white/10 disabled:pointer-events-none disabled:opacity-50',
   'md:inline-flex md:h-11 md:min-h-0 md:flex-row md:gap-2 md:px-3 md:py-0 md:text-sm',
   DETAILS_PRESS,
   DETAILS_FOCUS,
@@ -103,7 +103,7 @@ const COLUMNS = { 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5', 6: 'grid
 /** Rangée de `DetailsActionButton` : grille sous 768 px, ligne qui se replie au-delà. */
 export function DetailsActionRow({ columns = 5, className, children }: DetailsActionRowProps) {
   return (
-    <div className={cn('-mx-1.5 grid md:mx-0 md:-ml-3 md:flex md:flex-wrap md:items-center md:gap-0.5', COLUMNS[columns], className)}>
+    <div className={cn('-mx-1.5 grid md:mx-0 md:-ml-3 md:flex md:flex-wrap md:items-center md:gap-0.5 lg:w-max', COLUMNS[columns], className)}>
       {children}
     </div>
   );
@@ -141,7 +141,7 @@ export function DetailsBarIconButton({
       aria-label={label}
       title={label}
       className={cn(
-        'inline-flex size-10 flex-none items-center justify-center rounded-full border border-white/[.18] bg-white/10 text-white hover:bg-white/20',
+        'inline-flex size-10 flex-none items-center justify-center rounded-full border border-white/[.18] bg-white/10 text-white hover:bg-white/20 disabled:pointer-events-none disabled:opacity-50',
         DETAILS_PRESS,
         DETAILS_FOCUS,
         className,

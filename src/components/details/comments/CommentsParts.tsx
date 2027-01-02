@@ -32,7 +32,7 @@ const INLINE_LINK = cn(
 export function CommentsHiddenNotice() {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col gap-4 rounded-[18px] border border-white/10 bg-white/5 p-[18px] md:flex-row md:items-center md:justify-between md:gap-10 md:rounded-[20px] md:px-8 md:py-7">
+    <div className="flex flex-col gap-4 rounded-xl border border-white/10 bg-white/5 p-[18px] md:flex-row md:items-center md:justify-between md:gap-10  md:px-8 md:py-7">
       <div className="min-w-0">
         <h3 className="text-[17px] font-semibold leading-[1.3] text-white md:text-lg">{t('comments.sectionDisabledTitle')}</h3>
         <p className="mt-1 text-sm text-white/70 md:text-[15px]">{t('comments.sectionDisabledDesc')}</p>
@@ -48,7 +48,7 @@ export function CommentsHiddenNotice() {
 export function CommentsLoginCard() {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-white/[.12] bg-white/[.04] p-3.5 md:p-4">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl border border-white/[.12] bg-white/[.04] p-3.5 md:p-4">
       <p className="text-[15px] text-white/70">{t('comments.loginToComment')}</p>
       <DetailsLinkButton
         to="/login-bip39"

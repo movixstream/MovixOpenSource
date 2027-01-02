@@ -14,7 +14,7 @@ import type {
   CommunitySubmission,
   MediaSegment,
   SegmentCandidate,
-} from '../services/mediaSegmentsService';
+} from '../types/mediaSegments';
 import type { ProviderId, SkipSegmentSettings } from './skipSegmentPrefs';
 
 /** Memes tolerances que `services/mediaSegments/constants.js` cote backend. */

@@ -29,8 +29,6 @@ export interface SagaProgress {
   /** Films « Vu ». */
   watchedCount: number;
   total: number;
-  /** Premier film pas encore vu, dans l'ordre reçu ; null si tout est vu ou si la liste est vide. */
-  nextId: number | null;
   /** Vrai tant que la réponse du serveur n'est pas arrivée (l'état local est déjà là). */
   loading: boolean;
 }

@@ -443,6 +443,25 @@ async function fetchTmdbFrenchReleaseYear(tmdbApiUrl, tmdbApiKey, id, { strict =
 }
 
 /**
+ * Dates de sortie d'un film, toujours fraîches (24 h) : une sortie à venir peut
+ * être repoussée. Un seul appel pour la date principale et celles de chaque pays.
+ * Clé : tmdb:movie_releases:{id}
+ * @returns {{ release_date: string, release_dates: object }|null}
+ */
+async function fetchTmdbMovieReleases(tmdbApiUrl, tmdbApiKey, id) {
+  const redisKey = `tmdb:movie_releases:${id}`;
+  const cached = await redisGet(redisKey);
+  if (cached) return cached;
+  return fetchCached(redisKey, jittered(TTL_DETAILS), async (egress) => {
+    const { data } = await axios.get(`${tmdbApiUrl}/movie/${id}`, {
+      params: { api_key: tmdbApiKey, append_to_response: 'release_dates' },
+      timeout: 10000, ...egressOptions(egress),
+    });
+    return { release_date: data.release_date, release_dates: data.release_dates };
+  }, false);
+}
+
+/**
  * Récupère toutes les images TMDB (posters + backdrops, toutes langues).
  * Clé : tmdb:images:{type}:{id}
  */
@@ -520,6 +539,7 @@ module.exports = {
   fetchTmdbSeason,
   fetchTmdbAlternativeTitles,
   fetchTmdbFrenchReleaseYear,
+  fetchTmdbMovieReleases,
   fetchTmdbImages,
   fetchTmdbCredits,
   fetchTmdbDiscover,

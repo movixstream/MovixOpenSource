@@ -1,0 +1,221 @@
+{
+  "cases": [
+    {
+      "name": "réalisateur : ses films, une fois chacun, devant ses rôles",
+      "person": {
+        "id": 1,
+        "name": "Camille Nord",
+        "known_for_department": "Directing",
+        "combined_credits": {
+          "cast": [
+            {
+              "id": 1,
+              "media_type": "movie",
+              "title": "Titre 1",
+              "poster_path": "/1.jpg",
+              "vote_count": 100,
+              "genre_ids": [
+                18
+              ],
+              "release_date": "2001-05-04",
+              "character": "Un passant"
+            }
+          ],
+          "crew": [
+            {
+              "id": 2,
+              "media_type": "movie",
+              "title": "Titre 2",
+              "poster_path": "/2.jpg",
+              "vote_count": 50,
+              "genre_ids": [
+                18
+              ],
+              "release_date": "2001-05-04",
+              "job": "Director",
+              "department": "Directing"
+            },
+            {
+              "id": 2,
+              "media_type": "movie",
+              "title": "Titre 2",
+              "poster_path": "/2.jpg",
+              "vote_count": 50,
+              "genre_ids": [
+                18
+              ],
+              "release_date": "2001-05-04",
+              "job": "Screenplay",
+              "department": "Writing"
+            },
+            {
+              "id": 3,
+              "media_type": "movie",
+              "title": "Titre 3",
+              "poster_path": "/3.jpg",
+              "vote_count": 900,
+              "genre_ids": [
+                18
+              ],
+              "release_date": "2001-05-04",
+              "job": "Screenplay",
+              "department": "Writing"
+            },
+            {
+              "id": 1,
+              "media_type": "movie",
+              "title": "Titre 1",
+              "poster_path": "/1.jpg",
+              "vote_count": 10,
+              "genre_ids": [
+                18
+              ],
+              "release_date": "2001-05-04",
+              "job": "Director",
+              "department": "Directing"
+            }
+          ]
+        }
+      },
+      "played": [
+        "movie:1"
+      ],
+      "made": [
+        "movie:3",
+        "movie:2",
+        "movie:1"
+      ],
+      "madeFirst": true
+    },
+    {
+      "name": "producteur, assistant et scripte ne comptent pas",
+      "person": {
+        "id": 1,
+        "name": "Camille Nord",
+        "known_for_department": "Acting",
+        "combined_credits": {
+          "cast": [],
+          "crew": [
+            {
+              "id": 1,
+              "media_type": "movie",
+              "title": "Titre 1",
+              "poster_path": "/1.jpg",
+              "vote_count": 100,
+              "genre_ids": [
+                18
+              ],
+              "release_date": "2001-05-04",
+              "job": "Producer",
+              "department": "Production"
+            },
+            {
+              "id": 2,
+              "media_type": "movie",
+              "title": "Titre 2",
+              "poster_path": "/2.jpg",
+              "vote_count": 100,
+              "genre_ids": [
+                18
+              ],
+              "release_date": "2001-05-04",
+              "job": "Script Supervisor",
+              "department": "Directing"
+            },
+            {
+              "id": 3,
+              "media_type": "tv",
+              "name": "Titre 3",
+              "poster_path": "/3.jpg",
+              "vote_count": 100,
+              "genre_ids": [
+                18
+              ],
+              "first_air_date": "2001-05-04",
+              "job": "Creator",
+              "department": "Creator",
+              "episode_count": 8
+            }
+          ]
+        }
+      },
+      "played": [],
+      "made": [
+        "tv:3"
+      ],
+      "madeFirst": false
+    },
+    {
+      "name": "documentaire réalisé montré, documentaire joué non ; un épisode après le reste",
+      "person": {
+        "id": 1,
+        "name": "Camille Nord",
+        "known_for_department": "Acting",
+        "combined_credits": {
+          "cast": [
+            {
+              "id": 1,
+              "media_type": "movie",
+              "title": "Titre 1",
+              "poster_path": "/1.jpg",
+              "vote_count": 100,
+              "genre_ids": [
+                99
+              ],
+              "release_date": "2001-05-04",
+              "character": "Voix"
+            }
+          ],
+          "crew": [
+            {
+              "id": 4,
+              "media_type": "tv",
+              "name": "Titre 4",
+              "poster_path": "/4.jpg",
+              "vote_count": 5000,
+              "genre_ids": [
+                18
+              ],
+              "first_air_date": "2001-05-04",
+              "job": "Director",
+              "department": "Directing",
+              "episode_count": 1
+            },
+            {
+              "id": 1,
+              "media_type": "movie",
+              "title": "Titre 1",
+              "poster_path": "/1.jpg",
+              "vote_count": 100,
+              "genre_ids": [
+                99
+              ],
+              "release_date": "2001-05-04",
+              "job": "Director",
+              "department": "Directing"
+            },
+            {
+              "id": 5,
+              "media_type": "movie",
+              "title": "Titre 5",
+              "poster_path": "/5.jpg",
+              "vote_count": 100,
+              "genre_ids": [
+                10767
+              ],
+              "release_date": "2001-05-04",
+              "job": "Director",
+              "department": "Directing"
+            }
+          ]
+        }
+      },
+      "played": [],
+      "made": [
+        "movie:1",
+        "tv:4"
+      ],
+      "madeFirst": false
+    }
+  ]
+}
