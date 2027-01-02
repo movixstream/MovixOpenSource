@@ -9746,7 +9746,7 @@
       "extensionTitle": "Some sources require the extension",
       "extensionBody": "A few Live TV sources (WiFlix and some LiveTV sport streams) require the <1>Movix browser extension</1> to extract the stream — otherwise the page shows an 'Extension required' message. The Android app already embeds the extension by default, nothing to install in that case.",
       "limitsTitle": "Limits",
-      "limitsBody": "Variable stability: live TV streams are relayed from third-party sources that can drop without notice. Quality ranges from 480p to 1080p depending on source. Some French channels (particularly sport) geoblock to France — no issue if you're in France. Outside, use a VPN or a DNS like <1>1.1.1.1</1>. Kids channels have no dedicated parental control on Live TV (use a separate adult/kids Movix profile). Live matches can lag 10-60 seconds behind the official broadcast — that's the cost of rebroadcasting."
+      "limitsBody": "Variable stability: live TV streams are relayed from third-party sources that can drop without notice. Quality ranges from 480p to 1080p depending on source. Some French channels (particularly sport) geoblock to France — no issue if you're in France. Outside, use a VPN or a DNS like <1>1.1.1.1</1>. Channels have no age rating: Live TV is hidden for age-restricted profiles. Live matches can lag 10-60 seconds behind the official broadcast — that's the cost of rebroadcasting."
     },
     "extraction": {
       "title": "Control the extractors",
