@@ -6,7 +6,10 @@ import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { LogOut, Monitor, Smartphone, Tablet, Tv } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
-import { broadcastAuthChange, clearStoredAuthSession, getResolvedAccountContext } from '@/utils/accountAuth';
+import { useParentalCode } from '@/context/ParentalCodeContext';
+import { useProfile } from '@/context/ProfileContext';
+import { endSession, getResolvedAccountContext, sendPendingSync } from '@/utils/accountAuth';
+import { limitOf, loosens } from '@/utils/parentalCode';
 import {
   getSessionBrowserLabel,
   normalizeSessionDeviceInfo,
@@ -39,8 +42,7 @@ function hasServerSessions(): boolean {
 /** Déconnexion locale complète, comme les autres chemins de sortie du site. */
 function logoutEverywhere(clearSessionStorage: boolean) {
   try {
-    clearStoredAuthSession();
-    broadcastAuthChange();
+    endSession();
   } catch { /* rien à faire */ }
   if (clearSessionStorage) {
     try { sessionStorage.clear(); } catch { /* rien à faire */ }
@@ -58,6 +60,8 @@ function DeviceIcon({ type }: { type: SessionDeviceType }) {
 
 export default function SessionsTab() {
   const { t, i18n } = useTranslation();
+  const { currentProfile } = useProfile();
+  const { hasCode, askCode } = useParentalCode();
   const available = useMemo(() => hasServerSessions(), []);
   const [sessions, setSessions] = useState<UserSession[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
@@ -91,8 +95,11 @@ export default function SessionsTab() {
 
   const deleteSession = async (sessionId: string) => {
     if (!hasServerSessions()) return;
+    // Toute session : déconnecter une télé lèverait la limite qu'elle applique.
+    if (hasCode && loosens(limitOf(currentProfile), 0) && await askCode() === null) return;
     setDeleting(true);
     try {
+      if (sessionId === currentSessionId) await sendPendingSync();
       const response = await axios.post(`${API_URL}/api/sessions/delete`, { sessionId }, { headers: authHeaders() });
       if (response.data?.success) {
         setSessions((prev) => prev.filter((session) => session.id !== sessionId));
@@ -173,12 +180,12 @@ export default function SessionsTab() {
           const created = new Date(session.createdAt);
 
           return (
-            <li key={session.id} className="rounded-xl bg-gray-900 p-4 sm:p-5">
+            <li key={session.id} className="rounded-xl bg-white/5 p-4 sm:p-5">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                 <div className="flex min-w-0 flex-1 items-start gap-4">
                   <span
                     className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
-                      isCurrent ? 'bg-red-600/15 text-red-400' : 'bg-white/[0.06] text-white [&_svg]:opacity-70'
+                      isCurrent ? 'bg-white/10 text-white' : 'bg-white/[0.06] text-white [&_svg]:opacity-70'
                     }`}
                   >
                     <DeviceIcon type={device.deviceType} />
@@ -213,7 +220,7 @@ export default function SessionsTab() {
 
                 {!isCurrent && (
                   <Button
-                    variant="danger"
+                    variant="destructive"
                     size="sm"
                     className="self-start sm:self-center"
                     onClick={() => setPending(session)}

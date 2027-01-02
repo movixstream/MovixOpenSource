@@ -21,7 +21,7 @@ export default function WrappedHeaderButton({ year, variant, className = '' }: {
         // Le billet du téléphone mesure 18 px : le lien autour garde une zone de 24 px.
         <Link to="/wrapped" aria-label={t('nav.wrappedOpen', { year })} title={t('nav.wrappedDesc')} data-wrapped-header-button={variant}
             className={`group inline-flex shrink-0 rounded-[5px] outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black ${pill ? '' : 'py-[3px]'} ${className}`}>
-            <span className="inline-flex drop-shadow-[0_6px_12px_rgba(220,38,38,0.28)] transition-transform duration-150 ease-out group-hover:-translate-y-px group-hover:-rotate-[1.5deg] group-active:translate-y-0 group-active:rotate-0 group-active:scale-[0.97] motion-reduce:transition-none motion-reduce:group-hover:transform-none">
+            <span className="inline-flex drop-shadow-[0_6px_12px_rgba(220,38,38,0.28)] transition-transform duration-150 ease-out group-hover:-translate-y-px group-hover:-rotate-[1.5deg] group-active:translate-y-0 group-active:rotate-0 group-active:scale-95 motion-reduce:transition-none motion-reduce:group-hover:transform-none">
                 <span data-size={variant} aria-hidden="true"
                     className={`wrapped-ticket inline-flex items-stretch overflow-hidden font-extrabold leading-none ${pill ? 'h-8 rounded-[5px] text-[13px] [--stub:3.35rem]' : 'h-[18px] rounded-[3px] text-[10px] [--stub:2.2rem]'}`}>
                     <span className={`wrapped-ticket-body flex items-center bg-[#f4f4f0] uppercase tracking-[0.08em] text-[#141414] ${pill ? 'pl-3 pr-2.5' : 'pl-1.5 pr-1.5'}`}>Wrapped</span>

@@ -71,6 +71,30 @@ val curlImpersonateArchives = mapOf(
 )
 val curlImpersonateDir = layout.buildDirectory.dir("curl-impersonate/$curlImpersonateVersion")
 
+/** Rangées communes à toutes les applis, lues par RowRegistry. */
+abstract class CopySharedRows : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val rows: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        rows.get().asFile.copyTo(outputDir.file("rows.json").get().asFile, overwrite = true)
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val copy = tasks.register<CopySharedRows>("copySharedRows${variant.name.replaceFirstChar(Char::uppercase)}") {
+            rows = rootProject.file("../src/data/rows.json")
+        }
+        variant.sources.resources?.addGeneratedSourceDirectory(copy, CopySharedRows::outputDir)
+    }
+}
+
 android {
     namespace = "com.movix.tv"
     // Compose 1.12 exige de compiler contre l'API 37 ; la cible reste 36.

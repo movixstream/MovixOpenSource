@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { motion, useMotionValue, useAnimationFrame, useTransform } from 'framer-motion';
 import { useLightMode } from '@/context/LightModeContext';
+import { cn } from '@/lib/utils';
 
 interface ShinyTextProps {
     text: string;
@@ -119,7 +120,7 @@ const AnimatedShinyText: React.FC<ShinyTextProps> = ({
 
     return (
         <motion.span
-            className={`inline-block ${className}`}
+            className={cn('inline-block', className)}
             style={{ ...gradientStyle, backgroundPosition }}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
@@ -132,7 +133,7 @@ const AnimatedShinyText: React.FC<ShinyTextProps> = ({
 const ShinyText: React.FC<ShinyTextProps> = (props) => {
     const { effectivePrefs } = useLightMode();
     if (props.disabled || !effectivePrefs.bgAnimations) {
-        return <span className={`inline-block ${props.className ?? ''}`} style={{ color: themeColor(props.color ?? '#b5b5b5') }}>{props.text}</span>;
+        return <span className={cn('inline-block', props.className)} style={{ color: themeColor(props.color ?? '#b5b5b5') }}>{props.text}</span>;
     }
     return <AnimatedShinyText {...props} />;
 };

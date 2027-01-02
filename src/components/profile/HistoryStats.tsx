@@ -18,7 +18,7 @@ function WatchedTimeDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   const { t } = useTranslation();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md border-0 bg-gray-900 backdrop-blur-none">
+      <DialogContent className="max-w-md border-0 bg-gray-800 backdrop-blur-none">
         <DialogHeader>
           <DialogTitle>{t('profilePage.history.watchedInfo.title', 'Deux façons de compter')}</DialogTitle>
           <DialogDescription className="pt-2 text-[15px] leading-relaxed text-white/70">
@@ -29,7 +29,7 @@ function WatchedTimeDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           {t('profilePage.history.watchedInfo.positions', 'Le petit additionne l’endroit où tu t’es arrêté dans chaque film et épisode : il grimpe quand tu avances dans la vidéo ou reprends ailleurs, et ne compte pas les revisionnages.')}
         </p>
         <div className="flex justify-end">
-          <Button variant="light" onClick={() => onOpenChange(false)}>{t('profilePage.history.watchedInfo.ok', 'Compris')}</Button>
+          <Button variant="default" onClick={() => onOpenChange(false)}>{t('profilePage.history.watchedInfo.ok', 'Compris')}</Button>
         </div>
       </DialogContent>
     </Dialog>
@@ -49,7 +49,7 @@ export default function HistoryStats({ data }: { data: HistoryListResponse | nul
   ];
   return (
     <>
-      <dl className="grid grid-cols-3 gap-y-4 rounded-xl bg-gray-900 px-2 py-4 sm:grid-cols-5 sm:px-0">
+      <dl className="grid grid-cols-3 gap-y-4 rounded-xl bg-white/5 px-2 py-4 sm:grid-cols-5 sm:px-0">
         {stats.map((stat, index) => (
           <div
             key={stat.key}
@@ -78,7 +78,7 @@ export default function HistoryStats({ data }: { data: HistoryListResponse | nul
                   aria-haspopup="dialog"
                   aria-label={t('profilePage.history.watchedInfo.open', 'Comment ce temps est compté')}
                   title={t('profilePage.history.watchedInfo.open', 'Comment ce temps est compté')}
-                  className="-my-2 ml-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full align-middle transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 [&_svg]:opacity-60 hover:[&_svg]:opacity-100"
+                  className="-my-2 ml-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full align-middle transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white [&_svg]:opacity-60 hover:[&_svg]:opacity-100"
                 >
                   <Info className="h-3.5 w-3.5 text-white" aria-hidden="true" />
                 </button>

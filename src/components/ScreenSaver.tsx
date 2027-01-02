@@ -1,3 +1,4 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useLightMode } from '@/context/LightModeContext';
 import { createPortal } from 'react-dom';
@@ -6,6 +7,7 @@ import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import '../styles/screensaver.css';
 import { getTmdbLanguage } from '../i18n';
+import { useAgeRestrictedContent } from '@/hooks/useAgeRestrictedContent';
 import { getOverlayPortalRoot } from '../utils/overlayPortal';
 
 
@@ -19,24 +21,34 @@ interface ScreenSaverProps {
 
 interface BackdropItem {
   id: number;
+  media_type: 'movie' | 'tv';
+  adult?: boolean;
   backdrop: string;
   title: string;
   year?: string;
   rating?: number;
 }
 
+// Les trois rangées de la veille des télés : tendances, sélections de films et de séries.
+const ROWS = ['all/day', 'movie/week', 'tv/week'];
+
 // ─── Fetch trending backdrops from TMDB ─────────────────────────────────────
 
 async function fetchBackdrops(): Promise<BackdropItem[]> {
   try {
-    const res = await axios.get(`https://api.themoviedb.org/3/trending/all/week`, {
+    const rows = await Promise.all(ROWS.map((path) => axios.get(`https://api.themoviedb.org/3/trending/${path}`, {
       params: { api_key: TMDB_API_KEY, language: getTmdbLanguage() },
-    });
-    return (res.data.results || [])
+    }).then((res) => res.data.results || [], () => [])));
+    const seen = new Set<string>();
+    return rows.flat()
       .filter((r: any) => r.backdrop_path && (r.media_type === 'movie' || r.media_type === 'tv'))
-      .slice(0, 20)
-      .map((r: any) => ({
+      .filter((r: any) => !seen.has(`${r.media_type}:${r.id}`) && seen.add(`${r.media_type}:${r.id}`))
+      .map((r: any) => ({ r, order: Math.random() }))
+      .sort((a, b) => a.order - b.order)
+      .map(({ r }) => ({
         id: r.id,
+        media_type: r.media_type,
+        adult: r.adult,
         backdrop: `${IMG_BASE}/original${r.backdrop_path}`,
         title: r.media_type === 'movie' ? r.title : r.name,
         year: (r.release_date || r.first_air_date || '').substring(0, 4) || undefined,
@@ -49,18 +61,24 @@ async function fetchBackdrops(): Promise<BackdropItem[]> {
 
 // ─── Get user's favorite posters for mosaic mode ────────────────────────────
 
-function getUserFavoritePosters(): string[] {
-  const posters: string[] = [];
+interface FavoritePoster {
+  id: number;
+  media_type: 'movie' | 'tv';
+  poster: string;
+}
+
+function getUserFavoritePosters(): FavoritePoster[] {
+  const posters: FavoritePoster[] = [];
   try {
     // Movies
     const favMovies = JSON.parse(localStorage.getItem('favorite_movies') || '[]');
     for (const m of favMovies) {
-      if (m.poster_path) posters.push(`${IMG_BASE}/w342${m.poster_path}`);
+      if (m.poster_path) posters.push({ id: Number(m.id), media_type: 'movie', poster: `${IMG_BASE}/w342${m.poster_path}` });
     }
     // TV
     const favTv = JSON.parse(localStorage.getItem('favorites_tv') || '[]');
     for (const t of favTv) {
-      if (t.poster_path) posters.push(`${IMG_BASE}/w342${t.poster_path}`);
+      if (t.poster_path) posters.push({ id: Number(t.id), media_type: 'tv', poster: `${IMG_BASE}/w342${t.poster_path}` });
     }
   } catch {}
   return posters.slice(0, 20);
@@ -71,10 +89,11 @@ function getUserFavoritePosters(): string[] {
 const ScreenSaver: React.FC<ScreenSaverProps> = ({ isIdle, onWake }) => {
   const { t, i18n } = useTranslation();
   const { effectivePrefs } = useLightMode();
-  const [backdrops, setBackdrops] = useState<BackdropItem[]>([]);
+  const [foundBackdrops, setBackdrops] = useState<BackdropItem[]>([]);
+  const { items: backdrops } = useAgeRestrictedContent(foundBackdrops);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [favoritePosters, setFavoritePosters] = useState<string[]>([]);
-  const [showMosaic, setShowMosaic] = useState(false);
+  const [favorites, setFavoritePosters] = useState<FavoritePoster[]>([]);
+  const { items: favoritePosters } = useAgeRestrictedContent(favorites);
   const [timeStr, setTimeStr] = useState('');
   const [dateStr, setDateStr] = useState('');
   const [isWaking, setIsWaking] = useState(false);
@@ -99,10 +118,10 @@ const ScreenSaver: React.FC<ScreenSaverProps> = ({ isIdle, onWake }) => {
     });
 
     // Get user favorites for mosaic
-    const posters = getUserFavoritePosters();
-    setFavoritePosters(posters);
-    setShowMosaic(mode === 'mosaic' && posters.length >= 4);
+    setFavoritePosters(getUserFavoritePosters());
   }, [isIdle, mode]);
+
+  const showMosaic = mode === 'mosaic' && favoritePosters.length >= 4;
 
   // Carousel timer for backdrop mode
   useEffect(() => {
@@ -167,7 +186,7 @@ const ScreenSaver: React.FC<ScreenSaverProps> = ({ isIdle, onWake }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isIdle, handleDismiss]);
 
-  const current = backdrops[currentIndex];
+  const current = backdrops[currentIndex % Math.max(1, backdrops.length)];
 
   const content = (
     <AnimatePresence>
@@ -193,7 +212,7 @@ const ScreenSaver: React.FC<ScreenSaverProps> = ({ isIdle, onWake }) => {
           {showMosaic && (
             <>
               <div className="screensaver-mosaic">
-                {favoritePosters.map((poster, i) => (
+                {favoritePosters.map(({ poster }, i) => (
                   <motion.div
                     key={i}
                     className="screensaver-mosaic-item"
@@ -246,7 +265,7 @@ const ScreenSaver: React.FC<ScreenSaverProps> = ({ isIdle, onWake }) => {
                   <div className="screensaver-backdrop-meta">
                     {current.year && <span>{current.year}</span>}
                     {current.rating && current.rating > 0 && (
-                      <span>★ {current.rating.toFixed(1)}</span>
+                      <span>★ {formatRating(current.rating, i18n.language)}</span>
                     )}
                   </div>
                 </motion.div>

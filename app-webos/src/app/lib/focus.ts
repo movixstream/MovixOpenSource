@@ -1,15 +1,18 @@
 /**
  * Télécommande : les flèches vont à l'élément `[data-f]` le plus proche dans
  * la direction demandée, dans la dernière couche `[data-layer]` ouverte.
- * `[data-row]` : bande horizontale qui se souvient de son dernier élément.
+ * `[data-row]` : bande horizontale qui se souvient de son dernier élément ; avec
+ * `[data-wrap]`, elle peut passer à la ligne : Haut et Bas vont d'une ligne à l'autre.
  * `[data-sx]` / `[data-sy]` : zones qui défilent pour suivre le focus ; avec
- * `[data-pin]`, la carte choisie reste calée à gauche. `data-sy` : `row` (le
+ * `[data-pin]`, la carte choisie reste calée à gauche, et la bande jamais visitée s'ouvre sur sa première carte. `data-sy` : `row` (le
  * bloc `[data-block]` se cale à `data-off` px du haut) ou un nombre (la carte).
  * `[data-memo]` : colonne qui se souvient de son dernier élément ;
  * `[data-left]` / `[data-right]` : où aller en sortant de ce côté.
  * `[data-col]` : colonne dont Haut et Bas ne sortent pas.
+ * `[data-late]` : jamais choisi d'office, le temps que la page arrive.
+ * `[data-hold]` : OK n'agit qu'une fois relâché ; gardé appuyé, il envoie `contextmenu`, comme le clic droit.
  */
-export const KEY = { left: 37, up: 38, right: 39, down: 40, ok: 13, back: 461, play: 415, pause: 19, stop: 413, rewind: 412, forward: 417, toggle: 10252 };
+export const KEY = { left: 37, up: 38, right: 39, down: 40, ok: 13, back: 461, play: 415, pause: 19, stop: 413, channelUp: 33, channelDown: 34, rewind: 412, forward: 417, next: 425, toggle: 10252 };
 type Handler = (code: number, e: KeyboardEvent) => boolean;
 const handlers: Handler[] = [];
 /** Gestionnaire prioritaire tant qu'il est en place ; rend la fonction qui le retire. */
@@ -110,8 +113,8 @@ const usable = (root: ParentNode) =>
   });
 /** Focus de départ : l'élément `[data-auto]`, sinon le premier. Jamais le menu : le contenu n'est pas encore là. */
 export function focusDefault(root: HTMLElement = layer()): boolean {
-  const all = usable(root).filter((e) => !e.closest('[data-rail]'));
-  return focus(all.filter((e) => e.hasAttribute('data-auto'))[0] || all[0]);
+  const all = usable(root).filter((e) => !e.closest('[data-rail],[data-late]'));
+  return focus(all.filter((e) => e.hasAttribute('data-auto'))[0] || all.filter((e) => e.hasAttribute('data-current'))[0] || all[0]);
 }
 const focusMenu = (top: HTMLElement) => focus(top.querySelector<HTMLElement>('[data-rail] [data-current]') || top.querySelector<HTMLElement>('[data-rail] [data-f]'));
 /** Remet le focus s'il s'est perdu (élément retiré, couche ouverte ou fermée). */
@@ -149,7 +152,7 @@ export function move(code: number): boolean {
   for (const e of usable(top)) {
     if (e === cur || !!e.closest('[data-rail]') !== !!rail) continue;
     const sameRow = !!row && e.closest('[data-row]') === row;
-    if (row && sameRow !== horizontal) continue;
+    if (row && sameRow !== horizontal && !(sameRow && row.hasAttribute('data-wrap'))) continue;
     if ((side && !side.contains(e)) || (col && !col.contains(e))) continue;
     const r = e.getBoundingClientRect();
     let gap: number;
@@ -179,18 +182,47 @@ export function move(code: number): boolean {
   if (target && target !== row && !horizontal) {
     const old = last.get(target);
     if (old && old.isConnected && target.contains(old)) best = old;
-    else best = target.querySelector<HTMLElement>('[data-current]') || best;
+    else best = target.querySelector<HTMLElement>('[data-current]') || (target.hasAttribute('data-pin') ? usable(target)[0] : null) || best;
   }
   return focus(best);
 }
 
+const HOLD_MS = 500;
+/** OK appuyé sur un élément `[data-hold]`, jusqu'à ce qu'il soit relâché ; `done` : l'appui long est parti. */
+interface Held {
+  el: HTMLElement;
+  timer: any;
+  done: boolean;
+}
+let held: Held | null = null;
+function release(): Held | null {
+  const was = held;
+  if (was) clearTimeout(was.timer);
+  held = null;
+  return was;
+}
+function hold(el: HTMLElement): void {
+  const now: Held = { el, timer: 0, done: false };
+  held = now;
+  now.timer = setTimeout(() => {
+    now.done = true;
+    el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  }, HOLD_MS);
+}
+function press(el: HTMLElement): void {
+  el.classList.add('down');
+  setTimeout(() => el.classList.remove('down'), 110);
+  el.click();
+}
+
 let pressed = 0;
-/** Aucune touche depuis [time] : l'écran peut encore choisir où se pose le focus. */
+/** Ni touche, ni pointeur, ni molette depuis [time] : l'écran peut encore choisir où se pose le focus. */
 export const untouched = (time: number) => pressed < time;
 
 export function install(back: () => void): void {
   window.addEventListener('keydown', (e) => {
     pressed = Date.now();
+    if (e.keyCode !== KEY.ok) release();
     const field = e.target as HTMLInputElement;
     // Un champ n'est en cours de saisie qu'après OK (`Field`).
     const input = field.tagName === 'INPUT' && !field.readOnly;
@@ -208,14 +240,28 @@ export function install(back: () => void): void {
     } else if (code === KEY.ok) {
       if (input) return;
       const cur = current();
-      if (cur && layer().contains(cur)) {
-        cur.classList.add('down');
-        setTimeout(() => cur.classList.remove('down'), 110);
-        cur.click();
-      } else keepFocus();
+      if (held) {
+        // Touche gardée appuyée : la télé répète l'appui.
+      } else if (!cur || !layer().contains(cur)) keepFocus();
+      else if (!cur.hasAttribute('data-hold')) press(cur);
+      else hold(cur);
     } else return;
     e.preventDefault();
   });
+  window.addEventListener('keyup', (e) => {
+    const was = e.keyCode === KEY.ok && release();
+    if (was && !was.done && was.el.isConnected && layer().contains(was.el)) press(was.el);
+  });
+  // Télécommande à pointeur : même appui long ; le clic qui le termine ne compte pas.
+  window.addEventListener('mousedown', (e) => {
+    const el = (e.target as Element).closest<HTMLElement>('[data-hold]');
+    if (el && !e.button) hold(el);
+  });
+  window.addEventListener('mouseup', () => setTimeout(release, 0));
+  window.addEventListener('click', (e) => {
+    const was = release();
+    if (was && was.done) e.stopPropagation();
+  }, true);
   // Télécommande à pointeur : survoler, c'est choisir.
   const hover = (target: Element | null) => {
     const el = target && target.closest<HTMLElement>('[data-f]');
@@ -233,11 +279,13 @@ export function install(back: () => void): void {
     hover(e.target as Element);
   });
   window.addEventListener('mousemove', (e) => {
+    if (e.clientX !== x || e.clientY !== y) pressed = Date.now();
     x = e.clientX;
     y = e.clientY;
   });
   // Molette : la zone sous le pointeur défile, puis la ligne arrivée dessous est choisie.
   window.addEventListener('wheel', (e) => {
+    pressed = Date.now();
     const from = e.target as Element;
     if (!layer().contains(from)) return;
     const step = e.deltaMode ? 100 : 1;

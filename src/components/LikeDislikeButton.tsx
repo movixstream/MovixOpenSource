@@ -441,7 +441,7 @@ const LikeDislikeButton: React.FC<LikeDislikeButtonProps> = ({ contentType, cont
         data-halloween-frame="red"
         data-christmas-holly="right"
         className={`${compact ? 'flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm' : 'flex items-center gap-2 px-4 py-2 rounded-lg'} transition-all duration-300 ${userVote === 'dislike'
-          ? 'bg-red-500/30 text-red-300 shadow-lg shadow-red-500/20'
+          ? 'bg-red-600 text-white'
           : 'bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white'
           } disabled:opacity-50 disabled:cursor-not-allowed`}
         whileHover={{ scale: 1.05 }}
@@ -449,7 +449,7 @@ const LikeDislikeButton: React.FC<LikeDislikeButtonProps> = ({ contentType, cont
         animate={{
           scale: animatingDislike ? [1, 1.2, 1] : 1,
           backgroundColor: userVote === 'dislike'
-            ? 'rgba(239, 68, 68, 0.3)'
+            ? 'rgba(220, 38, 38, 1)'
             : 'rgba(255, 255, 255, 0.1)',
         }}
         transition={{

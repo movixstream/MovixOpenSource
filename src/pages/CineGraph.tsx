@@ -1,3 +1,5 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -33,9 +35,12 @@ import CineMapList from '@/components/cinegraph/CineMapList';
 import type { MapViewProps } from '@/components/cinegraph/CineMapCanvas';
 import WhyPanel from '@/components/cinegraph/WhyPanel';
 import { RootCard } from '@/components/cinegraph/cards';
+import { LoadFailure } from '@/components/LoadFailure';
 import { useMediaQuery } from '@/components/cinegraph/useMediaQuery';
-import { ZONE_META, zoneTitle } from '@/components/cinegraph/zones';
+import { ZONE_META } from '@/components/cinegraph/zoneMeta';
+import { zoneTitle } from '@/components/cinegraph/zones';
 import '@/styles/cinegraph.css';
+import ReusableModal from '@/components/ui/reusable-modal';
 
 // La vue « carte » (React Flow) n'est chargée que sur grand écran. Chargement
 // discret : si ce morceau ne vient pas (réseau, cache abîmé), la page garde la
@@ -119,6 +124,7 @@ interface SearchBoxProps {
   query: string;
   results: SearchHit[];
   searching: boolean;
+  failed: boolean;
   open: boolean;
   /** Version courte, dans la barre du plein écran. */
   compact?: boolean;
@@ -127,10 +133,11 @@ interface SearchBoxProps {
   onFocus: () => void;
   onClear: () => void;
   onPick: (hit: SearchHit) => void;
+  onRetry: () => void;
 }
 
 /** Champ de recherche d'un point de départ (film, série ou artiste). */
-function SearchBox({ query, results, searching, open, compact, containerRef, onQueryChange, onFocus, onClear, onPick }: SearchBoxProps) {
+function SearchBox({ query, results, searching, failed, open, compact, containerRef, onQueryChange, onFocus, onClear, onPick, onRetry }: SearchBoxProps) {
   const { t } = useTranslation();
   return (
     <div className={cn('cinegraph-search-container', compact && 'is-compact')} ref={containerRef}>
@@ -165,8 +172,10 @@ function SearchBox({ query, results, searching, open, compact, containerRef, onQ
           >
             {searching && results.length === 0 ? (
               <div className="cg-search-state">
-                <Loader size={20} className="animate-spin" style={{ color: '#e50914' }} aria-hidden="true" />
+                <Loader size={20} className="animate-spin" style={{ color: 'rgb(var(--movix-red-600))' }} aria-hidden="true" />
               </div>
+            ) : failed ? (
+              <LoadFailure title={t('cinegraph.catalogUnreachable')} onRetry={onRetry} />
             ) : results.length > 0 ? (
               results.map((hit) => (
                 <button key={`${hit.type}-${hit.id}`} type="button" className="cinegraph-search-result-item" onClick={() => onPick(hit)}>
@@ -185,7 +194,7 @@ function SearchBox({ query, results, searching, open, compact, containerRef, onQ
                       {!!hit.rating && hit.rating > 0 && (
                         <span className="cg-search-rating">
                           <Star size={11} fill="#fbbf24" color="#fbbf24" aria-hidden="true" />
-                          {hit.rating.toFixed(1)}
+                          {formatRating(hit.rating, i18n.language)}
                         </span>
                       )}
                       {hit.knownFor && <span className="cg-search-known">{hit.knownFor}</span>}
@@ -218,7 +227,6 @@ const CineGraphPage: React.FC = () => {
 
   const [map, setMap] = useState<CineMap | null>(null);
   const [loading, setLoading] = useState(false);
-  const [loadingText, setLoadingText] = useState('');
   const [error, setError] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const [trail, setTrail] = useState<TrailStep[]>([]);
@@ -239,9 +247,13 @@ const CineGraphPage: React.FC = () => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchHit[]>([]);
   const [searching, setSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [searchAttempt, setSearchAttempt] = useState(0);
   const [showResults, setShowResults] = useState(false);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const [trending, setTrending] = useState<SearchHit[]>([]);
+  const [trendingFailed, setTrendingFailed] = useState(false);
+  const [trendingAttempt, setTrendingAttempt] = useState(0);
   const [showHelp, setShowHelp] = useState(false);
 
   // ─── Chargement de la carte (l'URL fait foi : précédent/suivant marchent) ──
@@ -286,26 +298,16 @@ const CineGraphPage: React.FC = () => {
   }, [mapType, mapId, reloadToken]);
 
   useEffect(() => {
-    if (!loading) return;
-    const phrases = [t('cinegraph.mappingCinematicUniverse'), t('cinegraph.discoveringCreativeNetwork')];
-    let index = 0;
-    setLoadingText(phrases[0]);
-    const timer = window.setInterval(() => {
-      index = (index + 1) % phrases.length;
-      setLoadingText(phrases[index]);
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [loading, t]);
-
-  useEffect(() => {
     const controller = new AbortController();
     fetchTrending(controller.signal)
       .then((hits) => {
         if (!controller.signal.aborted) setTrending(hits);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) setTrendingFailed(true);
+      });
     return () => controller.abort();
-  }, []);
+  }, [trendingAttempt]);
 
   const openMap = useCallback((type: EntityType, id: number, fresh: boolean) => {
     setShowResults(false);
@@ -365,6 +367,7 @@ const CineGraphPage: React.FC = () => {
       return;
     }
     setSearching(true);
+    setSearchFailed(false);
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       searchCineGraph(trimmed, controller.signal)
@@ -374,14 +377,17 @@ const CineGraphPage: React.FC = () => {
           setSearching(false);
         })
         .catch(() => {
-          if (!controller.signal.aborted) setSearching(false);
+          if (controller.signal.aborted) return;
+          setResults([]);
+          setSearching(false);
+          setSearchFailed(true);
         });
     }, 300);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, searchAttempt]);
 
   useEffect(() => {
     const onPointerDown = (event: MouseEvent) => {
@@ -436,6 +442,7 @@ const CineGraphPage: React.FC = () => {
     query,
     results,
     searching,
+    failed: searchFailed,
     onQueryChange: (value: string) => {
       setQuery(value);
       setShowResults(true);
@@ -446,6 +453,7 @@ const CineGraphPage: React.FC = () => {
       setResults([]);
     },
     onPick: pickHit,
+    onRetry: () => setSearchAttempt((attempt) => attempt + 1),
   };
 
   const trailNav = trail.length > 1 ? (
@@ -544,7 +552,7 @@ const CineGraphPage: React.FC = () => {
         {loading && (
           <motion.div className="cg-stage-loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <div className="cinegraph-loading-orb" />
-            <div className="cinegraph-loading-text">{loadingText}</div>
+            <div className="cinegraph-loading-text">{t('cinegraph.discoveringCreativeNetwork')}</div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -567,7 +575,7 @@ const CineGraphPage: React.FC = () => {
   }, [hasMap, view, isFullscreen, trail.length, map]);
 
   return (
-    <SquareBackground squareSize={48} borderColor="rgba(229, 9, 20, 0.10)" className="cinegraph-page">
+    <SquareBackground squareSize={48} borderColor="rgba(220, 38, 38, 0.10)" className="cinegraph-page">
       <div className="cinegraph-header">
         <div className="cinegraph-title-container">
           {(hasMap || mapType) && (
@@ -666,18 +674,12 @@ const CineGraphPage: React.FC = () => {
       {!map && loading && (
         <div className="cinegraph-loading">
           <div className="cinegraph-loading-orb" />
-          <div className="cinegraph-loading-text">{loadingText}</div>
+          <div className="cinegraph-loading-text">{t('cinegraph.discoveringCreativeNetwork')}</div>
         </div>
       )}
 
       {error && !loading && (
-        <div className="cg-error" role="alert">
-          <p>{t('cinegraph.loadError')}</p>
-          <button type="button" className="cinegraph-detail-link secondary" onClick={() => setReloadToken((value) => value + 1)}>
-            <RefreshCw size={16} aria-hidden="true" />
-            {t('cinegraph.retry')}
-          </button>
-        </div>
+        <LoadFailure title={t('cinegraph.loadError')} onRetry={() => setReloadToken((value) => value + 1)} />
       )}
 
       {/* ─── Écran de départ : tendances ───────────────────────────────────── */}
@@ -689,6 +691,12 @@ const CineGraphPage: React.FC = () => {
           transition={{ delay: 0.2, duration: 0.5 }}
         >
           <h2>{t('cinegraph.trendingChoose')}</h2>
+          {trendingFailed && (
+            <LoadFailure
+              title={t('cinegraph.catalogUnreachable')}
+              onRetry={() => { setTrendingFailed(false); setTrendingAttempt((attempt) => attempt + 1); }}
+            />
+          )}
           <div className="cinegraph-start-items">
             {trending.map((hit) => (
               <motion.button
@@ -739,67 +747,29 @@ const CineGraphPage: React.FC = () => {
       )}
 
       {/* ─── Aide ──────────────────────────────────────────────────────────── */}
-      {createPortal(
-        <AnimatePresence>
-          {showHelp && (
-            <motion.div
-              key="help"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.25 }}
-              className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-[100000]"
-              onClick={(event) => {
-                if (event.target === event.currentTarget) setShowHelp(false);
-              }}
-              onWheel={(event) => event.stopPropagation()}
-            >
-              <motion.div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="cinegraph-help-title"
-                initial={{ scale: 0.92, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.96, opacity: 0 }}
-                transition={{ duration: 0.25 }}
-                className="bg-gray-900 border border-white/10 rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl flex flex-col max-h-[85dvh]"
-              >
-                <div className="p-4 md:p-6 border-b border-white/10 flex justify-between items-center shrink-0">
-                  <h3 id="cinegraph-help-title" className="text-lg md:text-xl font-bold text-white flex items-center gap-2">
-                    <HelpCircle className="text-red-500 h-5 w-5 md:h-6 md:w-6" aria-hidden="true" />
-                    {t('cinegraph.howToUse')}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setShowHelp(false)}
-                    className="text-white/60 hover:text-white p-2 rounded-lg hover:bg-white/10 transition-colors"
-                    aria-label={t('cinegraph.close')}
-                  >
-                    <X className="w-5 h-5 md:w-6 md:h-6" aria-hidden="true" />
-                  </button>
+      <ReusableModal
+        isOpen={showHelp}
+        onClose={() => setShowHelp(false)}
+        title={<><HelpCircle className="text-red-500 h-5 w-5 md:h-6 md:w-6" aria-hidden="true" />{t('cinegraph.howToUse')}</>}
+        className="max-w-lg"
+      >
+        <div>
+          <p className="text-white/70 text-sm md:text-base mb-5 leading-relaxed text-center">
+            {t('cinegraph.visualizesDescription')}
+          </p>
+          <div className="flex flex-col gap-3">
+            {(['start', 'read', 'why', 'explore', 'navigate'] as const).map((step) => (
+              <div key={step} className="flex gap-3 items-start p-3 md:p-4 rounded-lg bg-white/5 border border-white/5">
+                <span className="text-xl md:text-2xl shrink-0 mt-0.5" aria-hidden="true">{t(`cinegraph.help.${step}.icon`)}</span>
+                <div>
+                  <h4 className="font-semibold text-white text-sm md:text-base">{t(`cinegraph.help.${step}.title`)}</h4>
+                  <p className="text-white/60 text-xs md:text-sm mt-1 leading-relaxed">{t(`cinegraph.help.${step}.desc`)}</p>
                 </div>
-                <div className="p-4 md:p-6 flex-1 overflow-y-auto custom-scrollbar overscroll-contain" data-lenis-prevent>
-                  <p className="text-white/70 text-sm md:text-base mb-5 leading-relaxed text-center">
-                    {t('cinegraph.visualizesDescription')}
-                  </p>
-                  <div className="flex flex-col gap-3">
-                    {(['start', 'read', 'why', 'explore', 'navigate'] as const).map((step) => (
-                      <div key={step} className="flex gap-3 items-start p-3 md:p-4 rounded-lg bg-white/5 border border-white/5">
-                        <span className="text-xl md:text-2xl shrink-0 mt-0.5" aria-hidden="true">{t(`cinegraph.help.${step}.icon`)}</span>
-                        <div>
-                          <h4 className="font-semibold text-white text-sm md:text-base">{t(`cinegraph.help.${step}.title`)}</h4>
-                          <p className="text-white/60 text-xs md:text-sm mt-1 leading-relaxed">{t(`cinegraph.help.${step}.desc`)}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>,
-        getOverlayPortalRoot(),
-      )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </ReusableModal>
     </SquareBackground>
   );
 };

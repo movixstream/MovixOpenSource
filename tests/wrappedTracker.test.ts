@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { createWrappedTracker } from '../src/utils/wrappedTrackerCore.ts';
+import { createWrappedTracker, isWrappedSettled, wrappedPayload } from '../src/utils/wrappedTrackerCore.ts';
 
 // Horloge à la main et envois enregistrés : [cible, secondes].
 function setup({ enabled = true, failing = false } = {}) {
@@ -145,4 +146,41 @@ test('moins de 5 s : pas d’envoi périodique, mais envoyé au départ dès 1 s
     tracker.setTarget(null);
     await Promise.resolve();
     assert.deepEqual(sent, [['page', 3]]);
+});
+
+// Mêmes cas que les télés (tests/fixtures/README.md).
+type Step = { target?: string | null; active?: boolean; visible?: boolean; wait?: number; tick?: true; network?: boolean; collection?: boolean };
+const shared: { tracker: { name: string; steps: Step[]; sent: [string, number][] }[] } =
+    JSON.parse(readFileSync(new URL('./fixtures/temps-regarde.json', import.meta.url), 'utf8'));
+for (const { name, steps, sent: expected } of shared.tracker) {
+    test(`cas partagé : ${name}`, async () => {
+        const { tracker, sent, wait, state } = setup();
+        for (const step of steps) {
+            if (step.target !== undefined) tracker.setTarget(step.target);
+            if (step.active !== undefined) tracker.setActive(step.active);
+            if (step.visible !== undefined) tracker.setVisible(step.visible);
+            if (step.network !== undefined) state.failing = !step.network;
+            if (step.collection !== undefined) state.enabled = step.collection;
+            if (step.wait) wait(step.wait);
+            if (step.tick) await tracker.tick();
+            await new Promise(setImmediate);
+        }
+        assert.deepEqual(sent, expected);
+    });
+}
+
+test('corps envoyé : champs du site, selon un visionnage ou une page', () => {
+    const who = { userId: 'u', profileId: 'p' };
+    const now = new Date(2026, 11, 5, 21, 30);
+    const base = { userId: 'u', profileId: 'p', month: 12, year: 2026, duration: 30 };
+    const data = { contentType: 'tv' as const, contentId: '1399', seasonNumber: 2, episodeNumber: 3 };
+    assert.deepEqual(JSON.parse(JSON.stringify(wrappedPayload(who, { mode: 'viewing', data }, 30, now))),
+        { ...base, type: 'viewing', ...data, hourOfDay: 21 });
+    assert.deepEqual(JSON.parse(JSON.stringify(wrappedPayload(who, { mode: 'page', data: { pageName: 'home' } }, 30, now))),
+        { ...base, type: 'page', pageName: 'home' });
+});
+
+test('réponse du serveur : seuls 429 et 5xx se retentent', () => {
+    assert.deepEqual([200, 204, 400, 401, 403].map(isWrappedSettled), [true, true, true, true, true]);
+    assert.deepEqual([302, 429, 500, 503].map(isWrappedSettled), [false, false, false, false]);
 });

@@ -196,7 +196,7 @@ const ThankYouKeyTool: React.FC<ThankYouKeyToolProps> = ({ eurosPerVipYear, hasP
             type="button"
             onClick={() => setConfirmOpen(true)}
             disabled={!canGenerate}
-            className="w-full bg-amber-400 font-semibold text-black shadow-lg shadow-amber-500/20 hover:bg-amber-300 focus-visible:ring-amber-400/60 sm:w-auto"
+            className="w-full bg-amber-400 font-semibold text-black shadow-lg shadow-amber-500/20 hover:bg-amber-300 focus-visible:ring-white sm:w-auto"
           >
             <KeyRound className="mr-2 h-4 w-4" aria-hidden="true" />
             {t('vipDonations.settings.thankYou.generate')}
@@ -243,7 +243,7 @@ const ThankYouKeyTool: React.FC<ThankYouKeyToolProps> = ({ eurosPerVipYear, hasP
               <button
                 type="button"
                 onClick={() => void handleCopy(message, t('vipDonations.settings.thankYou.messageCopied'))}
-                className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-300/10 hover:text-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50"
+                className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-300/10 hover:text-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('vipDonations.settings.thankYou.copyMessage')}
@@ -285,7 +285,7 @@ const ThankYouKeyTool: React.FC<ThankYouKeyToolProps> = ({ eurosPerVipYear, hasP
               {mailtoHref ? (
                 <a
                   href={mailtoHref}
-                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-amber-400 px-4 text-sm font-semibold text-black shadow-lg shadow-amber-500/20 transition-colors hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
+                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-amber-400 px-4 text-sm font-semibold text-black shadow-lg shadow-amber-500/20 transition-colors hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   <Mail className="mr-2 h-4 w-4" aria-hidden="true" />
                   {t('vipDonations.settings.thankYou.sendEmail')}

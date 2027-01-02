@@ -1,6 +1,7 @@
 import { deepStrictEqual as same, ok, strictEqual as eq } from 'node:assert';
 import { test } from 'node:test';
 import { rewritePlaylist } from '../src/service/media';
+import { trailerPage } from '../src/service/server';
 import { fstream, purstream } from '../src/service/parsers';
 import { hasVodixBlocks, pngPayloadOffset } from '../src/service/unwrap';
 
@@ -26,4 +27,43 @@ test('sources : langue, type et données absentes', () => {
 test('enveloppes : un vrai PNG et des octets quelconques ne sont pas touchés', () => {
   eq(pngPayloadOffset(Buffer.alloc(4000)), null);
   eq(hasVodixBlocks(Buffer.alloc(200000), 200000), false);
+});
+
+/** Fait tourner le script de la page de bande-annonce ; rend les commandes reçues par YouTube. */
+function trailer(banner: boolean) {
+  const sent: string[] = [];
+  const on: { [name: string]: (e?: any) => void } = {};
+  const frame = { contentWindow: { postMessage: (m: string) => JSON.parse(m).func && sent.push(JSON.parse(m).func) } };
+  const doc = { hidden: false, getElementById: () => frame, addEventListener: (n: string, f: () => void) => (on[n] = f) };
+  const script = /<script>([^]*)<\/script>/.exec(trailerPage('abc', banner))![1];
+  new Function('document', 'addEventListener', 'parent', 'setInterval', script)(doc, (n: string, f: () => void) => (on[n] = f), { postMessage() {} }, () => 0);
+  return {
+    sent,
+    hide: (hidden: boolean) => ((doc.hidden = hidden), on.visibilitychange && on.visibilitychange()),
+    plays: () => on.message({ origin: 'https://www.youtube.com', data: '{"event":"onStateChange","info":1}' }),
+  };
+}
+
+test('bande-annonce : pause en quittant l’appli, sans reprise au retour', () => {
+  const t = trailer(false);
+  t.plays();
+  t.hide(true);
+  t.hide(false);
+  same(t.sent, ['pauseVideo']);
+});
+
+test('bande-annonce : appli quittée pendant le chargement, elle attend en pause', () => {
+  const t = trailer(false);
+  t.hide(true);
+  t.sent.length = 0;
+  t.plays();
+  same(t.sent, ['pauseVideo']);
+});
+
+test('bande-annonce muette de l’accueil : elle reprend au retour', () => {
+  const t = trailer(true);
+  t.plays();
+  t.hide(true);
+  t.hide(false);
+  same(t.sent, ['pauseVideo', 'playVideo']);
 });

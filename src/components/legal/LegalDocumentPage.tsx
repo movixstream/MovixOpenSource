@@ -129,8 +129,8 @@ const LegalDocumentPage: React.FC<LegalDocumentPageProps> = ({
               animate={{ opacity: 1, y: 0 }}
               className={`${cardClass} p-6 sm:p-8`}
             >
-              <div className="inline-flex items-center gap-3 rounded-full border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm text-red-200">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-red-500/15 text-red-400">
+              <div className="inline-flex items-center gap-3 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm text-red-400">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-red-400">
                   <HeroIcon className="h-5 w-5" />
                 </span>
                 <span className="font-medium">{eyebrow}</span>
@@ -159,7 +159,7 @@ const LegalDocumentPage: React.FC<LegalDocumentPageProps> = ({
                 </p>
 
                 <div className="mt-4 flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-4">
-                  <div className="mt-0.5 rounded-full bg-red-500/10 p-2 text-red-400">
+                  <div className="mt-0.5 rounded-full bg-white/10 p-2 text-red-400">
                     <CalendarDays className="h-4 w-4" />
                   </div>
                   <div>
@@ -222,7 +222,7 @@ const LegalDocumentPage: React.FC<LegalDocumentPageProps> = ({
                   className={`${cardClass} p-6 sm:p-7`}
                 >
                   <div className="flex items-start gap-4">
-                    <div className="mt-1 flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-400">
+                    <div className="mt-1 flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/10 text-red-400">
                       {SectionIcon ? <SectionIcon className="h-5 w-5" /> : <span className="h-2.5 w-2.5 rounded-full bg-red-500" />}
                     </div>
 
@@ -249,7 +249,7 @@ const LegalDocumentPage: React.FC<LegalDocumentPageProps> = ({
                       )}
 
                       {section.note && (
-                        <div className="mt-5 rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm leading-relaxed text-red-100/90">
+                        <div className="mt-5 rounded-2xl border border-white/10 bg-white/10 p-4 text-sm leading-relaxed text-red-400">
                           {section.note}
                         </div>
                       )}

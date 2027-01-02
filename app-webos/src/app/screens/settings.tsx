@@ -1,15 +1,20 @@
+import { MAX_QUALITIES, MaxQuality, QUALITY_SORTS, QualitySort } from '../../../../src/utils/qualityRule';
 import { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import * as account from '../lib/account';
 import { limit } from '../lib/age';
-import { enter } from '../lib/focus';
+import { enter, focus } from '../lib/focus';
 import { langName, t, uiLang } from '../lib/i18n';
 import * as nav from '../lib/nav';
+import * as parental from '../lib/parental';
 import { PAGES, ROWS } from '../lib/rows';
+import { antiSpoiler, setAntiSpoiler, toggleAntiSpoiler } from '../lib/spoiler';
 import * as store from '../lib/store';
 import { checkKey, image, list } from '../lib/tmdb';
 import { Age, bgImage, Button, Chip, F, Field, Icon, useLoad } from '../ui/parts';
 import { homeChoices, homeRows } from './browse';
+import { retryWithCode, withCode } from './code';
+import { UpdateRow } from './update';
 
 const Head = ({ title, body }: { title: string; body?: string }) => (
   <div class="ph2">
@@ -33,7 +38,7 @@ export function Choice<T>({ label, options, value, onPick }: { label?: string; o
   return (
     <div class="cho">
       {label && <span class="kick">{label}</span>}
-      <div class="chips" data-row data-sx="0">
+      <div class="chips" data-row data-wrap data-sx="0">
         {options.map(([v, name]) => (
           <Chip key={String(v)} label={name} on={v === value} onOk={() => onPick(v)} />
         ))}
@@ -41,10 +46,10 @@ export function Choice<T>({ label, options, value, onPick }: { label?: string; o
     </div>
   );
 }
-const Block = ({ title, body, children }: { title: string; body: string; children: ComponentChildren }) => (
+const Block = ({ title, body, children }: { title: string; body?: string; children: ComponentChildren }) => (
   <div class="blk">
     <div class="nmb">{title}</div>
-    <div class="mt">{body}</div>
+    {body && <div class="mt">{body}</div>}
     {children}
   </div>
 );
@@ -53,10 +58,11 @@ const Scroll = ({ top, children }: { top?: number; children: ComponentChildren }
     {children}
   </div>
 );
+const manage = () => withCode(parental.locked(), (code) => nav.open('profiles', { from: 'settings', manage: true, code }));
 const Profiles = () => (
   <div class="btns">
     <Button label={t('settings_account_switch')} onOk={() => nav.open('profiles', { from: 'settings' })} />
-    <Button label={t('profiles_manage')} onOk={() => nav.open('profiles', { from: 'settings', manage: true })} />
+    <Button label={t('profiles_manage')} onOk={manage} />
   </div>
 );
 
@@ -69,7 +75,7 @@ const Account = () => {
       {!a && <p class="body">{t('settings_account_none')}</p>}
       {!a && (
         <div class="btns">
-          <Button label={t('settings_account_link')} onOk={() => nav.open('link')} />
+          <Button label={t('settings_account_link')} onOk={() => withCode(parental.locked(), () => nav.open('link'))} />
         </div>
       )}
       {a && (
@@ -84,8 +90,26 @@ const Account = () => {
           <p class="body">{t('settings_account_synced')}</p>
           <div class="btns" style={{ margin: '24px 0 32px' }}>
             <Button label={t('settings_account_switch')} onOk={() => nav.open('profiles', { from: 'settings' })} />
-            <Button label={t('profiles_manage')} onOk={() => nav.open('profiles', { from: 'settings', manage: true })} />
-            <Button label={t('settings_account_logout')} onOk={() => account.logout()} />
+            <Button label={t('profiles_manage')} onOk={manage} />
+            <Button
+              label={t('settings_account_logout')}
+              onOk={() => withCode(parental.locked(), () =>
+                nav.open('ask', {
+                  title: t('settings_logout_title'),
+                  body: t('settings_logout_body'),
+                  actions: [
+                    { label: t('list_cancel'), onOk: () => nav.close() },
+                    {
+                      label: t('settings_account_logout'),
+                      onOk: () => {
+                        nav.close();
+                        account.logout();
+                      },
+                    },
+                  ],
+                }))
+              }
+            />
           </div>
           <Toggle title={t('settings_account_prompt')} body={t('settings_account_prompt_body')} on={prompt} onOk={() => store.setPrefs({ prompt: !prompt })} />
         </div>
@@ -99,22 +123,49 @@ export const ageChoices = (now: number, none: string): Choices<number> =>
   [0, 7, 12, 16].concat([0, 7, 12, 16].indexOf(now) < 0 ? now : []).sort((x, y) => x - y).map((n) => [n, n ? t('age_badge', n) : none] as [number, string]);
 export const ageState = (n: number) => (n <= 0 ? t('kids_state_off') : n >= 18 ? t('kids_state_adult') : t('kids_state_on', n));
 
+const Parental = () => {
+  const has = parental.hasCode();
+  const [problem, setProblem] = useState('');
+  const create = (current?: string) => {
+    setProblem('');
+    nav.open('code', { create: true, current });
+  };
+  // « Retirer le code » disparaît avec le code : le focus passe d'abord sur son voisin.
+  const remove = (code?: string) =>
+    setTimeout(async () => {
+      focus(document.querySelector<HTMLElement>('.pane .pcode'));
+      setProblem((await parental.removeCode(code!)) === 'ok' ? '' : 'profiles_network');
+    }, 0);
+  return (
+    <div style={{ margin: '40px 0 60px' }}>
+      <Head title={t('parental_title')} body={t(!has ? 'parental_off' : parental.ofAccount() ? 'parental_on_account' : 'parental_on')} />
+      <div class="btns" data-row>
+        <Button class="pcode" label={t(has ? 'parental_change' : 'parental_create')} onOk={() => withCode(has, create)} />
+        {has && <Button label={t('parental_remove')} onOk={() => withCode(true, remove)} />}
+      </div>
+      {problem && (
+        <p class="body err" style={{ marginTop: '20px' }}>
+          {t(problem)}
+        </p>
+      )}
+    </div>
+  );
+};
+
 const Kids = () => {
   const a = account.account();
   const now = limit();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const choose = async (n: number) => {
-    if (busy || n === now) return;
+  const choose = (n: number) => !busy && n !== now && withCode(parental.guards(n), (code) => apply(n, code));
+  const apply = async (n: number, code?: string) => {
     setError('');
     if (!a) return store.setPrefs({ kids: n });
     setBusy(true);
     try {
-      await account.updateProfile(a.profileId, { ageRestriction: n });
-      // Le réglage du profil remplace celui de la télé.
-      store.setPrefs({ kids: 0 });
+      await account.updateProfile(a.profileId, { ageRestriction: n }, code);
     } catch (e) {
-      setError(t(`kids_error_${account.failure(e)}`));
+      if (!retryWithCode(e, (given) => apply(n, given))) setError(t(`kids_error_${account.failure(e)}`));
     }
     setBusy(false);
   };
@@ -122,7 +173,7 @@ const Kids = () => {
     <Scroll>
       <Head title={t('kids_title')} body={t('kids_body')} />
       <Choice options={ageChoices(now, t('kids_off'))} value={now} onPick={choose} />
-      <p class={error && !busy ? 'body red' : 'body light'} style={{ margin: '20px 0 16px' }}>
+      <p class={error && !busy ? 'body err' : 'body light'} style={{ margin: '20px 0 16px' }}>
         {busy ? t('kids_saving') : error || ageState(now)}
       </p>
       {!a && <p class="body">{t('kids_scope_tv')}</p>}
@@ -133,6 +184,7 @@ const Kids = () => {
         </p>
       )}
       {a && <Profiles />}
+      <Parental />
     </Scroll>
   );
 };
@@ -142,7 +194,7 @@ const Appearance = () => {
   const [at, setAt] = useState('');
   return (
     <Scroll>
-      <Head title={t('settings_accent_title')} body={t('settings_accent_body')} />
+      <Head title={t('settings_section_appearance')} body={t('settings_accent_body')} />
       <div class="sws" data-row>
         {Object.keys(store.ACCENTS).map((id) => (
           <F class="sw" key={id} current={id === accent} onFocus={() => setAt(id)} onOk={() => store.setPrefs({ accent: id })}>
@@ -163,6 +215,9 @@ export const SUB_CHOICES = {
   position: () => ['bottom', 'raised'].map((p) => [p, t(`subs_pos_${p}`)]) as Choices<string>,
   outline: () => [[true, t('subs_yes')], [false, t('subs_no')]] as Choices<boolean>,
 };
+/** Valeur choisie sur le site et absente de la liste : ajoutée au bout. */
+const withCurrent = <T,>(options: Choices<T>, value: T, name: string): Choices<T> => (options.some(([v]) => v === value) ? options : options.concat([[value, name]]));
+const subName = (key: string, v: any) => (key === 'color' ? t('subs_color_other') : t('subs_percent', v));
 export const setSub = (change: Partial<store.SubStyle>) => store.setPrefs({ sub: { ...store.prefs().sub, ...change } });
 /** Texte et fond d'un sous-titre ; [px] : taille à 100 %. */
 export function subStyle(px: number) {
@@ -170,7 +225,7 @@ export function subStyle(px: number) {
   const edge = Math.max(2, (px * s.size) / 1400);
   const around = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].map(([x, y]) => `${x * edge}px ${y * edge}px 0 #000`).join(',');
   return {
-    box: { fontFamily: `${store.SUB_FONTS[s.font] || 'Instrument'}, sans-serif`, fontSize: `${(px * s.size) / 100}px`, color: store.SUB_COLORS[s.color] || '#fff' },
+    box: { fontFamily: `${store.SUB_FONTS[s.font] || 'Instrument'}, sans-serif`, fontSize: `${(px * s.size) / 100}px`, color: store.subColor(s.color) },
     text: { background: `rgba(0,0,0,${s.background / 100})`, textShadow: s.outline ? around : s.background ? 'none' : '0 2px 8px rgba(0,0,0,.9)' },
   };
 }
@@ -179,16 +234,17 @@ const Subtitles = () => {
   const l = useLoad(() => list(ROWS[PAGES.home[0]]).then((p) => p.items.filter((i) => i.backdrop)[0]), [limit()]);
   const style = subStyle(26);
   const row = (key: keyof typeof SUB_CHOICES) => (
-    <Choice key={key} label={t(`subs_${key}`)} options={SUB_CHOICES[key]() as Choices<any>} value={sub[key]} onPick={(v) => setSub({ [key]: v })} />
+    <Choice key={key} label={t(`subs_${key}`)} options={withCurrent(SUB_CHOICES[key]() as Choices<any>, sub[key], subName(key, sub[key]))} value={sub[key]} onPick={(v) => setSub({ [key]: v })} />
   );
   return (
     <div>
+      <Head title={t('settings_section_subtitles')} />
       <div class="prev" style={l.value ? bgImage(image(l.value.backdrop, 'w1280')) : {}}>
         <div class="subt" style={{ ...style.box, bottom: sub.position === 'raised' ? '80px' : '24px' }}>
           <span style={{ ...style.text, display: 'inline-block', padding: '6px 16px' }}>{t('subs_preview_line')}</span>
         </div>
       </div>
-      <Scroll top={324}>
+      <Scroll top={390}>
         {(['size', 'color', 'font', 'background', 'position', 'outline'] as const).map(row)}
         <div class="btns" style={{ marginTop: '24px' }}>
           <Button label={t('subs_reset')} onOk={() => store.setPrefs({ sub: store.SUB_STYLE })} />
@@ -214,10 +270,11 @@ const Home = () => {
   };
   return (
     <Scroll>
+      <Head title={t('settings_section_home')} />
       <Toggle title={t('home_banner_video')} body={t('home_banner_video_body')} on={p.banner} onOk={() => store.setPrefs({ banner: !p.banner })} />
       <Block title={t('home_screensaver')} body={t('home_screensaver_body')}>
         <Choice
-          options={[0, 2, 5, 10, 30].map((n) => [n, n ? t('home_screensaver_min', n) : t('home_screensaver_off')] as [number, string])}
+          options={withCurrent([0, 2, 5, 10, 30].map((n) => [n, n ? t('home_screensaver_min', n) : t('home_screensaver_off')] as [number, string]), p.saver, p.saver % 1 ? t('home_screensaver_sec', Math.round(p.saver * 60)) : t('home_screensaver_min', p.saver))}
           value={p.saver}
           onPick={(saver) => store.setPrefs({ saver })}
         />
@@ -270,20 +327,34 @@ const RailPane = () => {
           />
         );
       })}
-      {refused && <p class="body red">{t('rail_last')}</p>}
+      {refused && <p class="body err">{t('rail_last')}</p>}
     </Scroll>
   );
 };
 
 const Playback = () => {
   const p = store.playback();
-  const { autoplay } = store.prefs();
+  const { autoplay, maxQuality } = store.prefs();
+  const spoiler = antiSpoiler();
   const a = account.account();
   const langs = (now?: string): Choices<string> => ['fr', 'en'].concat(now && ['fr', 'en', 'off'].indexOf(now) < 0 ? now : []).map((c) => [c, langName(c)] as [string, string]);
   return (
     <Scroll>
       <Head title={t('settings_section_playback')} />
       <Toggle title={t('playback_autoplay')} body={t('playback_autoplay_body')} on={autoplay} onOk={() => store.setPrefs({ autoplay: !autoplay })} />
+      <Toggle title={t('spoiler_title')} body={t('spoiler_body')} on={spoiler.enabled} onOk={toggleAntiSpoiler} />
+      {spoiler.enabled && (
+        <Block title={t('spoiler_what')}>
+          <div class="chips multi" data-row data-sx="0">
+            {(['episodeNames', 'episodeImages', 'episodeOverviews', 'nextEpisodeInfo'] as const).map((k) => (
+              <F key={k} class={spoiler[k] ? 'chip on' : 'chip'} onOk={() => setAntiSpoiler({ [k]: !spoiler[k] })}>
+                {spoiler[k] && <Icon name="check" />}
+                {t(`spoiler_${k}`)}
+              </F>
+            ))}
+          </div>
+        </Block>
+      )}
       <div style={{ height: '36px' }} />
       <Head title={t('playback_prefs_title')} body={a ? t('playback_prefs_profile', a.name) : t('playback_prefs_device')} />
       <Block title={t('playback_audio')} body={t('playback_audio_body')}>
@@ -291,6 +362,12 @@ const Playback = () => {
       </Block>
       <Block title={t('playback_version')} body={t('playback_version_body')}>
         <Choice options={(['VF', 'VOSTFR', 'VO'] as const).map((v) => [v, v] as [store.Playback['version'], string])} value={p.version} onPick={(version) => store.setPlayback({ version })} />
+      </Block>
+      <Block title={t('playback_quality')} body={t('playback_quality_body')}>
+        <Choice options={QUALITY_SORTS.map((q) => [q, t(`playback_quality_${q}`)] as [QualitySort, string])} value={p.quality} onPick={(quality) => store.setPlayback({ quality })} />
+      </Block>
+      <Block title={t('playback_max')} body={t('playback_max_body')}>
+        <Choice options={MAX_QUALITIES.map((q) => [q, q ? `${q}p` : t('playback_max_none')] as [MaxQuality, string])} value={maxQuality} onPick={(max) => store.setPrefs({ maxQuality: max })} />
       </Block>
       <Block title={t('playback_subs')} body={t('playback_subs_body')}>
         {['VO', 'VOSTFR', 'VF'].map((v) => (
@@ -310,7 +387,22 @@ const Playback = () => {
       </Block>
       <Toggle title={t('playback_remember')} body={t('playback_remember_body')} on={p.remember} onOk={() => store.setPlayback({ remember: !p.remember })} />
       <div class="btns" style={{ marginTop: '8px' }}>
-        <Button label={t('playback_prefs_reset')} onOk={() => store.setPlayback(store.PLAYBACK)} />
+        <Button label={t('playback_prefs_reset')} onOk={() =>
+          nav.open('ask', {
+            title: t('playback_prefs_reset_title'),
+            body: t('playback_prefs_reset_body'),
+            actions: [
+              { label: t('list_cancel'), onOk: () => nav.close() },
+              {
+                label: t('playback_prefs_reset_do'),
+                onOk: () => {
+                  nav.close();
+                  store.setPlayback(store.PLAYBACK);
+                },
+              },
+            ],
+          })
+        } />
       </div>
     </Scroll>
   );
@@ -324,35 +416,48 @@ const VipPane = () => {
   const save = async () => {
     if (!key || busy) return;
     setBusy(true);
-    try {
-      setBad((await account.checkVip(key)) ? '' : t('settings_vip_bad'));
-    } catch (e) {
-      setBad(t('settings_vip_network'));
-    }
+    const problem = await account.submitVip(key);
+    // Le serveur a pu corriger la clé tapée.
+    const saved = account.vip();
+    if (!problem && saved) setKey(saved.key);
+    setBad(problem && t(problem));
     setBusy(false);
   };
   const end = v ? account.expiry(v) : 0;
-  const state = !v ? t('settings_vip_none') : !account.vipKey() ? '' : end ? t('settings_vip_until', new Date(end).toLocaleDateString(uiLang())) : t('settings_vip_lifetime');
+  const state = !v ? t('settings_vip_none') : !account.vipKey() ? '' : end ? t('settings_vip_until', new Date(end).toLocaleDateString(uiLang(), { day: 'numeric', month: 'short', year: 'numeric' })) : t('settings_vip_lifetime');
   const error = bad || (v && !account.vipKey() ? t('settings_vip_bad') : '');
   return (
     <Scroll>
       <h2 class="pt">{t('settings_vip_title')}</h2>
       <p class="body">{t('settings_vip_body')}</p>
-      <Field value={key} onInput={(s) => setKey(s.replace(/[^\w-]/g, ''))} />
+      <Field hidden value={key} onInput={(s) => setKey(s.replace(/[^\w-]/g, ''))} />
       <div class="btns">
-        <Button label={t('settings_vip_save')} onOk={save} />
+        <Button label={t('settings_vip_save')} class={key ? '' : 'no'} onOk={save} />
         {v && (
           <Button
             label={t('settings_vip_remove')}
-            onOk={() => {
-              setKey('');
-              setBad('');
-              store.set('tv_vip', null);
-            }}
+            onOk={() =>
+              nav.open('ask', {
+                title: t('settings_vip_remove_title'),
+                body: t('settings_vip_remove_body'),
+                actions: [
+                  { label: t('list_cancel'), onOk: () => nav.close() },
+                  {
+                    label: t('settings_vip_remove'),
+                    onOk: () => {
+                      nav.close();
+                      setKey('');
+                      setBad('');
+                      account.removeVip();
+                    },
+                  },
+                ],
+              })
+            }
           />
         )}
       </div>
-      <p class={error ? 'body red' : 'body light'} style={{ marginTop: '20px' }}>
+      <p class={error ? 'body err' : 'body light'} style={{ marginTop: '20px' }}>
         {error || state}
       </p>
     </Scroll>
@@ -380,12 +485,17 @@ const TmdbPane = () => {
     <Scroll>
       <h2 class="pt">{t('settings_tmdb_title')}</h2>
       <p class="body">{t('settings_tmdb_body')}</p>
-      <Field value={key} onInput={(s) => setKey(s.replace(/[^\w-]/g, ''))} />
+      <Field hidden value={key} onInput={(s) => setKey(s.replace(/[^\w-]/g, ''))} />
       <div class="btns">
         <Button label={t('settings_tmdb_save')} onOk={save} />
+        {!!store.prefs().tmdbKey && <Button label={t('settings_tmdb_reset')} onOk={() => {
+          store.setPrefs({ tmdbKey: '' });
+          setKey('');
+          setNote('default');
+        }} />}
       </div>
       {note && (
-        <p class={note === 'ok' ? 'body light' : 'body red'} style={{ marginTop: '20px' }}>
+        <p class={note === 'ok' || note === 'default' ? 'body light' : 'body err'} style={{ marginTop: '20px' }}>
           {t(`settings_tmdb_${note}`)}
         </p>
       )}
@@ -393,21 +503,34 @@ const TmdbPane = () => {
   );
 };
 
-const About = () => (
+const Language = () => (
   <Scroll>
-    <Head title={t('settings_about')} body={t('settings_version', __VERSION__)} />
+    <Head title={t('settings_language')} />
     <Choice
-      label={t('settings_language')}
       options={[['', t('lang_auto')], ['fr', 'Français'], ['en', 'English']] as Choices<store.Prefs['lang']>}
       value={store.prefs().lang}
       onPick={(lang) => store.setPrefs({ lang })}
     />
   </Scroll>
 );
+const About = () => (
+  <Scroll>
+    <Head title={t('settings_about')} body={t('settings_version', __VERSION__)} />
+    <p class="body">{t('settings_about_tmdb')}</p>
+    <p class="body" style={{ marginTop: '16px' }}>{t('settings_about_license')}</p>
+  </Scroll>
+);
+
+const Update = () => (
+  <Scroll>
+    <Head title={t('update_title')} body={t('update_current', __VERSION__)} />
+    <UpdateRow />
+  </Scroll>
+);
 
 const TABS: Array<[string, () => any]> = [
   ['settings_account_title', Account], ['kids_title', Kids], ['settings_section_appearance', Appearance], ['settings_section_subtitles', Subtitles], ['settings_section_home', Home],
-  ['settings_section_rail', RailPane], ['settings_section_playback', Playback], ['settings_vip_title', VipPane], ['settings_tmdb_title', TmdbPane], ['settings_about', About],
+  ['settings_section_rail', RailPane], ['settings_section_playback', Playback], ['settings_vip_title', VipPane], ['settings_tmdb_title', TmdbPane], ['settings_language', Language], ['update_title', Update], ['settings_about', About],
 ];
 
 export function SettingsScreen() {
@@ -417,7 +540,7 @@ export function SettingsScreen() {
   return (
     <div class="page">
       <h1 class="tt">{t('nav_settings')}</h1>
-      <div class="tabs" data-col data-memo data-right=".pane">
+      <div class="tabs" data-col data-memo data-sy data-right=".pane">
         {TABS.map(([name], i) => (
           <F
             key={name}

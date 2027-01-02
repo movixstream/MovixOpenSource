@@ -40,11 +40,10 @@ export function allows(limit: number, age: number | null): boolean {
   return age === null ? limit >= 18 : age <= limit;
 }
 
-/** Limite en vigueur : la plus stricte entre le profil et le mode enfant de la télé. `0` : aucune. */
+/** Limite en vigueur : celle du profil relié, sinon le mode enfant de la télé. `0` : aucune. */
 export function limit(): number {
   const account = store.json<any>('tv_account', null);
-  const both = [account ? Number(account.age) || 0 : 0, store.prefs().kids].filter((n) => n > 0);
-  return both.length ? Math.min(...both) : 0;
+  return account ? Number(account.age) || 0 : store.prefs().kids;
 }
 
 const KEY = 'tv_ages';
@@ -70,29 +69,4 @@ export function known(type: MediaType, id: number): number | null | undefined {
   return e && Date.now() - e[1] < (e[0] === null ? DAY : 30 * DAY) ? e[0] : undefined;
 }
 
-type Query = { path: string; params: { [k: string]: string } };
-const MOVIES = '/discover/movie';
-const SERIES = '/discover/tv';
-const SAME: { [path: string]: Query } = {
-  '/movie/popular': { path: MOVIES, params: { sort_by: 'popularity.desc' } },
-  '/movie/top_rated': { path: MOVIES, params: { sort_by: 'vote_average.desc', 'vote_count.gte': '200', without_genres: '99,10755' } },
-  '/tv/popular': { path: SERIES, params: { sort_by: 'popularity.desc' } },
-  '/tv/top_rated': { path: SERIES, params: { sort_by: 'vote_average.desc', 'vote_count.gte': '200' } },
-};
-function classified(q: Query, max: number): Query[] {
-  const i = max >= 16 ? 2 : max >= 12 ? 1 : 0;
-  const rules = q.path === MOVIES ? [['FR', 'TP', 'TP', '12', '16'], ['US', 'G', 'PG', 'PG', 'PG-13']] : q.path === SERIES ? [['FR', 'TP', 'TP', '12', '16'], ['US', 'TV-Y', 'TV-PG', 'TV-PG', 'TV-14']] : [];
-  return rules.map((r) => ({ path: q.path, params: { ...q.params, certification_country: r[0], 'certification.gte': r[1], 'certification.lte': r[2 + i] } }));
-}
-/** Listes TMDB à demander à la place de [q] sous une limite d'âge. */
-export function kidQueries(q: Query, max: number): Query[] {
-  if (max <= 0 || max >= 18) return [q];
-  const popular = { sort_by: 'popularity.desc' };
-  if (q.path.startsWith('/trending/movie/')) return [q].concat(classified({ path: MOVIES, params: popular }, max));
-  if (q.path.startsWith('/trending/tv/')) return [q].concat(classified({ path: SERIES, params: popular }, max));
-  if (q.path.startsWith('/trending/all/'))
-    return [q].concat(classified({ path: MOVIES, params: popular }, max).slice(0, 1), classified({ path: SERIES, params: popular }, max).slice(0, 1));
-  const same = SAME[q.path];
-  const out = classified(same ? { path: same.path, params: { ...same.params, ...q.params } } : q, max);
-  return out.length ? out : [q];
-}
+export { kidQueries } from '../../../../src/utils/kidCatalog';

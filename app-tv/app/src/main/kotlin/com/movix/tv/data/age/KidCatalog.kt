@@ -144,11 +144,10 @@ object KidCatalog {
     }
 
     /**
-     * Remplit une rangée : une liste à la fois ([queries] dans l'ordre, page 1
-     * de chacune, puis page 2…), jusqu'à [enough] titres gardés par [keep] (le
-     * filtre d'âge) ou [maxLists] listes. Une liste à la fois, parce que
-     * chaque titre nouveau coûte une vérification d'âge : on ne demande que ce
-     * qui manque.
+     * Remplit une rangée : la page 1 de chaque liste, mélangées un titre à la
+     * fois ([interleave], comme les grilles, le site et les autres télés), puis
+     * la page 2…, jusqu'à [enough] titres gardés par [keep] (le filtre d'âge)
+     * ou [maxLists] listes.
      *
      * - un titre déjà vu (gardé ou refusé) n'est pas revérifié ;
      * - une source épuisée n'est plus demandée ;
@@ -169,23 +168,28 @@ object KidCatalog {
         val open = queries.toMutableList()
         var lists = 0
         var page = 1
-        try {
-            while (open.isNotEmpty()) {
-                for (query in open.toList()) {
-                    if (kept.size >= enough || lists >= maxLists) return kept
-                    val found = load(query, page)
+        while (open.isNotEmpty() && kept.size < enough && lists < maxLists) {
+            val found = ArrayList<List<T>>()
+            var failure: Exception? = null
+            for (query in open.toList()) {
+                if (lists >= maxLists) break
+                try {
+                    val list = load(query, page)
                     lists++
-                    if (!found.hasMore) open.remove(query)
-                    val fresh = found.items.filter { seen.add(key(it)) }
-                    if (fresh.isNotEmpty()) kept += keep(fresh)
-                    if (kept.isEmpty() && lists >= GIVE_UP_AFTER) return kept
+                    if (!list.hasMore) open.remove(query)
+                    found += list.items
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failure = e
+                    break
                 }
-                page++
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (kept.isEmpty()) throw e
+            val fresh = interleave(found, key).filter { seen.add(key(it)) }
+            if (fresh.isNotEmpty()) kept += keep(fresh)
+            failure?.let { if (kept.isEmpty()) throw it else return kept }
+            if (kept.isEmpty() && lists >= GIVE_UP_AFTER) return kept
+            page++
         }
         return kept
     }

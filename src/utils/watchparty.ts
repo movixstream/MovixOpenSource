@@ -55,6 +55,37 @@ export const clearRoomToken = (roomId: string): void => {
 };
 
 /**
+ * Place dans le dernier salon regardé. En `localStorage` : elle survit à la
+ * fermeture de l'onglet ou de l'appli, pour reprendre la lecture où elle en était.
+ */
+const ROOM_SEAT_KEY = 'watchPartySeat';
+
+export interface RoomSeat {
+  roomId: string;
+  token: string;
+  /** Film ou épisode auquel vaut la position. */
+  media: string;
+  position: number;
+}
+
+export const saveRoomSeat = (seat: RoomSeat): void => {
+  try {
+    localStorage.setItem(ROOM_SEAT_KEY, JSON.stringify(seat));
+  } catch {
+    // Sans persistance, le retour se fait à la position du salon.
+  }
+};
+
+export const getRoomSeat = (roomId?: string): RoomSeat | null => {
+  try {
+    const seat = JSON.parse(localStorage.getItem(ROOM_SEAT_KEY) || 'null') as RoomSeat | null;
+    return seat && (!roomId || seat.roomId === roomId) ? seat : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
  * Socket connection state for watchparty
  */
 export enum SocketState {
@@ -84,6 +115,7 @@ export interface ChatMessage {
   senderId: string;
   senderNickname: string;
   text: string;
+  textEn?: string; // Message du système en anglais ; absent d'un ancien serveur
   timestamp: number;
   type: 'chat' | 'system' | 'action';
   deleted?: boolean;  // Flag to indicate if a message has been deleted
@@ -303,3 +335,9 @@ export const shouldSyncPlayback = (
     difference
   };
 }; 
+
+/** Phrase d'un refus du serveur (clé de traduction), la même que sur les télés ; jamais son texte anglais. */
+export function partyProblem(error: unknown): string {
+  const status = (error as { response?: { status?: number } } | null)?.response?.status;
+  return status && [400, 404, 429, 503].includes(status) ? `watchParty.problem.${status}` : 'watchParty.problem.other';
+}

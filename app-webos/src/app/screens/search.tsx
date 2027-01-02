@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { stripSagaSuffix } from '../../../../src/utils/sagaInfo';
 import { limit } from '../lib/age';
+import { sagaProgress } from '../lib/explore';
 import { current, focus, onKeys } from '../lib/focus';
+import { collapse, Extras, extras, fold, NOTHING, words } from '../lib/found';
 import { t } from '../lib/i18n';
 import * as nav from '../lib/nav';
 import * as store from '../lib/store';
-import { Found, Item, keyOf, search } from '../lib/tmdb';
-import { Button, F, Icon, Poster } from '../ui/parts';
-import { openItem } from './browse';
+import { Found, keyOf, search } from '../lib/tmdb';
+import { Button, CastCard, F, Icon, Poster } from '../ui/parts';
+import { openItem, TitlePoster, Watched } from './browse';
 
 /** Clavier : six touches par ligne (port de `SearchInput.kt`). */
 const PAGES: Array<[string, string]> = [
@@ -14,12 +17,8 @@ const PAGES: Array<[string, string]> = [
   ['àéç', "àâäáãåéèêëíìîïóòôöõúùûüÿçñœæßø'-:.,&"],
   ['123 &?', '1234567890.,\'-:!?&()/+=%"«»;_*@#€$°~`'],
 ];
-const RECENT = 'tv_searches';
 const MAX = 80;
 
-const collapse = (s: string) => s.trim().replace(/\s+/g, ' ');
-const fold = (s: string) => collapse(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const words = (s: string) => s.split(/[^a-z0-9\u00c0-\uffff]+/).filter(Boolean);
 /** Titres qui complètent le texte tapé : chaque mot commence un mot du titre, dans l'ordre. */
 export function suggestions(query: string, titles: string[]): string[] {
   const q = fold(query);
@@ -42,22 +41,25 @@ export function SearchScreen() {
   store.useStore();
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
-  const [found, setFound] = useState<Found | null>(null);
+  const [found, setFound] = useState<(Found & Extras) | null>(null);
   const [state, setState] = useState<'loading' | 'done' | 'failed'>('loading');
   /** Après un choix dans une liste, le focus ira sur le premier résultat. */
   const jump = useRef(false);
   const keys = useRef<HTMLDivElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const run = useRef(0);
-  const recent = store.json<string[]>(RECENT, []);
+  const recent = store.recent();
   const useful = collapse(query).length >= 2 ? collapse(query) : '';
 
   const type = (c: string) => setQuery((q) => (q.length >= MAX || (c === ' ' && (!q || q.endsWith(' '))) ? q : q + c));
   const erase = () => setQuery((q) => q.slice(0, -1));
   const firstKey = () => focus(keys.current && keys.current.querySelector<HTMLElement>('[data-auto]'));
-  const firstResult = () => focus(results.current && results.current.querySelector<HTMLElement>('.card'));
+  const firstResult = () => focus(results.current && results.current.querySelector<HTMLElement>('.card, .cast'));
+  const { sagas, people } = found || NOTHING;
+  const items = (found && found.items) || [];
+  const some = items.length + sagas.length + people.length > 0;
   const pick = (text: string) => {
-    if (text === query && found && found.items.length) return firstResult();
+    if (text === query && some) return firstResult();
     firstKey();
     jump.current = true;
     setQuery(text.slice(0, MAX));
@@ -69,10 +71,10 @@ export function SearchScreen() {
     setState('loading');
     const timer = setTimeout(
       () =>
-        search(useful).then(
-          (f) => {
+        Promise.all([search(useful), extras(useful)]).then(
+          ([f, more]) => {
             if (mine !== run.current) return;
-            setFound(f);
+            setFound({ ...f, ...more });
             setState('done');
           },
           () => {
@@ -101,8 +103,10 @@ export function SearchScreen() {
         jump.current = false;
         const c = current();
         if (e.keyCode === 8 && query) erase();
-        else if (code === 13 && typing.current && found && found.items.length) return firstResult();
-        else if (e.key && e.key.length === 1) type(e.key.toLowerCase());
+        else if (code === 13 && typing.current && some) {
+          typing.current = false;
+          return firstResult();
+        } else if (e.key && e.key.length === 1) type(e.key.toLowerCase());
         else {
           typing.current = false;
           return false;
@@ -111,21 +115,20 @@ export function SearchScreen() {
         if (!c || !keys.current!.contains(c)) firstKey();
         return true;
       }),
-    [query, found],
+    [query, some],
   );
 
-  const choose = (i: Item) => {
+  const choose = (open: () => void) => {
     const key = fold(useful);
-    store.setJson(RECENT, [useful].concat(recent.filter((r) => fold(r) !== key)).slice(0, 8));
-    openItem(i);
+    store.setRecent([useful].concat(recent.filter((r) => fold(r) !== key)).slice(0, 8));
+    open();
   };
   const lines: string[][] = [];
   PAGES[page][1].split('').forEach((c, i) => (i % 6 ? lines[lines.length - 1].push(c) : lines.push([c])));
   const proposed = found ? suggestions(query, found.known) : [];
-  const items = (found && found.items) || [];
   const message =
     state === 'failed' ? t('error_body')
-      : items.length ? ''
+      : some ? ''
         : state === 'loading' ? t('search_loading')
           : t(found && found.hidden ? 'age_search_empty' : 'search_empty', useful);
   return (
@@ -185,7 +188,7 @@ export function SearchScreen() {
                 label={t('search_recent_clear')}
                 onOk={() => {
                   firstKey();
-                  store.set(RECENT, null);
+                  store.setRecent([]);
                 }}
               />
             )}
@@ -201,9 +204,36 @@ export function SearchScreen() {
             )}
             <div class={proposed.length ? 'in with' : 'in'} data-sy ref={results}>
               {message && <p class="body" style={{ paddingTop: '24px' }}>{message}</p>}
+              {sagas.length > 0 && <h2>{t('sagas_title')}</h2>}
+              {sagas.length > 0 && (
+                <div class="grid named">
+                  {sagas.map((s) => (
+                    <div class="nc" key={s.id}>
+                      <Poster item={s} onOk={() => choose(() => nav.open('saga', { id: s.id }))} />
+                      <div class="ct clamp three">{stripSagaSuffix(s.name)}</div>
+                      <div class="cs">
+                        <Watched s={s} watched={sagaProgress(s.films).watched} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {people.length > 0 && <h2>{t('search_people')}</h2>}
+              {people.length > 0 && (
+                <div class="strip" data-row data-pin data-sx="32">
+                  {people.map((p) => (
+                    <CastCard
+                      key={p.id}
+                      person={{ name: p.name, role: p.job ? t(`search_job_${p.job}`) : '', photo: p.photo }}
+                      onOk={() => choose(() => nav.open('person', { id: p.id, name: p.name, photo: p.photo }))}
+                    />
+                  ))}
+                </div>
+              )}
+              {items.length > 0 && sagas.length + people.length > 0 && <h2>{t('search_titles')}</h2>}
               <div class="grid">
                 {items.map((i) => (
-                  <Poster key={keyOf(i)} item={i} onOk={() => choose(i)} />
+                  <TitlePoster key={keyOf(i)} item={i} onOk={() => choose(() => openItem(i))} />
                 ))}
               </div>
             </div>

@@ -11,11 +11,11 @@ const INTERSTELLAR_ID = '157336';
 const Poster: React.FC<{ src: string | null }> = ({ src }) => (
   src
     ? <img src={src} alt="" width={48} height={72} loading="lazy" decoding="async" className="h-[72px] w-12 rounded object-cover" />
-    : <span className="block h-[72px] w-12 rounded bg-[#0b1020]" />
+    : <span className="block h-[72px] w-12 rounded bg-gray-800" />
 );
 
 const Row: React.FC<{ poster: string | null; children: React.ReactNode; action: React.ReactNode }> = ({ poster, children, action }) => (
-  <div className="grid grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-3.5 rounded-xl border border-white/10 bg-[#141414] px-3.5 py-3 text-sm">
+  <div className="grid grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-3.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-3 text-sm">
     <Poster src={poster} />
     <div className="min-w-0">
       <b className="text-base">Interstellar</b>
@@ -59,7 +59,7 @@ const AboutVodix: React.FC<{ posterUrl: string | null }> = ({ posterUrl }) => {
             <button
               type="button"
               onClick={() => setFinished((value) => !value)}
-              className="h-9 whitespace-nowrap rounded-full border border-white/15 px-3.5 text-sm font-medium transition-colors hover:bg-white/10 active:scale-[0.97]"
+              className="h-9 whitespace-nowrap rounded-full border border-white/15 px-3.5 text-sm font-medium transition-colors hover:bg-white/10 active:scale-95"
             >
               {finished ? t('whatIsMovix.vodix.replay') : t('whatIsMovix.vodix.finish')}
             </button>
@@ -81,7 +81,7 @@ const AboutVodix: React.FC<{ posterUrl: string | null }> = ({ posterUrl }) => {
           action={(
             <Link
               to={`/watch/movie/${INTERSTELLAR_ID}`}
-              className="inline-flex h-9 items-center rounded-full bg-red-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-red-700 active:scale-[0.97]"
+              className="inline-flex h-9 items-center rounded-[14px] bg-red-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-red-700 active:scale-95"
             >
               {t('whatIsMovix.radar.watch')}
             </Link>

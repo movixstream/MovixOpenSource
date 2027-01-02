@@ -35,17 +35,8 @@ export function DetailsSection({ id, className, children }: DetailsSectionProps)
  */
 export const DETAILS_CAROUSEL_ALIGN = '-mx-1 md:-mx-2';
 
-/**
- * Titre d'une rangée `EmblaCarousel` posée dans une fiche (prop `title`) :
- * même taille que les autres titres de section.
- */
-export function DetailsCarouselTitle({ children }: { children: ReactNode }) {
-  return (
-    <span className="text-xl font-bold leading-[1.2] tracking-[-0.01em] text-white md:text-2xl 2xl:text-[28px]">
-      {children}
-    </span>
-  );
-}
+/** Titre d'une rangée `EmblaCarousel` posée dans une fiche (`titleClassName`) : même taille que les autres titres de section. */
+export const DETAILS_CAROUSEL_TITLE = 'text-xl font-bold leading-[1.2] tracking-[-0.01em] text-white md:text-2xl 2xl:text-[28px]';
 
 export interface DetailsSectionHeaderProps {
   title: string;

@@ -161,11 +161,17 @@ class HeaderBringIntoViewSpec(
     private val scroll: () -> Int,
     /** Bas de l'en-tête dans le contenu de la page, en pixels. */
     private val headerBottom: () -> Int,
+    /** Haut et bas d'une rangée dont chaque élément laisse la page à la même place, en pixels ; vide : aucune. */
+    private val block: () -> IntRange = { IntRange.EMPTY },
+    /** Où ce haut se place à l'écran, en pixels. */
+    private val blockTop: Float = 0f,
 ) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val scrolled = scroll().toFloat()
         val top = offset + scrolled
         val inHeader = top < headerBottom() && top + size <= containerSize
+        val b = block()
+        if (top.toInt() in b) return b.first - scrolled - blockTop
         return if (inHeader) -scrolled else rows.calculateScrollDistance(offset, size, containerSize)
     }
 }

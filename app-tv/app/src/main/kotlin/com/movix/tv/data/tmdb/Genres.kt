@@ -56,6 +56,9 @@ object Genres {
     // Combinés à l'animation (16) : « Tout » la couvre déjà, d'où pas de puce 16.
     private val anime = listOf(10759, 10765, 35, 18, 9648, 80, 10751, 10762)
 
+    /** Genres du filtre d'une grille : ceux de la page, et ceux qu'on ne met pas dans la barre. */
+    fun filters(type: MediaType): List<Int> = if (type == MediaType.MOVIE) movies + 10770 else series + listOf(10763, 10767)
+
     fun of(page: GenrePage): List<Int> = when (page) {
         GenrePage.MOVIES -> movies
         GenrePage.SERIES -> series
@@ -87,11 +90,10 @@ object Genres {
         return RowSpec(
             id = "genre-${page.name.lowercase()}-$genreId",
             title = "",
+            titleEn = "",
             path = if (tv) "/discover/tv" else "/discover/movie",
             fallbackType = if (tv) MediaType.TV else MediaType.MOVIE,
-            tier = 1,
             params = { params },
-            collection = true,
         )
     }
 }

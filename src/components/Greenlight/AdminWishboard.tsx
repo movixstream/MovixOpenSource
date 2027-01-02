@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import { IX_MATRIX_URL } from '@/config/community';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { getFrembedBase } from '../../utils/frembedConfig';
@@ -14,14 +15,9 @@ import axios from 'axios';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Badge } from '../ui/badge';
+import { Checkbox } from '../ui/checkbox';
 import { Textarea } from '../ui/textarea';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '../ui/select';
+import { Select } from '../ui/select';
 import ReusableModal from '../ui/reusable-modal';
 import Counter from '../ui/counter';
 import { encodeId } from '../../utils/idEncoder';
@@ -236,8 +232,8 @@ const AdminWishboard: React.FC = () => {
     const getSortIcon = (key: string) => {
         if (!sortConfig || sortConfig.key !== key) return <ArrowUpDown className="h-3 w-3 ml-1 text-white opacity-30" />;
         return sortConfig.direction === 'asc'
-            ? <ArrowUp className="h-3 w-3 ml-1 text-green-400" />
-            : <ArrowDown className="h-3 w-3 ml-1 text-green-400" />;
+            ? <ArrowUp className="h-3 w-3 ml-1 text-red-400" />
+            : <ArrowDown className="h-3 w-3 ml-1 text-red-400" />;
     };
 
     const sortedRequests = useMemo(() => {
@@ -1124,7 +1120,7 @@ const AdminWishboard: React.FC = () => {
                 <Button
                     variant={activeView === 'requests' ? 'default' : 'ghost'}
                     onClick={() => setActiveView('requests')}
-                    className={activeView === 'requests' ? 'bg-green-600 hover:bg-green-700' : ''}
+                    className={activeView === 'requests' ? 'bg-red-600 hover:bg-red-700' : ''}
                 >
                     <ListChecks className="h-4 w-4 mr-2" />
                     Demandes
@@ -1234,9 +1230,7 @@ const AdminWishboard: React.FC = () => {
                     </div>
 
                     {leaderboardLoading ? (
-                        <div className="flex items-center justify-center py-20">
-                            <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
-                        </div>
+                        <Spinner />
                     ) : leaderboard.length === 0 ? (
                         <div className="text-center py-20 bg-white/5 rounded-lg border border-white/10">
                             <Star className="h-12 w-12 text-white opacity-20 mx-auto mb-4" />
@@ -1298,7 +1292,7 @@ const AdminWishboard: React.FC = () => {
                                                     {entry.username}
                                                 </p>
                                                 <Badge variant={entry.role === 'admin' ? 'default' : 'secondary'} className={`text-xs ${
-                                                    entry.role === 'admin' ? 'bg-red-500/20 text-red-400' : 'bg-blue-500/20 text-blue-400'
+                                                    entry.role === 'admin' ? 'bg-white/10 text-red-400' : 'bg-blue-500/20 text-blue-400'
                                                 }`}>
                                                     {entry.role === 'admin' ? 'Admin' : 'Uploader'}
                                                 </Badge>
@@ -1310,7 +1304,7 @@ const AdminWishboard: React.FC = () => {
 
                                         {/* Count */}
                                         <div className="flex-shrink-0 text-right">
-                                            <div className={`text-2xl font-bold ${isTop3 ? 'text-green-400' : 'text-green-400/70'}`}>
+                                            <div className={`text-2xl font-bold ${isTop3 ? 'text-red-400' : 'text-red-400/70'}`}>
                                                 <Counter
                                                     value={entry.greenlight_count ?? 0}
                                                     fontSize={24}
@@ -1350,30 +1344,28 @@ const AdminWishboard: React.FC = () => {
                     />
                 </div>
 
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
-                    <SelectTrigger className="w-[180px]">
-                        <SelectValue placeholder={t('admin.status')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">{t('admin.allStatuses')}</SelectItem>
-                        {statusOptions.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                                {t(option.label)}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                <Select
+                  value={statusFilter}
+                  onChange={setStatusFilter}
+                  className="w-[180px]"
+                  placeholder={t('admin.status')}
+                  options={[
+                    { value: 'all', label: t('admin.allStatuses') },
+                    ...statusOptions.map((option) => ({ value: option.value, label: t(option.label) })),
+                  ]}
+                />
 
-                <Select value={mediaTypeFilter} onValueChange={setMediaTypeFilter}>
-                    <SelectTrigger className="w-[150px]">
-                        <SelectValue placeholder={t('admin.type')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">{t('admin.allFilter')}</SelectItem>
-                        <SelectItem value="movie">{t('admin.movies')}</SelectItem>
-                        <SelectItem value="tv">{t('admin.tvShows')}</SelectItem>
-                    </SelectContent>
-                </Select>
+                <Select
+                  value={mediaTypeFilter}
+                  onChange={setMediaTypeFilter}
+                  className="w-[150px]"
+                  placeholder={t('admin.type')}
+                  options={[
+                    { value: 'all', label: t('admin.allFilter') },
+                    { value: 'movie', label: t('admin.movies') },
+                    { value: 'tv', label: t('admin.tvShows') },
+                  ]}
+                />
 
                 <Button
                     variant="secondary"
@@ -1403,7 +1395,7 @@ const AdminWishboard: React.FC = () => {
                     variant="secondary"
                     onClick={clearBatchCache}
                     disabled={loading || batchChecking}
-                    className="bg-red-500/20 hover:bg-red-500/30 text-red-400"
+                    className="bg-white/10 hover:bg-white/20 text-red-400"
                     title={t('admin.clearCheckCache')}
                 >
                     <Trash2 className="h-4 w-4" />
@@ -1438,9 +1430,7 @@ const AdminWishboard: React.FC = () => {
                 className="bg-white/5 rounded-lg border border-white/10 overflow-hidden"
             >
                 {loading ? (
-                    <div className="flex items-center justify-center py-20">
-                        <Loader2 className="h-8 w-8 animate-spin text-green-500" />
-                    </div>
+                    <Spinner />
                 ) : requests.length === 0 ? (
                     <div className="text-center py-20">
                         <Filter className="h-12 w-12 text-white opacity-20 mx-auto mb-4" />
@@ -1502,7 +1492,7 @@ const AdminWishboard: React.FC = () => {
                                                         </div>
                                                     )}
                                                     <div>
-                                                        <Link to={`/${request.media_type}/${encodeId(request.tmdb_id)}`} className="hover:underline hover:text-green-400 transition-colors">
+                                                        <Link to={`/${request.media_type}/${encodeId(request.tmdb_id)}`} className="hover:underline hover:text-red-400 transition-colors">
                                                             <p className="font-medium text-white">{request.title}</p>
                                                         </Link>
                                                         <p className="text-xs text-white/50">
@@ -1519,7 +1509,7 @@ const AdminWishboard: React.FC = () => {
                                                         <><Tv className="h-3 w-3 mr-1" /> {t('admin.tvShow')}</>
                                                     )}
                                                 </Badge>
-                                                {request.season_number && (() => {
+                                                {!!request.season_number && (() => {
                                                     // Parse season_number which can be: "1", "[1,2,3]", "[0]" (all seasons)
                                                     try {
                                                         if (request.season_number.startsWith('[')) {
@@ -1537,24 +1527,17 @@ const AdminWishboard: React.FC = () => {
                                             </td>
                                             <td className="p-4">
                                                 <Select
-                                                    value={request.status}
-                                                    onValueChange={(value) => handleStatusClick(request, value)}
-                                                >
-                                                    <SelectTrigger className="w-[140px] border-none bg-transparent hover:bg-white/5 p-1 h-8">
-                                                        <div className="flex items-center gap-2">
-                                                            <Badge variant={request.status}>
-                                                                {statusOptions.find(s => s.value === request.status)?.label ? t(statusOptions.find(s => s.value === request.status)!.label) : t('admin.unknown')}
-                                                            </Badge>
-                                                        </div>
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {statusOptions.map((option) => (
-                                                            <SelectItem key={option.value} value={option.value}>
-                                                                <span className={option.color}>{t(option.label)}</span>
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
+                                                  value={request.status}
+                                                  onChange={(value) => handleStatusClick(request, value)}
+                                                  className="w-[180px]"
+                                                  aria-label={t('admin.status')}
+                                                  placeholder={t('admin.unknown')}
+                                                  options={statusOptions.map((option) => ({
+                                                    value: option.value,
+                                                    label: t(option.label),
+                                                    icon: <span aria-hidden="true" className={`size-2 flex-none rounded-full bg-current ${option.color}`} />,
+                                                  }))}
+                                                />
                                             </td>
                                             <td className="p-4">
                                                 <span className="text-sm font-medium text-white tabular-nums">
@@ -1605,10 +1588,10 @@ const AdminWishboard: React.FC = () => {
                                                         whileHover={{ scale: 1.1 }}
                                                         whileTap={{ scale: 0.9 }}
                                                         onClick={() => handleCheckSources(request)}
-                                                        className="p-2 rounded-lg bg-green-500/10 hover:bg-green-500/20 transition-colors"
+                                                        className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                                                         title={t('admin.checkSources')}
                                                     >
-                                                        <Play className="h-4 w-4 text-green-400" />
+                                                        <Play className="h-4 w-4 text-red-400" />
                                                     </motion.button>
                                                     <motion.button
                                                         whileHover={{ scale: 1.1 }}
@@ -1617,7 +1600,7 @@ const AdminWishboard: React.FC = () => {
                                                             setSelectedRequest(request);
                                                             setHistoryModalOpen(true);
                                                         }}
-                                                        className="p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
+                                                        className="p-2 rounded-full bg-white/5 hover:bg-white/10 transition-colors"
                                                         title={t('admin.history')}
                                                     >
                                                         <Clock className="h-4 w-4 text-white opacity-70" />
@@ -1629,7 +1612,7 @@ const AdminWishboard: React.FC = () => {
                                                             setSelectedRequest(request);
                                                             setNoteModalOpen(true);
                                                         }}
-                                                        className="p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
+                                                        className="p-2 rounded-full bg-white/5 hover:bg-white/10 transition-colors"
                                                         title={t('admin.addNote')}
                                                     >
                                                         <MessageSquare className="h-4 w-4 text-white opacity-70" />
@@ -1641,7 +1624,7 @@ const AdminWishboard: React.FC = () => {
                                                             setSelectedRequest(request);
                                                             setDeleteModalOpen(true);
                                                         }}
-                                                        className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 transition-colors"
+                                                        className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                                                         title={t('admin.delete')}
                                                     >
                                                         <Trash2 className="h-4 w-4 text-red-400" />
@@ -1710,13 +1693,7 @@ const AdminWishboard: React.FC = () => {
                             rows={3}
                         />
                         <div className="flex items-center gap-2">
-                            <input
-                                type="checkbox"
-                                id="notePublic"
-                                checked={noteIsPublic}
-                                onChange={(e) => setNoteIsPublic(e.target.checked)}
-                                className="rounded border-white/20"
-                            />
+                            <Checkbox id="notePublic" checked={noteIsPublic} onCheckedChange={setNoteIsPublic} />
                             <label htmlFor="notePublic" className="text-sm text-white/70">
                                 {t('admin.publicNoteLabel')}
                             </label>
@@ -1892,7 +1869,7 @@ const AdminWishboard: React.FC = () => {
                 <div className="space-y-4">
                     {checkingSources ? (
                         <div className="flex flex-col items-center justify-center py-10">
-                            <Loader2 className="h-8 w-8 animate-spin text-green-500 mb-4" />
+                            <Spinner className="py-0 pb-4" />
                             <p className="text-white/70">{t('admin.checkingSourcesInProgress')}</p>
                             <p className="text-white/50 text-sm mt-2">{t('admin.mayTakeFewSeconds')}</p>
                         </div>
@@ -1900,7 +1877,7 @@ const AdminWishboard: React.FC = () => {
                         // Movie sources display
                         <div className="space-y-2">
                             <div className="flex items-center gap-2 mb-4">
-                                <Film className="h-5 w-5 text-green-400" />
+                                <Film className="h-5 w-5 text-red-400" />
                                 <span className="text-white font-medium">{t('admin.movie')}</span>
                                 <span className="text-white/50 text-sm ml-auto">
                                     {sourceCheckResults.filter(r => r.available).length}/{sourceCheckResults.length} sources
@@ -2031,7 +2008,7 @@ const AdminWishboard: React.FC = () => {
                     {batchChecking ? (
                         <div className="space-y-4">
                             <div className="flex flex-col items-center justify-center py-6">
-                                <Loader2 className="h-8 w-8 animate-spin text-purple-500 mb-4" />
+                                <Spinner className="py-0 pb-4" />
                                 <p className="text-white font-medium">{t('admin.checkInProgress')}</p>
                                 <p className="text-white/50 text-sm mt-1">{batchCurrentTitle}</p>
                             </div>
@@ -2057,7 +2034,7 @@ const AdminWishboard: React.FC = () => {
                         <div className="space-y-4">
                             {/* Summary Stats */}
                             <div className="grid grid-cols-3 gap-3">
-                                <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-center">
+                                <div className="bg-white/10 border border-white/10 rounded-lg p-3 text-center">
                                     <p className="text-2xl font-bold text-red-400">
                                         {batchResults.filter(r => r.availableCategories === 0).length}
                                     </p>
@@ -2087,7 +2064,7 @@ const AdminWishboard: React.FC = () => {
                                             {t('admin.noSourceLabel')} ({batchResults.filter(r => r.availableCategories === 0).length})
                                         </h4>
                                         {batchResults.filter(r => r.availableCategories === 0).map((item) => (
-                                            <div key={item.request.id} className="bg-red-500/10 border border-red-500/20 rounded-lg p-2 flex items-center gap-2">
+                                            <div key={item.request.id} className="bg-white/10 border border-white/10 rounded-lg p-2 flex items-center gap-2">
                                                 {item.request.poster_path && (
                                                     <img src={`https://image.tmdb.org/t/p/w45${item.request.poster_path}`} alt="" className="w-8 h-12 rounded object-cover" />
                                                 )}

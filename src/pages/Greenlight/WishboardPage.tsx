@@ -1,8 +1,11 @@
+import { EmptyState, Spinner } from '@/components/profile/ui';
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { Popcorn, Plus, Settings, Loader2, HelpCircle, Check, Clock, Search, Zap, X, Ghost, LinkIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { LoadFailure } from '@/components/LoadFailure';
 import { WishboardCard } from '../../components/Greenlight/WishboardCard';
 import { WishboardFilters } from '../../components/Greenlight/WishboardFilters';
 import WishboardDetailsModal, { WishboardRequest } from '../../components/Greenlight/WishboardDetailsModal';
@@ -40,6 +43,7 @@ const WishboardPage: React.FC = () => {
     });
     const [loading, setLoading] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
+    const [failed, setFailed] = useState(false);
     const [page, setPage] = useState(1);
     const [hasMore, setHasMore] = useState(true);
 
@@ -72,7 +76,7 @@ const WishboardPage: React.FC = () => {
         t('greenlight.tagline3'),
         t('greenlight.tagline4'),
         t('greenlight.tagline5'),
-        <span>{t('greenlight.tagline6Prefix')}<ShinyText text={t('greenlight.tagline6Highlight')} speed={3} color="#ffffff" shineColor="#4ade80" className="inline-block font-medium" />.</span>
+        <span>{t('greenlight.tagline6Prefix')}<ShinyText text={t('greenlight.tagline6Highlight')} speed={3} color="#ffffff" shineColor="#ef4444" className="inline-block font-medium" />.</span>
     ];
     const [taglineIndex, setTaglineIndex] = useState(() => Math.floor(Math.random() * taglines.length));
 
@@ -145,6 +149,7 @@ const WishboardPage: React.FC = () => {
         try {
             if (pageNum === 1) setLoading(true);
             else setLoadingMore(true);
+            setFailed(false);
 
             const params = new URLSearchParams({
                 page: pageNum.toString(),
@@ -166,28 +171,30 @@ const WishboardPage: React.FC = () => {
                 },
             });
 
-            if (response.ok) {
-                const data = await response.json();
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
 
-                // Fetch TMDB data for each request
-                const requestsWithTmdb = await Promise.all(
-                    data.requests.map(async (req: WishboardRequest) => {
-                        const tmdbData = await fetchTmdbData(req.tmdb_id, req.media_type);
-                        return { ...req, ...tmdbData };
-                    })
-                );
+            // Fetch TMDB data for each request
+            const requestsWithTmdb = await Promise.all(
+                data.requests.map(async (req: WishboardRequest) => {
+                    const tmdbData = await fetchTmdbData(req.tmdb_id, req.media_type);
+                    return { ...req, ...tmdbData };
+                })
+            );
 
-                if (append) {
-                    setRequests(prev => [...prev, ...requestsWithTmdb]);
-                } else {
-                    setRequests(requestsWithTmdb);
-                }
-
-                setHasMore(data.has_more);
-                setStats(data.stats);
+            if (append) {
+                setRequests(prev => [...prev, ...requestsWithTmdb]);
+            } else {
+                setRequests(requestsWithTmdb);
             }
+
+            setPage(pageNum);
+            setHasMore(data.has_more);
+            setStats(data.stats);
         } catch (error) {
             console.error('Error fetching wishboard:', error);
+            // La suite se redemande avec le même bouton ; seule la première page laisse l'écran vide.
+            if (!append) setFailed(true);
         } finally {
             setLoading(false);
             setLoadingMore(false);
@@ -200,77 +207,48 @@ const WishboardPage: React.FC = () => {
         fetchRequests(1, false);
     }, [debouncedSearch, mediaType, status, sortBy, fetchRequests]);
 
-    // Handle vote
-    const handleVote = async (requestId: number) => {
+    // Le compteur bouge seulement si le serveur accepte.
+    const sendVote = async (requestId: number, voted: boolean) => {
         if (!isAuthenticated) return;
-
-        const authToken = localStorage.getItem('auth_token');
-        const profileId = localStorage.getItem('selected_profile_id');
 
         const turnstileToken = await getValidToken();
         if (!turnstileToken) return;
 
-        await fetch(`${API_URL}/api/wishboard/${requestId}/vote`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${authToken}`,
-                'X-Profile-ID': profileId || '',
-            },
-            body: JSON.stringify({ turnstileToken }),
-        });
-
-        resetTurnstile();
-
-        // Optimistic update of local state to avoid full refetch
-        setRequests(prev => prev.map(req =>
-            req.id === requestId
-                ? { ...req, vote_count: req.vote_count + 1, has_voted: true }
-                : req
-        ));
+        try {
+            const response = await fetch(`${API_URL}/api/wishboard/${requestId}/vote`, {
+                method: voted ? 'POST' : 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${localStorage.getItem('auth_token')}`,
+                    'X-Profile-ID': localStorage.getItem('selected_profile_id') || '',
+                },
+                body: JSON.stringify({ turnstileToken }),
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            setRequests(prev => prev.map(req =>
+                req.id === requestId
+                    ? { ...req, vote_count: Math.max(0, req.vote_count + (voted ? 1 : -1)), has_voted: voted }
+                    : req
+            ));
+        } catch (error) {
+            console.error('Error voting:', error);
+            toast.error(t('greenlight.voteFailed'));
+        } finally {
+            resetTurnstile();
+        }
     };
-
-    // Handle unvote
-    const handleUnvote = async (requestId: number) => {
-        if (!isAuthenticated) return;
-
-        const authToken = localStorage.getItem('auth_token');
-        const profileId = localStorage.getItem('selected_profile_id');
-
-        const turnstileToken = await getValidToken();
-        if (!turnstileToken) return;
-
-        await fetch(`${API_URL}/api/wishboard/${requestId}/vote`, {
-            method: 'DELETE',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${authToken}`,
-                'X-Profile-ID': profileId || '',
-            },
-            body: JSON.stringify({ turnstileToken }),
-        });
-
-        resetTurnstile();
-
-        // Optimistic update of local state to avoid full refetch
-        setRequests(prev => prev.map(req =>
-            req.id === requestId
-                ? { ...req, vote_count: Math.max(0, req.vote_count - 1), has_voted: false }
-                : req
-        ));
-    };
+    const handleVote = (requestId: number) => sendVote(requestId, true);
+    const handleUnvote = (requestId: number) => sendVote(requestId, false);
 
     // Load more
     const loadMore = () => {
         if (!loadingMore && hasMore) {
-            const nextPage = page + 1;
-            setPage(nextPage);
-            fetchRequests(nextPage, true);
+            fetchRequests(page + 1, true);
         }
     };
 
     return (
-        <SquareBackground squareSize={48} borderColor="rgba(34, 197, 94, 0.10)" className="min-h-screen bg-black text-white">
+        <SquareBackground squareSize={48} borderColor="rgba(220, 38, 38, 0.10)" className="min-h-screen bg-black text-white">
             {/* Hero Section */}
             <div className="relative z-10 pt-24 pb-2 overflow-x-hidden">
                 <div className="container mx-auto px-6 md:px-10">
@@ -283,10 +261,10 @@ const WishboardPage: React.FC = () => {
                             {/* radial-gradient au lieu de blur-[80px] (même halo, ~0ms compositor) */}
                             <div
                                 className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] max-w-[90vw] rounded-full -z-10 pointer-events-none"
-                                style={{ background: 'radial-gradient(circle, rgba(34, 197, 94, 0.20) 0%, transparent 70%)' }}
+                                style={{ background: 'radial-gradient(circle, rgba(220, 38, 38, 0.20) 0%, transparent 70%)' }}
                             />
                             <h1 className="relative text-5xl md:text-7xl font-black tracking-tight">
-                                <ShinyText text="GREENLIGHT" speed={3} color="#ffffff" shineColor="#4ade80" className="" />
+                                <ShinyText text={t('greenlight.title')} speed={3} color="#ffffff" shineColor="#ef4444" className="" />
                             </h1>
                         </motion.div>
 
@@ -304,9 +282,9 @@ const WishboardPage: React.FC = () => {
                                 </motion.p>
                             </AnimatePresence>
                             <div className="flex items-center gap-2 mt-2">
-                                <ShinyText text={t('greenlight.propose')} speed={3} color="#4ade80" shineColor="#ffffff" className="text-lg md:text-xl font-medium" />
+                                <ShinyText text={t('greenlight.propose')} speed={3} color="#ef4444" shineColor="#ffffff" className="text-lg md:text-xl font-medium" />
                                 <span className="text-white/80 text-lg md:text-xl">{t('greenlight.voteAction')}</span>
-                                <ShinyText text={t('greenlight.watchAction')} speed={3} color="#4ade80" shineColor="#ffffff" className="text-lg md:text-xl font-medium" />
+                                <ShinyText text={t('greenlight.watchAction')} speed={3} color="#ef4444" shineColor="#ffffff" className="text-lg md:text-xl font-medium" />
                             </div>
                         </div>
 
@@ -320,7 +298,7 @@ const WishboardPage: React.FC = () => {
                                 <Button
                                     size="lg"
                                     onClick={() => setIsLoginModalOpen(true)}
-                                    className="bg-white text-black hover:bg-white/90 rounded-full px-8 h-12 text-base font-semibold transition-transform hover:scale-105"
+                                    className="px-8 font-semibold"
                                 >
                                     {t('greenlight.joinMovement')}
                                 </Button>
@@ -328,22 +306,22 @@ const WishboardPage: React.FC = () => {
                                 <div className="flex flex-wrap items-center justify-center gap-3">
                                     <Link to="/wishboard/new">
                                         <AnimatedBorderCard
-                                            highlightColor="34 197 94"
+                                            highlightColor="220 38 38"
                                             backgroundColor="0 0 0"
                                             className="flex items-center justify-center px-8 h-12 rounded-full cursor-pointer hover:scale-105 transition-transform group"
                                         >
-                                            <Plus className="h-5 w-5 mr-2 text-green-500 group-hover:text-green-400" />
-                                            <span className="text-base font-bold text-white group-hover:text-green-400 transition-colors">{t('greenlight.proposeProject')}</span>
+                                            <Plus className="h-5 w-5 mr-2 text-red-500 group-hover:text-red-400" />
+                                            <span className="text-base font-bold text-white group-hover:text-red-400 transition-colors">{t('greenlight.proposeProject')}</span>
                                         </AnimatedBorderCard>
                                     </Link>
                                     <Link to="/wishboard/submit-link">
                                         <AnimatedBorderCard
-                                            highlightColor="16 185 129"
+                                            highlightColor="220 38 38"
                                             backgroundColor="0 0 0"
                                             className="flex items-center justify-center px-8 h-12 rounded-full cursor-pointer hover:scale-105 transition-transform group"
                                         >
-                                            <LinkIcon className="h-4 w-4 mr-2 text-emerald-400 group-hover:text-emerald-300" />
-                                            <span className="text-base font-medium text-emerald-400 group-hover:text-emerald-300 transition-colors">{t('greenlight.submitLinkButton')}</span>
+                                            <LinkIcon className="h-4 w-4 mr-2 text-red-400 group-hover:text-red-300" />
+                                            <span className="text-base font-medium text-red-400 group-hover:text-red-300 transition-colors">{t('greenlight.submitLinkButton')}</span>
                                         </AnimatedBorderCard>
                                     </Link>
                                     <Link to="/wishboard/my-requests">
@@ -392,29 +370,16 @@ const WishboardPage: React.FC = () => {
 
                         {/* Grid */}
                         {loading ? (
-                            <div className="flex flex-col items-center justify-center py-32 space-y-4">
-                                <Loader2 className="h-10 w-10 animate-spin text-green-500" />
-                                <p className="text-white/30 animate-pulse-soft">{t('greenlight.searchingGems')}</p>
-                            </div>
+                            <Spinner label={t('greenlight.searchingGems')} />
+                        ) : failed ? (
+                            <LoadFailure title={t('greenlight.unreachable')} onRetry={() => fetchRequests()} />
                         ) : requests.length === 0 ? (
-                            <motion.div
-                                initial={{ opacity: 0, scale: 0.95 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                className="flex flex-col items-center justify-center py-32 text-center bg-white/5 rounded-3xl border border-dashed border-white/10"
-                            >
-                                <div className="bg-white/5 p-6 rounded-full mb-6">
-                                    <Ghost className="h-12 w-12 text-white opacity-20" />
-                                </div>
-                                <h3 className="text-xl font-bold text-white mb-2">{t('greenlight.emptyHere')}</h3>
-                                <p className="text-white/50 max-w-sm mx-auto mb-8">
-                                    {t('greenlight.noProjectMatch')}
-                                </p>
-                                <Link to="/wishboard/new">
-                                    <Button className="bg-white text-black hover:bg-gray-200">
-                                        {t('greenlight.proposeProject')}
-                                    </Button>
-                                </Link>
-                            </motion.div>
+                            <EmptyState
+                                icon={<Ghost />}
+                                title={t('greenlight.emptyHere')}
+                                description={t('greenlight.noProjectMatch')}
+                                action={{ label: t('greenlight.proposeProject'), to: '/wishboard/new' }}
+                            />
                         ) : (
                             <>
                                 <motion.div
@@ -480,21 +445,21 @@ const WishboardPage: React.FC = () => {
                                     />
 
                                     {/* VIP Widget for mobile */}
-                                    <div className="p-6 rounded-2xl bg-gradient-to-br from-green-500/10 to-emerald-600/5 border border-green-500/10 relative overflow-hidden">
+                                    <div className="p-6 rounded-2xl bg-white/5 border border-white/10 relative overflow-hidden">
                                         <div className="absolute top-0 right-0 p-4 opacity-20">
-                                            <Zap className="h-24 w-24 text-green-500 -mr-6 -mt-6" />
+                                            <Zap className="h-24 w-24 text-red-500 -mr-6 -mt-6" />
                                         </div>
                                         <ShinyText text={t('greenlight.becomeVip')} speed={3} color="#ffffff" shineColor="#facc15" className="text-lg font-bold mb-2 relative z-10 block" />
-                                        <p className="text-sm text-green-100/70 mb-4 relative z-10">
+                                        <p className="text-sm text-red-100/70 mb-4 relative z-10">
                                             {t('greenlight.vipPriorityDesc')}
                                         </p>
                                         <Link to="/vip">
                                             <AnimatedBorderCard
-                                                highlightColor="34 197 94"
+                                                highlightColor="220 38 38"
                                                 backgroundColor="23 23 23"
                                                 className="w-full flex items-center justify-center h-10 px-4 cursor-pointer hover:scale-105 active:scale-95 transition-all group rounded-xl"
                                             >
-                                                <span className="font-bold text-sm text-white group-hover:text-green-500 transition-colors">
+                                                <span className="font-bold text-sm text-white group-hover:text-red-500 transition-colors">
                                                     {t('greenlight.discoverAdvantages')}
                                                 </span>
                                             </AnimatedBorderCard>
@@ -517,21 +482,21 @@ const WishboardPage: React.FC = () => {
                             />
 
                             {/* Additional Widget */}
-                            <div className="mt-6 p-6 rounded-2xl bg-gradient-to-br from-green-500/10 to-emerald-600/5 border border-green-500/10 relative overflow-hidden">
+                            <div className="mt-6 p-6 rounded-2xl bg-white/5 border border-white/10 relative overflow-hidden">
                                 <div className="absolute top-0 right-0 p-4 opacity-20">
-                                    <Zap className="h-24 w-24 text-green-500 -mr-6 -mt-6" />
+                                    <Zap className="h-24 w-24 text-red-500 -mr-6 -mt-6" />
                                 </div>
                                 <ShinyText text={t('greenlight.becomeVip')} speed={3} color="#ffffff" shineColor="#facc15" className="text-lg font-bold mb-2 relative z-10 block" />
-                                <p className="text-sm text-green-100/70 mb-4 relative z-10">
+                                <p className="text-sm text-red-100/70 mb-4 relative z-10">
                                     {t('greenlight.vipPriorityDesc')}
                                 </p>
                                 <Link to="/vip">
                                     <AnimatedBorderCard
-                                        highlightColor="34 197 94"
+                                        highlightColor="220 38 38"
                                         backgroundColor="23 23 23"
                                         className="w-full flex items-center justify-center h-10 px-4 cursor-pointer hover:scale-105 active:scale-95 transition-all group lg:rounded-xl"
                                     >
-                                        <span className="font-bold text-sm text-white group-hover:text-green-500 transition-colors">
+                                        <span className="font-bold text-sm text-white group-hover:text-red-500 transition-colors">
                                             {t('greenlight.discoverAdvantages')}
                                         </span>
                                     </AnimatedBorderCard>
@@ -560,7 +525,7 @@ const WishboardPage: React.FC = () => {
                 <div className="space-y-6">
                     <div>
                         <h4 className="flex items-center gap-2 text-lg font-medium text-white mb-2">
-                            <span className="h-2 w-2 rounded-full bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.5)]"></span>
+                            <span className="h-2 w-2 rounded-full bg-red-500 shadow-[0_0_10px_rgba(220,38,38,0.5)]"></span>
                             {t('greenlight.conceptTitle')}
                         </h4>
                         <p className="text-sm text-white/70 leading-relaxed">
@@ -569,8 +534,8 @@ const WishboardPage: React.FC = () => {
                     </div>
 
                     <div className="grid sm:grid-cols-2 gap-3">
-                        <div className="p-4 rounded-xl bg-white/5 border border-white/5 hover:border-green-500/30 transition-colors">
-                            <h5 className="font-bold text-green-400 mb-1 flex items-center gap-2">
+                        <div className="p-4 rounded-xl bg-white/5 border border-white/5 hover:border-red-500/30 transition-colors">
+                            <h5 className="font-bold text-red-400 mb-1 flex items-center gap-2">
                                 <Check className="h-4 w-4" /> {t('greenlight.statusGreenlighted')}
                             </h5>
                             <p className="text-xs text-white/60">{t('greenlight.statusGreenlightedDesc')}</p>
@@ -581,8 +546,8 @@ const WishboardPage: React.FC = () => {
                             </h5>
                             <p className="text-xs text-white/60">{t('greenlight.statusUnderReviewDesc')}</p>
                         </div>
-                        <div className="p-4 rounded-xl bg-white/5 border border-white/5 hover:border-blue-400/30 transition-colors">
-                            <h5 className="font-bold text-blue-400 mb-1 flex items-center gap-2">
+                        <div className="p-4 rounded-xl bg-white/5 border border-white/5 hover:border-white/30 transition-colors">
+                            <h5 className="font-bold text-red-400 mb-1 flex items-center gap-2">
                                 <Search className="h-4 w-4" /> {t('greenlight.statusScouting')}
                             </h5>
                             <p className="text-xs text-white/60">{t('greenlight.statusScoutingDesc')}</p>
@@ -595,8 +560,8 @@ const WishboardPage: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="bg-gradient-to-r from-green-500/10 to-emerald-500/10 border border-green-500/20 rounded-xl p-4">
-                        <p className="text-sm text-green-200">
+                    <div className="bg-white/5 border border-white/10 rounded-xl p-4">
+                        <p className="text-sm text-red-200">
                             💡 <strong>{t('greenlight.tipLabel')}</strong> {t('greenlight.tipText')}
                         </p>
                     </div>
@@ -647,7 +612,7 @@ const WishboardPage: React.FC = () => {
 
                         <button
                             onClick={() => window.location.href = '/login-bip39'}
-                            className="relative flex items-center justify-center gap-3 w-full px-4 py-3.5 bg-white/5 hover:bg-white/10 text-white border border-white/10 rounded-xl transition-all font-medium"
+                            className="relative flex items-center justify-center gap-3 w-full px-4 py-3.5 bg-white/5 hover:bg-white/10 text-white border border-white/10 rounded-[14px] transition-all font-medium"
                         >
                     <svg className="w-5 h-5 text-white opacity-60" fill="currentColor" viewBox="0 0 24 24">
                                 <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z" />

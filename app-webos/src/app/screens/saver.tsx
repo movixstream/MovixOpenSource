@@ -10,7 +10,9 @@ import { bgImage } from '../ui/parts';
 const SLIDE = 8000;
 let last = Date.now();
 ['keydown', 'mousemove', 'click'].forEach((name) => window.addEventListener(name, () => (last = Date.now()), true));
-const busy = () => document.hidden || nav.routes().some((r) => r.name === 'player' || r.name === 'trailer');
+/** Écrans qui lisent une vidéo. */
+export const PLAYING = ['player', 'trailer', 'channel'];
+const busy = () => document.hidden || nav.routes().some((r) => PLAYING.indexOf(r.name) >= 0);
 
 const Show = () => {
   const [items, setItems] = useState<Item[]>([]);

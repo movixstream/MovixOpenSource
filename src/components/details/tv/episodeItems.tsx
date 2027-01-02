@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import AlertButton from '@/components/AlertButton';
 import type { useAntiSpoilerSettings } from '@/hooks/useAntiSpoilerSettings';
+import { formatDuration } from '@/utils/duration';
 import { getTmdbImageUrl } from '@/utils/tmdbImages';
 import { formatAiringDate, getAiringLabel, type resolveEpisodeAiring } from '@/utils/tvAiring';
 import { mergeEpisode, type serverEpisodeMap } from '@/utils/titleHistoryMerge';
@@ -17,10 +18,6 @@ type AntiSpoiler = ReturnType<typeof useAntiSpoilerSettings>;
 /** Nom d'une langue Anime-Sama (« VF », « VOSTFR »…). */
 export const animeLanguageLabel = (language: string, t: TFunction): string =>
   t(`details.languages.${language.toLowerCase()}`, { defaultValue: language.toUpperCase() });
-
-export const tvRuntimeText = (minutes: number, t: TFunction) => (minutes >= 60
-  ? t('details.runtimeHours', { hours: Math.floor(minutes / 60), paddedMinutes: String(minutes % 60).padStart(2, '0') })
-  : t('details.runtimeMinutes', { minutes }));
 
 /**
  * État d'un épisode. « Vu » : sa marque. Progression : stockage local d'abord,
@@ -78,7 +75,7 @@ interface EpisodeItemContext {
 /** Épisode TMDB (ou TVmaze) prêt pour `TvEpisodeList`, anti-spoil appliqué. */
 export function toTvEpisodeItem(episode: TvEpisode, context: EpisodeItemContext): TvEpisodeItem {
   const { id, showName, season, selectedEpisode, watchState: state, watchStatus, airing, airingNow, antiSpoiler, sizing, thumbCssWidth, language, t } = context;
-  const hideNames = antiSpoiler.shouldHide('episodeNames');
+  const hideNames = antiSpoiler.shouldHide('episodeNames', state.seen);
   // `still_url` : image TVmaze complète, laissée telle quelle.
   const still = episode.still_path || episode.still_url;
   const reminderAt = airing.timestamp ?? (airing.date ? Date.parse(`${airing.date}T00:00:00Z`) : NaN);
@@ -98,17 +95,17 @@ export function toTvEpisodeItem(episode: TvEpisode, context: EpisodeItemContext)
     imageUrl: still && thumbCssWidth !== null
       ? getTmdbImageUrl(still, { kind: 'still', quality: sizing.quality, width: stillWidth(thumbCssWidth), role: 'card' })
       : null,
-    imageHidden: antiSpoiler.shouldHide('episodeImages'),
+    imageHidden: antiSpoiler.shouldHide('episodeImages', state.seen),
     airing: airing.kind === 'unconfirmed' ? null : airing.kind,
     meta: [
-      episode.runtime ? tvRuntimeText(episode.runtime, t) : null,
+      episode.runtime ? formatDuration(episode.runtime, language) : null,
       airing.date || airing.timestamp !== null
         ? (airing.kind === 'aired' ? formatAiringDate(airing, language) : getAiringLabel(airing, t, language, airingNow))
         : null,
     ].filter((part): part is string => Boolean(part)),
     metaWide: episode.vote_average && episode.vote_average > 0 ? [`★ ${formatDetailsRating(episode.vote_average, language)}`] : [],
     overview: episode.overview
-      ? (antiSpoiler.shouldHide('episodeOverviews') ? antiSpoiler.getMaskedContent(episode.overview, 'episodeOverviews') : episode.overview)
+      ? (antiSpoiler.shouldHide('episodeOverviews', state.seen) ? antiSpoiler.getMaskedContent(episode.overview, 'episodeOverviews') : episode.overview)
       : null,
     progress: state.merged.percent,
     status: state.seen ? 'seen' : state.current ? 'current' : null,

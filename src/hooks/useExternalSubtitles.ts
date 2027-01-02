@@ -82,8 +82,8 @@ export function useExternalSubtitles(
   query: SubtitleQuery | null,
   preferredLang: string,
 ): UseExternalSubtitlesResult {
-  const [result, setResult] = useState<{ tracks: SubtitleTrack[]; errors: ProviderError[] }>(
-    { tracks: EMPTY_TRACKS, errors: EMPTY_ERRORS },
+  const [result, setResult] = useState<{ key: string; tracks: SubtitleTrack[]; errors: ProviderError[] }>(
+    { key: '', tracks: EMPTY_TRACKS, errors: EMPTY_ERRORS },
   );
   const [loading, setLoading] = useState(false);
 
@@ -105,14 +105,14 @@ export function useExternalSubtitles(
 
   useEffect(() => {
     if (!stableQuery || !stableQuery.tmdbId) {
-      setResult({ tracks: EMPTY_TRACKS, errors: EMPTY_ERRORS });
+      setResult({ key: resultCacheKey, tracks: EMPTY_TRACKS, errors: EMPTY_ERRORS });
       setLoading(false);
       return;
     }
 
     const cached = resultCacheRef.current.get(resultCacheKey);
     if (cached) {
-      setResult(cached);
+      setResult({ key: resultCacheKey, ...cached });
       setLoading(false);
       return;
     }
@@ -125,7 +125,7 @@ export function useExternalSubtitles(
     // pendant que la nouvelle recherche est en cours. On reutilise les
     // constantes EMPTY_TRACKS/EMPTY_ERRORS pour ne pas creer de nouvelles
     // references a chaque rendu.
-    setResult({ tracks: EMPTY_TRACKS, errors: EMPTY_ERRORS });
+    setResult({ key: resultCacheKey, tracks: EMPTY_TRACKS, errors: EMPTY_ERRORS });
     setLoading(true);
 
     (async () => {
@@ -143,11 +143,11 @@ export function useExternalSubtitles(
 
       const next = { tracks: search.tracks, errors: search.errors };
       resultCacheRef.current.set(resultCacheKey, next);
-      setResult(next);
+      setResult({ key: resultCacheKey, ...next });
       setLoading(false);
     })().catch(() => {
       if (cancelled) return;
-      setResult({ tracks: EMPTY_TRACKS, errors: EMPTY_ERRORS });
+      setResult({ key: resultCacheKey, tracks: EMPTY_TRACKS, errors: EMPTY_ERRORS });
       setLoading(false);
     });
 
@@ -159,5 +159,7 @@ export function useExternalSubtitles(
     };
   }, [key, stableQuery, preferredLang, resultCacheKey]);
 
+  // Au rendu qui change d'épisode, l'état est encore celui du précédent.
+  if (result.key !== resultCacheKey) return { tracks: EMPTY_TRACKS, loading: true, providerErrors: EMPTY_ERRORS };
   return { tracks: result.tracks, loading, providerErrors: result.errors };
 }

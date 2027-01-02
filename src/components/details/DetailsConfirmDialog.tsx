@@ -25,7 +25,7 @@ export function DetailsConfirmDialog({
 }: DetailsConfirmDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-md flex-col gap-0 overflow-y-auto border-white/10 bg-gray-900 backdrop-blur-none">
+      <DialogContent className="flex max-h-[90vh] w-[calc(100%-2rem)] max-w-md flex-col gap-0 overflow-y-auto border-white/10 bg-gray-800 backdrop-blur-none">
         <DialogTitle className="mb-2 pr-8 text-xl leading-tight">{title}</DialogTitle>
         {highlight && <p className="mb-3 text-[15px] font-medium text-white">{highlight}</p>}
         <DialogDescription className="mb-6 text-[15px] leading-relaxed text-white/70">{description}</DialogDescription>

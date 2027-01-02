@@ -2,12 +2,21 @@ package com.movix.tv.ui.nav
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
+import com.movix.tv.data.cinegraph.CineKind
+import com.movix.tv.data.explore.DiscoverFilter
+import com.movix.tv.data.explore.TitleRequest
+import com.movix.tv.data.explore.SharedList
+import com.movix.tv.data.live.LiveChannel
+import com.movix.tv.data.party.PartySeat
 import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
 import com.movix.tv.ui.player.PlayTarget
 
 /** Sections du rail. */
-enum class Section { SEARCH, HOME, MOVIES, SERIES, ANIME, WATCHLIST, SETTINGS }
+enum class Section { SEARCH, HOME, MOVIES, SERIES, ANIME, EXPLORE, LIVE, PARTY, WATCHLIST, SETTINGS }
+
+/** Pages d'« Explorer » ouvertes par ses tuiles (la grille filtrée a sa propre route). */
+enum class ExplorePage { TOPTEN, SAGAS, CALENDAR, SURPRISE, CINEGRAPH, SHARED, YEAR, REQUESTS }
 
 sealed interface Route {
     data class Main(val section: Section) : Route
@@ -20,7 +29,22 @@ sealed interface Route {
      * ouvertures : chacune repart du début, le retour d'une fiche garde la même.
      */
     data class Collection(val rowId: String, val openedAt: Long = System.nanoTime()) : Route
-    data class Player(val target: PlayTarget) : Route
+    /** Chaque ouverture repart du début ; le retour d'une fiche garde la même. */
+    data class Explore(val page: ExplorePage, val openedAt: Long = System.nanoTime()) : Route
+    data class Saga(val id: Int) : Route
+    /** Une demande, ouverte depuis « Demandes ». */
+    data class Request(val request: TitleRequest) : Route
+    /** Carte CinéGraph autour d'un titre ou d'un artiste. */
+    data class CineMap(val kind: CineKind, val id: Int, val title: String, val openedAt: Long = System.nanoTime()) : Route
+    /** « Pourquoi c'est là ? », pour l'élément [start] de [map]. */
+    data class CineWhy(val map: com.movix.tv.data.cinegraph.CineMap, val start: String, val openedAt: Long = System.nanoTime()) : Route
+    /** Liste d'un membre, ouverte depuis « Listes partagées ». */
+    data class Shared(val list: SharedList) : Route
+    data class Discover(val filter: DiscoverFilter, val openedAt: Long = System.nanoTime()) : Route
+    /** Chaîne de TV en direct ; [channels] : la liste d'où elle vient, pour zapper. */
+    data class Channel(val channels: List<LiveChannel>, val channel: LiveChannel) : Route
+    /** [seat] : place prise dans un salon WatchParty, que le lecteur va suivre. */
+    data class Player(val target: PlayTarget, val seat: PartySeat? = null) : Route
     /** Liaison au compte (code à 5 caractères). */
     data object Link : Route
 }
@@ -37,6 +61,10 @@ class Navigator {
     val depth: Int get() = stack.size
     /** Écran juste sous l'écran courant (`null` à la racine). */
     val previous: Route? get() = stack.getOrNull(stack.lastIndex - 1)
+
+    /** Les quatre dernières cartes CinéGraph enchaînées jusqu'à l'écran courant. */
+    fun cineTrail(): List<String> =
+        stack.takeLastWhile { it is Route.CineMap || it is Route.CineWhy }.filterIsInstance<Route.CineMap>().map { it.title }.takeLast(4)
 
     fun push(route: Route) {
         if (stack.last() != route) stack.add(route)

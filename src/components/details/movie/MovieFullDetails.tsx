@@ -6,7 +6,7 @@ import { getTmdbImageUrl } from '@/utils/tmdbImages';
 import { cn } from '@/lib/utils';
 import { DetailsModeToggle } from '../DetailsModeToggle';
 import { DetailsCollapse } from '../motion';
-import { formatDetailsCountry, formatDetailsLanguage, formatDetailsMoney } from '../format';
+import { formatDetailsCountry, formatDetailsLanguage, formatDetailsMoney, formatDetailsRating } from '../format';
 
 /** Champs de la fiche TMDB d'un film lus par le bloc « Détails » déplié. */
 export interface MovieFullDetailsSource {
@@ -216,9 +216,9 @@ export function MovieFullDetails({
                   <div className="rounded-lg bg-black/40 p-3">
                     <h5 className="mb-1 text-xs font-semibold text-white">{t('details.positiveFactors')}</h5>
                     <ul className="list-disc space-y-0.5 pl-4 text-xs text-white/80">
-                      {movie.vote_average >= 7 && <li>{t('details.highRating', { rating: movie.vote_average })}</li>}
+                      {movie.vote_average >= 7 && <li>{t('details.highRating', { rating: formatDetailsRating(movie.vote_average, i18n.language) })}</li>}
                       {Boolean(movie.belongs_to_collection) && <li>{t('details.belongsToFranchise')}</li>}
-                      {movie.genres?.some((genre) => ['Action', 'Adventure', 'Animation', 'Fantasy', 'Science Fiction'].includes(genre.name))
+                      {movie.genres?.some((genre) => [28, 12, 16, 14, 878].includes(genre.id))
                         && <li>{t('details.popularGenre')}</li>}
                       {movie.production_companies?.some((company) => (
                         ['Walt Disney Pictures', 'Marvel Studios', 'Universal Pictures', 'Warner Bros.'].includes(company.name)
@@ -228,11 +228,11 @@ export function MovieFullDetails({
                   <div className="rounded-lg bg-black/40 p-3">
                     <h5 className="mb-1 text-xs font-semibold text-white">{t('details.limitingFactors')}</h5>
                     <ul className="list-disc space-y-0.5 pl-4 text-xs text-white/80">
-                      {movie.vote_average < 6 && <li>{t('details.lowRating', { rating: movie.vote_average })}</li>}
+                      {movie.vote_average < 6 && <li>{t('details.lowRating', { rating: formatDetailsRating(movie.vote_average, i18n.language) })}</li>}
                       {budget > 150000000 && <li>{t('details.veryHighBudget')}</li>}
                       {movie.production_countries?.every((country) => country.iso_3166_1 !== 'US')
                         && <li>{t('details.nonHollywood')}</li>}
-                      {movie.genres?.some((genre) => ['Documentary', 'Foreign', 'History', 'War'].includes(genre.name))
+                      {movie.genres?.some((genre) => [99, 36, 10752].includes(genre.id))
                         && <li>{t('details.nicheGenre')}</li>}
                       {releaseTime > new Date(2020, 0, 1).getTime() && releaseTime < new Date(2022, 0, 1).getTime()
                         && <li>{t('details.pandemicRelease')}</li>}

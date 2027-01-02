@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Eye, EyeOff, Shield, LogIn, UserPlus } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Shield, LogIn, UserPlus, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -12,6 +12,7 @@ import {
 import { getSessionCreationHeaders } from '../utils/sessionClientId';
 import { useTurnstileBypass } from '../hooks/useTurnstileBypass';
 import { TURNSTILE_SITE_KEY } from '../utils/turnstileKeys';
+import { Textarea } from '@/components/ui/textarea';
 const API_URL = import.meta.env.VITE_MAIN_API;
 
 declare global {
@@ -215,10 +216,10 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
           </p>
         </div>
 
-        <div className="bg-gray-900/50 border border-gray-800 rounded-2xl p-6 backdrop-blur-sm">
+        <div className="bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-sm">
           <div className="mb-6">
-            <div className="bg-gradient-to-br from-blue-500/10 to-purple-600/10 border border-blue-500/30 rounded-xl p-4 mb-6">
-              <Shield className="w-8 h-8 text-blue-400 mx-auto mb-2" />
+            <div className="bg-gradient-to-br from-white/10 to-white/5 border border-white/20 rounded-xl p-4 mb-6">
+              <Shield className="w-8 h-8 text-red-400 mx-auto mb-2" />
               <p className="text-gray-300 text-sm text-center mb-3">
                 {isLinkMode
                   ? t('auth.bip39.enter12WordsToLink', 'Entrez vos 12 mots pour lier ce compte BIP39.')
@@ -236,11 +237,11 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
                 {t('auth.bip39.phraseLabel')}
               </label>
               <div className="relative">
-                <textarea
+                <Textarea
                   value={mnemonic}
                   onChange={(e) => setMnemonic(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleLogin(); } }}
-                  className="w-full bg-gray-800/70 text-white px-4 py-3 pr-12 rounded-xl border border-gray-700 focus:ring-2 focus:ring-red-500 outline-none transition-all duration-300 resize-none"
+                  className="pr-12"
                   placeholder={t('auth.bip39.phrasePlaceholder')}
                   rows={3}
                 />
@@ -257,7 +258,7 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
               <motion.div
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mt-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg"
+                className="mt-4 p-3 bg-white/10 border border-white/10 rounded-lg"
               >
                 <p className="text-red-400 text-sm">{error}</p>
               </motion.div>
@@ -276,11 +277,11 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
               whileTap={{ scale: 0.98 }}
               onClick={handleLogin}
               disabled={!mnemonic.trim() || isLoading || (isTurnstileEnabled && !turnstileToken) || (isLinkMode && !hasLinkSession)}
-              className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white py-3 rounded-xl font-medium hover:from-red-700 hover:to-red-800 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full bg-red-600 text-white py-3 rounded-[14px] font-medium hover:bg-red-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {isLoading ? (
                 <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   {isLinkMode
                     ? t('auth.bip39.linking', 'Liaison en cours...')
                     : t('auth.bip39.connecting')}
@@ -305,7 +306,7 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
                   whileTap={{ scale: 0.98 }}
                   onClick={() => { navigate('/create-account'); }}
                   disabled={isLoading}
-                  className="w-full rounded-xl border border-white/10 bg-white/5 py-3 font-medium text-white transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full rounded-[14px] border border-white/10 bg-white/5 py-3 font-medium text-white transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   <UserPlus className="w-4 h-4" />
                   {t('auth.createSecureAccount', 'Créer un compte sécurisé')}
@@ -323,7 +324,7 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
                   whileTap={{ scale: 0.98 }}
                   onClick={() => { navigate('/link-bip39/create', { state: { returnTo: returnPath } }); }}
                   disabled={isLoading || !hasLinkSession}
-                  className="w-full rounded-xl border border-white/10 bg-white/5 py-3 font-medium text-white transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="w-full rounded-[14px] border border-white/10 bg-white/5 py-3 font-medium text-white transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {t('auth.bip39.createAndLinkButton', 'Créer et lier un nouveau compte BIP39')}
                 </motion.button>

@@ -3,7 +3,6 @@ package com.movix.tv.ui.profiles
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -54,12 +53,16 @@ import com.movix.tv.data.age.AgeRules
 import com.movix.tv.data.local.UiKeys
 import com.movix.tv.data.local.UiPrefs
 import com.movix.tv.ui.components.AgeBadge
+import com.movix.tv.ui.components.Loading
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
+import com.movix.tv.ui.components.focusBrackets
 import com.movix.tv.ui.components.focusProgress
 import com.movix.tv.ui.components.focusScale
 import com.movix.tv.ui.components.pressProgress
 import com.movix.tv.ui.components.pressScale
+import com.movix.tv.ui.components.rememberParentalGate
+import com.movix.tv.ui.library.ConfirmDialog
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import kotlinx.coroutines.NonCancellable
@@ -67,7 +70,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Ce que montre l'écran ; Retour remonte d'un cran (avatars → éditeur → liste). */
-private enum class PickerView { LIST, EDITOR, AVATARS, CONFIRM_DELETE, SIGNED_OUT }
+private enum class PickerView { LIST, EDITOR, AVATARS, SIGNED_OUT }
 
 /** Élément de la liste qui reprend le focus quand elle revient à l'écran. */
 private sealed interface ListFocus {
@@ -77,9 +80,6 @@ private sealed interface ListFocus {
     data object Add : ListFocus
     data object Manage : ListFocus
 }
-
-/** Limite d'âge proposée d'office à un profil créé sur la télé (profil enfant). */
-private const val NEW_PROFILE_LIMIT = 7
 
 /** Voile posé sur les avatars en mode gestion, sous le crayon. */
 private val ManageVeil = Color(0x99000000)
@@ -99,10 +99,11 @@ private val ManageVeil = Color(0x99000000)
  * qui avait ouvert le cran quitté.
  */
 @Composable
-fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier, startManaging: Boolean = false) {
+fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier, startManaging: Boolean = false, startCode: String? = null) {
     val container = LocalContext.current.container
     val scope = rememberCoroutineScope()
     val account by container.accounts.state.collectAsStateWithLifecycle()
+    val gone by container.accounts.profileGone.collectAsStateWithLifecycle()
     val values by container.store.values.collectAsStateWithLifecycle()
     // Avatars du site (`/avatars/…`) : servis par le domaine actuel du site.
     val siteHost = rememberSiteHost()
@@ -115,6 +116,8 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
     var attempt by remember { mutableIntStateOf(0) }
 
     var managing by remember { mutableStateOf(startManaging) }
+    // Code parental donné pour cet écran : le serveur le demande à chaque changement protégé.
+    var code by remember { mutableStateOf(startCode) }
     // Éditeur ouvert (nouveau profil ou profil existant), gardé pendant le choix de l'avatar.
     var draft by remember { mutableStateOf<ProfileDraft?>(null) }
     var pickingAvatar by remember { mutableStateOf(false) }
@@ -130,7 +133,6 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
     val view = when {
         signedOut -> PickerView.SIGNED_OUT
         draft != null && pickingAvatar -> PickerView.AVATARS
-        draft != null && confirmingDelete -> PickerView.CONFIRM_DELETE
         draft != null -> PickerView.EDITOR
         else -> PickerView.LIST
     }
@@ -178,9 +180,8 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
         focusList(target)
     }
 
-    fun choose(p: LinkedProfile) {
+    fun switchTo(p: LinkedProfile) {
         if (switching) return
-        if (p.id == currentId) { onDone(); return }
         switching = true
         switchFailed = false
         scope.launch {
@@ -188,6 +189,27 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
             switching = false
             if (ok) onDone() else switchFailed = true
         }
+    }
+
+    val parental = container.accounts.parental
+    val gate = rememberParentalGate()
+
+    fun choose(p: LinkedProfile) {
+        if (switching) return
+        if (p.id == currentId) { onDone(); return }
+        gate.ask(parental.guards(account?.ageRestriction, AgeRules.profileLimit(p.ageRestriction))) { switchTo(p) }
+    }
+
+    /** Déjà en gestion, le code a été donné à l'ouverture. */
+    fun ifUnlocked(action: () -> Unit) = gate.ask(!managing && parental.locks(account?.ageRestriction)) {
+        if (it != null) code = it
+        action()
+    }
+
+    /** Le serveur demande le code : le donner, puis recommencer. */
+    fun retryWithCode(again: () -> Unit) = gate.ask(true) {
+        code = it
+        again()
     }
 
     fun openEditor(p: LinkedProfile) {
@@ -202,7 +224,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
         error = null
         editorFocus = EditorFocus.ENTRY
         // Un avatar que les autres profils n'ont pas, proposé d'office : on peut le changer.
-        draft = ProfileDraft(null, defaultName, ProfileRules.newProfileAvatar(profiles.map { it.avatar }), NEW_PROFILE_LIMIT)
+        draft = ProfileDraft(null, defaultName, ProfileRules.newProfileAvatar(profiles.map { it.avatar }), limit = 0)
     }
 
     fun setManaging(on: Boolean) {
@@ -224,8 +246,8 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
         scope.launch {
             // Mené au bout même si l'écran se ferme : le profil enregistré est gardé sur la télé.
             val result = withContext(NonCancellable) {
-                if (original == null) container.accounts.createProfile(d.name, d.limit, d.avatar)
-                else container.accounts.updateProfile(original, d.name, d.avatar, d.limit)
+                if (original == null) container.accounts.createProfile(d.name, d.limit, d.avatar, code)
+                else container.accounts.updateProfile(original, d.name, d.avatar, d.limit, code)
             }
             busy = null
             when (result.status) {
@@ -239,6 +261,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                     // La liste du serveur fait foi (elle a pu être lue avant l'envoi). Rien envoyé : rien à relire.
                     if (saved !== original) attempt++
                 }
+                ProfileChange.CODE -> retryWithCode(::save)
                 ProfileChange.REFUSED -> error = if (original == null) R.string.profiles_new_refused else R.string.profiles_edit_refused
                 ProfileChange.NETWORK -> error = R.string.profiles_network
                 // Session supprimée depuis le site : l'écran le dit (plus de compte).
@@ -253,7 +276,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
         error = null
         busy = R.string.profiles_deleting
         scope.launch {
-            val status = withContext(NonCancellable) { container.accounts.deleteProfile(target) }
+            val status = withContext(NonCancellable) { container.accounts.deleteProfile(target, code) }
             busy = null
             when (status) {
                 ProfileChange.OK -> {
@@ -264,18 +287,12 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                     closeEditor(neighbor?.let { ListFocus.Tile(it.id) } ?: ListFocus.Add)
                     attempt++
                 }
+                ProfileChange.CODE -> retryWithCode(::delete)
                 ProfileChange.REFUSED -> error = R.string.profiles_delete_refused
                 ProfileChange.NETWORK -> error = R.string.profiles_network
                 ProfileChange.SIGNED_OUT -> signedOut = true
             }
         }
-    }
-
-    fun keepProfile() {
-        if (busy != null) return
-        confirmingDelete = false
-        error = null
-        editorFocus = EditorFocus.DELETE
     }
 
     BackHandler {
@@ -286,7 +303,6 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                 pickingAvatar = false
                 editorFocus = EditorFocus.AVATAR
             }
-            PickerView.CONFIRM_DELETE -> keepProfile()
             // Rien n'est enregistré ; le focus revient sur la tuile qui a ouvert l'éditeur.
             PickerView.EDITOR -> if (busy == null) closeEditor(draft?.original?.let { ListFocus.Tile(it.id) } ?: ListFocus.Add)
             PickerView.LIST -> when {
@@ -295,6 +311,16 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                 else -> onBack()
             }
         }
+    }
+
+    // L'attente et l'échec se disent ensuite sous le formulaire, resté derrière.
+    draft?.original?.takeIf { confirmingDelete }?.let { target ->
+        ConfirmDialog(
+            stringResource(R.string.profiles_delete_title, target.name), stringResource(R.string.profiles_delete_body), stringResource(R.string.profiles_delete_confirm),
+            onClose = { confirmingDelete = false },
+            cancelLabel = stringResource(R.string.profiles_delete_keep),
+            onConfirm = ::delete,
+        )
     }
 
     Box(
@@ -322,20 +348,18 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                 PickerView.LIST -> stringResource(if (managing) R.string.profiles_manage else R.string.profiles_title)
                 PickerView.EDITOR, PickerView.AVATARS ->
                     stringResource(if (editing?.original == null) R.string.profiles_new_title else R.string.profiles_edit_title)
-                PickerView.CONFIRM_DELETE -> stringResource(R.string.profiles_delete_title, editing?.original?.name.orEmpty())
                 PickerView.SIGNED_OUT -> stringResource(R.string.profiles_signed_out_title)
             }
             val body = when (view) {
-                PickerView.LIST -> stringResource(if (managing) R.string.profiles_manage_body else R.string.profiles_body)
+                PickerView.LIST -> stringResource(if (managing) R.string.profiles_manage_body else if (gone) R.string.profiles_gone else R.string.profiles_body)
                 PickerView.EDITOR, PickerView.AVATARS ->
                     stringResource(if (editing?.original == null) R.string.profiles_new_body else R.string.profiles_edit_body)
-                PickerView.CONFIRM_DELETE -> null
                 PickerView.SIGNED_OUT -> stringResource(R.string.profiles_signed_out)
             }
             Text(title, style = MovixType.Hero, textAlign = TextAlign.Center, modifier = Modifier.width(820.dp))
             if (body != null) {
                 Spacer(Modifier.height(8.dp))
-                Text(body, style = MovixType.Body, textAlign = TextAlign.Center, modifier = Modifier.width(620.dp))
+                Text(body, style = if (gone && view == PickerView.LIST && !managing) MovixType.Body.copy(color = MovixColors.Error) else MovixType.Body, textAlign = TextAlign.Center, modifier = Modifier.width(620.dp))
             }
             Spacer(Modifier.height(36.dp))
             when (view) {
@@ -346,16 +370,6 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                         withFrameNanos { }
                         closeRequester.tryFocus()
                     }
-                }
-                PickerView.CONFIRM_DELETE -> editing?.original?.let { target ->
-                    DeleteConfirm(
-                        profile = target,
-                        siteHost = siteHost,
-                        status = busy,
-                        error = error,
-                        onKeep = ::keepProfile,
-                        onConfirm = ::delete,
-                    )
                 }
                 PickerView.EDITOR, PickerView.AVATARS -> if (editing != null) {
                     // Jamais le profil en cours ni le dernier : le serveur en recréerait un, historique perdu.
@@ -396,7 +410,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                     retryRequester = retryRequester,
                     onRetry = { attempt++ },
                     onProfile = { p -> if (managing) openEditor(p) else choose(p) },
-                    onAdd = ::openNew,
+                    onAdd = { ifUnlocked(::openNew) },
                 )
             }
             if (view == PickerView.LIST) {
@@ -404,7 +418,7 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                 Box(Modifier.height(22.dp)) {
                     when {
                         switching -> Text(stringResource(R.string.profiles_switching), style = MovixType.Meta)
-                        switchFailed -> Text(stringResource(R.string.profiles_error), style = MovixType.Body.copy(color = MovixColors.Red))
+                        switchFailed -> Text(stringResource(R.string.profiles_switch_error), style = MovixType.Body.copy(color = MovixColors.Error))
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -412,9 +426,9 @@ fun ProfilePickerScreen(onDone: () -> Unit, onBack: () -> Unit, modifier: Modifi
                     if (!loading && !failed) {
                         PillButton(
                             stringResource(if (managing) R.string.profiles_manage_done else R.string.profiles_manage),
-                            { setManaging(!managing) },
+                            { ifUnlocked { setManaging(!managing) } },
                             Modifier.focusRequester(manageRequester),
-                            icon = if (managing) MovixIcons.Check else ProfileIcons.Pencil,
+                            icon = if (managing) MovixIcons.Check else null,
                         )
                     }
                     if (!managing) {
@@ -475,9 +489,9 @@ private fun ProfileList(
     onAdd: () -> Unit,
 ) {
     when {
-        loading -> Text(stringResource(R.string.profiles_loading), style = MovixType.Meta)
+        loading -> Loading()
         failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.profiles_error), style = MovixType.Body.copy(color = MovixColors.Red))
+            Text(stringResource(R.string.profiles_error), style = MovixType.Body.copy(color = MovixColors.Error))
             Spacer(Modifier.height(14.dp))
             PillButton(stringResource(R.string.profiles_retry), onRetry, Modifier.focusRequester(retryRequester))
         }
@@ -509,11 +523,12 @@ private fun AddProfileTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
         Box(
             Modifier
                 .pressScale(press)
-                .focusScale(progress, max = 1.1f)
+                .focusScale(progress)
                 .size(112.dp)
-                .border(3.dp, if (focused) MovixColors.Red else Color.Transparent, CircleShape)
+                .padding(3.dp)
+                .focusBrackets { progress.value }
                 .clickable(interactionSource = source, indication = null, onClick = onClick)
-                .padding(7.dp)
+                .padding(4.dp)
                 .clip(CircleShape)
                 .background(MovixColors.Chip),
             contentAlignment = Alignment.Center,
@@ -554,17 +569,17 @@ private fun ProfileTile(
     val press = pressProgress(source)
     Column(modifier.width(120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // Badge « 12+ » des profils enfant, au coin de l'avatar comme sur le site ; il suit le zoom du focus.
-        Box(Modifier.pressScale(press).focusScale(progress, max = 1.1f)) {
+        Box(Modifier.pressScale(press).focusScale(progress)) {
             Box(
                 Modifier
                     .size(112.dp)
-                    // Anneau à la couleur d'accent au focus, comme les crochets des cartes.
-                    .border(3.dp, if (focused) MovixColors.Red else Color.Transparent, CircleShape)
+                    .padding(3.dp)
+                    .focusBrackets { progress.value }
                     .clickable(interactionSource = source, indication = null, onClick = onClick)
-                    .padding(7.dp),
+                    .padding(4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                // Initiales sous l'image : visibles tant qu'elle charge ou si elle manque.
+                // Initiale sous l'image : visible tant qu'elle charge ou si elle manque.
                 AvatarFace(avatarUrl, profile.name, profile.id, 98.dp)
                 if (managing) {
                     Box(Modifier.size(98.dp).clip(CircleShape).background(ManageVeil), contentAlignment = Alignment.Center) {
@@ -584,8 +599,8 @@ private fun ProfileTile(
         )
         Box(Modifier.height(18.dp)) {
             when {
-                current -> Text(stringResource(R.string.profiles_current), style = MovixType.Kicker.copy(color = MovixColors.Red, fontSize = 11.sp))
                 managing && focused -> Text(stringResource(R.string.profiles_manage_edit), style = MovixType.Kicker.copy(fontSize = 11.sp))
+                current -> Text(stringResource(R.string.profiles_current), style = MovixType.Kicker.copy(color = MovixColors.Red, fontSize = 11.sp))
             }
         }
     }

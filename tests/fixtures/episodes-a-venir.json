@@ -1,0 +1,9 @@
+[
+  { "name": "dans deux semaines", "today": "2026-12-31", "airDate": "2027-01-13", "fr": "13 janv. 2027", "en": "Jan 13, 2027" },
+  { "name": "demain", "today": "2026-12-31", "airDate": "2027-01-01", "fr": "1 janv. 2027", "en": "Jan 1, 2027" },
+  { "name": "aujourd'hui : compte comme sorti", "today": "2027-01-13", "airDate": "2027-01-13", "fr": null, "en": null },
+  { "name": "déjà sorti", "today": "2026-12-31", "airDate": "2025-01-29", "fr": null, "en": null },
+  { "name": "date absente : rien", "today": "2026-12-31", "airDate": null, "fr": null, "en": null },
+  { "name": "date vide : rien", "today": "2026-12-31", "airDate": "", "fr": null, "en": null },
+  { "name": "date impossible : rien", "today": "2026-12-31", "airDate": "2027-02-30", "fr": null, "en": null }
+]

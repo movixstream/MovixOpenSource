@@ -18,16 +18,6 @@ const positive = (value: number | null | undefined): value is number =>
 
 // --- Film -------------------------------------------------------------------------
 
-/** progress_ local fini (95 % ou plus), comme le seuil de reprise de la fiche. */
-export function localProgressFinished(raw: string | null): boolean {
-  try {
-    const value = raw ? JSON.parse(raw) : null;
-    return positive(value?.position) && positive(value?.duration) && (value.position / value.duration) * 100 >= RESUME_MAX_PERCENT;
-  } catch {
-    return false;
-  }
-}
-
 export interface ResumePoint {
   position: number;
   duration: number;

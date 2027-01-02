@@ -254,8 +254,8 @@ const AdminReferralSettings: React.FC = () => {
                 aria-pressed={filter === value}
                 onClick={() => setFilter(value)}
                 className={cn(
-                  'rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60',
-                  filter === value ? 'bg-white text-black' : 'bg-white/[0.06] text-white/70 hover:bg-white/10 hover:text-white'
+                  'rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
+                  filter === value ? 'bg-red-600 text-white' : 'bg-white/[0.06] text-white/70 hover:bg-white/10 hover:text-white'
                 )}
               >
                 {t(`referral.admin.filters.${value}`)}

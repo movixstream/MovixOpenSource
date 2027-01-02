@@ -1,10 +1,11 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Filter, X, Film, Tv, FolderOpen, SortAsc, SortDesc, Type, Monitor, Share2, CalendarDays } from 'lucide-react';
+import { Search, Filter, X, Film, Tv, FolderOpen, SortAsc, SortDesc, Type, Monitor, Share2, CalendarDays, Loader2 } from 'lucide-react';
 import InputMask from 'react-input-mask';
 import { useTranslation } from 'react-i18next';
-import CustomDropdown from './CustomDropdown';
+import { Select } from '@/components/ui/select';
 import CustomDatePicker from './CustomDatePicker';
+import { Input } from '@/components/ui/input';
 
 export type FilterItemType = 'all' | 'movie' | 'tv' | 'collection' | 'shared-list' | 'live-tv';
 
@@ -196,13 +197,13 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
         {/* Search Input */}
         <div className="relative w-full sm:w-64 lg:w-72">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white opacity-45 w-4 h-4" aria-hidden="true" />
-          <input
+          <Input
             type="text"
             placeholder={t('filter.searchByName')}
             aria-label={t('filter.searchByName')}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            className="w-full h-10 pl-10 pr-10 bg-gray-900 rounded-full text-[15px] text-white placeholder:text-white/45 focus:outline-none focus:ring-2 focus:ring-white/60"
+            className="pl-10 pr-10"
           />
           {searchInput && (
             <button
@@ -228,16 +229,16 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
                 onClick={() => handleFilterChange('typeFilter', button.value)}
                 type="button"
                 aria-pressed={isActive}
-                className={`group h-10 px-3.5 rounded-full text-sm font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.97] ${
+                className={`group h-10 px-3.5 rounded-full text-sm font-medium transition-[background-color,color,transform] duration-150 active:scale-95 ${
                   Icon ? 'flex items-center gap-1.5' : ''
                 } ${
                   isActive
-                    ? 'bg-white text-black'
-                    : 'bg-gray-900 text-white/70 hover:bg-gray-800 hover:text-white'
+                    ? 'bg-red-600 text-white'
+                    : 'bg-white/5 text-white/70 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 {/* Couleur pleine + opacity sur l'icône : une couleur transparente ferait foncer les croisements de traits */}
-                {Icon ? <Icon className={`w-4 h-4 ${isActive ? 'text-black' : 'text-white opacity-70 group-hover:opacity-100'}`} aria-hidden="true" /> : null}
+                {Icon ? <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-white opacity-70 group-hover:opacity-100'}`} aria-hidden="true" /> : null}
                 {button.label}
               </button>
             );
@@ -246,7 +247,7 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
 
         {/* Sort Controls */}
         <div className="flex gap-2 flex-wrap sm:flex-nowrap">
-           <CustomDropdown
+           <Select
              options={[
                { value: 'date', label: t('filter.addedDate') },
                { value: 'name', label: t('filter.name') }
@@ -255,7 +256,6 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
              onChange={(value) => handleFilterChange('sortBy', value as 'date' | 'name')}
              disabled={isSorting}
              className="min-w-[140px]"
-             position="bottom"
            />
            
            <button
@@ -263,13 +263,13 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
              disabled={isSorting}
              type="button"
              aria-label={`${filters.sortOrder === 'asc' ? t('filter.sortOrderDesc') : t('filter.sortOrderAsc')}`}
-             className={`inline-flex h-10 w-10 items-center justify-center bg-gray-900 rounded-full text-white hover:bg-gray-800 transition-colors ${
+             className={`inline-flex h-10 w-10 items-center justify-center bg-white/5 rounded-full text-white hover:bg-white/10 transition-colors ${
                isSorting ? 'opacity-50 cursor-not-allowed' : ''
              }`}
              title={`${filters.sortOrder === 'asc' ? t('filter.sortOrderDesc') : t('filter.sortOrderAsc')}`}
            >
              {isSorting ? (
-               <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
              ) : filters.sortOrder === 'asc' ? (
                <SortAsc className="w-4 h-4" />
              ) : (
@@ -285,8 +285,8 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
           aria-expanded={showAdvancedFilters}
           className={`group h-10 px-3.5 rounded-full text-sm font-medium transition-colors flex items-center gap-2 ${
             showAdvancedFilters
-              ? 'bg-white text-black'
-              : 'bg-gray-900 text-white/70 hover:bg-gray-800 hover:text-white'
+              ? 'bg-red-600 text-white'
+              : 'bg-white/5 text-white/70 hover:bg-white/10 hover:text-white'
           }`}
         >
           <Filter className={`w-4 h-4 ${showAdvancedFilters ? 'text-black' : 'text-white opacity-70 group-hover:opacity-100'}`} aria-hidden="true" />
@@ -314,7 +314,7 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2, ease: 'easeInOut' }}
-            className="mt-3 rounded-xl bg-gray-900 p-4"
+            className="mt-3 rounded-xl bg-white/5 p-4"
           >
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Date Range Filter */}
@@ -356,7 +356,6 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
                         }}
                         placeholder={t('filter.startDate')}
                         className="flex-1"
-                        position="bottom"
                         maxDate={filters.dateRange?.end}
                       />
                       <CustomDatePicker
@@ -369,7 +368,6 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
                         }}
                         placeholder={t('filter.endDate')}
                         className="flex-1"
-                        position="bottom"
                         minDate={filters.dateRange?.start}
                       />
                     </>
@@ -400,7 +398,7 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
                           }
                         }}
                         placeholder={t('common.dateInputPlaceholder')}
-                        className="flex-1 h-10 px-3 bg-black/40 rounded-lg text-white text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-white/60"
+                        className="flex-1 h-10 px-3 bg-black/40 rounded-lg text-white text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-white"
                       />
                       <InputMask
                         mask="99/99/9999"
@@ -427,7 +425,7 @@ const FilterSystem: React.FC<FilterSystemProps> = ({
                           }
                         }}
                         placeholder={t('common.dateInputPlaceholder')}
-                        className="flex-1 h-10 px-3 bg-black/40 rounded-lg text-white text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-white/60"
+                        className="flex-1 h-10 px-3 bg-black/40 rounded-lg text-white text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-white"
                       />
                     </div>
                   )}

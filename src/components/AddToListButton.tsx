@@ -26,7 +26,7 @@ const AddToListButton: React.FC<AddToListButtonProps> = ({
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
         onClick={() => setShowMenu(true)}
-        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700"
+        className="flex items-center gap-2 px-4 py-2 rounded-[14px] bg-white/10 hover:bg-white/20"
       >
         <List className="w-4 h-4" />
         {t('lists.addToList')}

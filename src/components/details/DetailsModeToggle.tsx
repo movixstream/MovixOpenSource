@@ -28,7 +28,7 @@ export function DetailsModeToggle({ value, onChange, ariaLabel }: {
             aria-pressed={active}
             onClick={() => { if (!active) onChange(mode); }}
             className={cn(
-              'relative min-h-10 rounded-lg px-3 text-sm font-medium transition-[color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
+              'relative min-h-10 rounded-lg px-3 text-sm font-medium transition-[color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100',
               active ? 'text-white' : 'text-white/60 hover:text-white',
             )}
           >

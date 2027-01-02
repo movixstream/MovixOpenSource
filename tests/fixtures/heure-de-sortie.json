@@ -1,0 +1,12 @@
+[
+  {"name": "ce soir : pas encore sorti", "now": "2027-01-13T10:00:00Z", "airDate": "2027-01-13", "airtime": "21:00", "airstamp": "2027-01-13T20:00:00+00:00", "needsTime": true, "fr": "À venir · aujourd’hui à 21:00", "en": "Upcoming · today at 09:00 PM"},
+  {"name": "sorti il y a une heure", "now": "2027-01-13T21:00:00Z", "airDate": "2027-01-13", "airtime": "21:00", "airstamp": "2027-01-13T20:00:00+00:00", "needsTime": true, "fr": null, "en": null},
+  {"name": "daté d'hier aux États-Unis, sort cette nuit ici", "now": "2027-01-13T23:30:00Z", "airDate": "2027-01-13", "airtime": "21:00", "airstamp": "2027-01-13T21:00:00-05:00", "needsTime": true, "fr": "À venir · aujourd’hui à 03:00", "en": "Upcoming · today at 03:00 AM"},
+  {"name": "ce soir là-bas, demain ici", "now": "2027-01-13T10:00:00Z", "airDate": "2027-01-13", "airtime": "21:00", "airstamp": "2027-01-13T21:00:00-05:00", "needsTime": true, "fr": "À venir · demain à 03:00", "en": "Upcoming · tomorrow at 03:00 AM"},
+  {"name": "daté de demain au Japon, déjà sorti ici", "now": "2027-01-12T16:00:00Z", "airDate": "2027-01-13", "airtime": "00:30", "airstamp": "2027-01-13T00:30:00+09:00", "needsTime": true, "fr": null, "en": null},
+  {"name": "demain soir là-bas, après-demain ici", "now": "2027-01-12T10:00:00Z", "airDate": "2027-01-13", "airtime": "21:00", "airstamp": "2027-01-13T21:00:00-05:00", "needsTime": true, "fr": "À venir · 14 janv. 2027 à 03:00", "en": "Upcoming · Jan 14, 2027 at 03:00 AM"},
+  {"name": "heure absente : le jour décide", "now": "2027-01-12T10:00:00Z", "airDate": "2027-01-13", "airtime": "", "airstamp": "2027-01-13T12:00:00+00:00", "needsTime": true, "fr": "Diffusion prévue le 13 janv. 2027", "en": "Scheduled for Jan 13, 2027"},
+  {"name": "heure absente le jour même : sorti", "now": "2027-01-13T10:00:00Z", "airDate": "2027-01-13", "airtime": "", "airstamp": "2027-01-13T12:00:00+00:00", "needsTime": true, "fr": null, "en": null},
+  {"name": "dans dix jours : le jour suffit", "now": "2027-01-03T10:00:00Z", "airDate": "2027-01-13", "airtime": null, "airstamp": null, "needsTime": false, "fr": "Diffusion prévue le 13 janv. 2027", "en": "Scheduled for Jan 13, 2027"},
+  {"name": "sorti depuis longtemps : rien à demander", "now": "2027-01-13T10:00:00Z", "airDate": "2025-01-29", "airtime": null, "airstamp": null, "needsTime": false, "fr": null, "en": null}
+]

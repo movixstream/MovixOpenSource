@@ -1,6 +1,6 @@
-import type { TFunction } from 'i18next';
-import type { CineMap, MapItem, PersonRef, Reason, WorkRef } from '@/services/cineGraph/types';
-import { directsPartners, joinNames } from './zones';
+import type { CineMap, MapItem, PersonRef, Reason, WorkRef } from '../../services/cineGraph/types.ts';
+import { joinNames, type Translate } from '../../utils/joinNames.ts';
+import { directsPartners } from './zones.ts';
 
 /** Ligne du panneau « Pourquoi c'est là ? ». */
 export interface ReasonLine {
@@ -18,7 +18,7 @@ export type Bridge =
 const firstValues = (values: string[], max: number) => values.slice(0, max).join(', ');
 
 /** Puce courte affichée sous chaque vignette de la carte. */
-export function reasonChip(t: TFunction, item: MapItem): string {
+export function reasonChip(t: Translate, item: MapItem): string {
   const reason = item.reasons[0];
   if (!reason) return '';
   switch (reason.type) {
@@ -50,7 +50,7 @@ export function reasonChip(t: TFunction, item: MapItem): string {
 }
 
 /** Toutes les raisons d'un élément, en phrases complètes. */
-export function reasonLines(t: TFunction, item: MapItem, map: CineMap): ReasonLine[] {
+export function reasonLines(t: Translate, item: MapItem, map: CineMap): ReasonLine[] {
   const root = map.root.title;
   const rootIsPerson = map.root.type === 'person';
   const lines: ReasonLine[] = [];
@@ -112,7 +112,7 @@ export function reasonLines(t: TFunction, item: MapItem, map: CineMap): ReasonLi
 }
 
 /** Ce qu'on dessine entre le centre et l'élément choisi. */
-export function bridgeFor(t: TFunction, item: MapItem): Bridge | null {
+export function bridgeFor(t: Translate, item: MapItem): Bridge | null {
   const reason = item.reasons[0];
   if (!reason) return null;
   switch (reason.type) {

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Source } from '../../shared/types';
 import { current, focus, focusDefault, KEY, onKeys } from '../lib/focus';
-import { LANGUAGE_CODES, langName, t, uiLang } from '../lib/i18n';
+import { comma, LANGUAGE_CODES, langName, scheduled, t, uiLang } from '../lib/i18n';
 import * as library from '../lib/library';
 import { codecName, declaredHeight, quality } from '../lib/select';
+import { hides } from '../lib/spoiler';
 import * as store from '../lib/store';
 import { langOf } from '../lib/subs';
 import { Episode, image } from '../lib/tmdb';
-import { Bar, bgImage, Chip, F, Icon } from '../ui/parts';
+import { Bar, bgImage, Chip, F, Icon, Masked } from '../ui/parts';
 import { setSub, SUB_CHOICES } from '../screens/settings';
 import { Player } from './controller';
 
@@ -27,12 +28,18 @@ export function NextInfo({ player: p }: { player: Player }) {
       alive = false;
     };
   }, [next.season, next.episode]);
+  // Mode anime : le nom est déjà un numéro.
+  const hide = (what: 'episodeNames' | 'episodeImages') =>
+    !p.target.animeMode && (hides('nextEpisodeInfo', p.target.id, next.season, next.episode) || hides(what, p.target.id, next.season, next.episode));
+  const masked = hide('episodeImages');
   return (
     <div class="inf">
-      <div class="im" style={bgImage(image((ep && ep.still) || p.target.backdrop, 'w300'))} />
+      <div class="im" style={masked ? {} : bgImage(image((ep && ep.still) || p.target.backdrop, 'w300'))}>
+        {masked && <Masked />}
+      </div>
       <div>
         <div class="kick">{t('player_next_kicker', next.season, next.episode)}</div>
-        <div class="nmb clamp">{ep && ep.title}</div>
+        <div class="nmb clamp">{hide('episodeNames') ? t('episode_n', next.episode) : ep && ep.title}</div>
       </div>
     </div>
   );
@@ -52,7 +59,7 @@ export function NextCard({ player: p, count, total, onOk }: { player: Player; co
         {label}
         <b style={{ width: count === null ? '100%' : `${((total - count) / total) * 100}%` }}>{label}</b>
       </div>
-      <div class="keysh mt">{t('player_next_keys')}</div>
+      <div class="keysh mt">{t(p.ended ? 'player_next_keys_end' : 'player_next_keys')}</div>
     </F>
   );
 }
@@ -96,7 +103,8 @@ export function Episodes({ player: p, onClose }: { player: Player; onClose: () =
             {list.map((e) => {
               const now = season === p.target.season && e.number === p.target.episode;
               const seen = library.progress(library.progressKey(type, id, season, e.number));
-              const done = library.watched(id, season, e.number) || library.finished(seen);
+              const done = library.watched(id, season, e.number);
+              const hide = (what: 'episodeNames' | 'episodeImages') => !p.target.animeMode && hides(what, id, season, e.number);
               return (
                 <F
                   class="epc"
@@ -108,17 +116,18 @@ export function Episodes({ player: p, onClose }: { player: Player; onClose: () =
                     if (!now) p.go(season, e.number);
                   }}
                 >
-                  <div class="im" style={bgImage(image(e.still || p.target.backdrop, 'w500'))}>
+                  <div class="im" style={hide('episodeImages') ? {} : bgImage(image(e.still || p.target.backdrop, 'w500'))}>
+                    {hide('episodeImages') && <Masked />}
                     {now && <span class="now">{t('player_eps_now')}</span>}
                     {done && (
                       <span class="seen">
                         <Icon name="check" />
                       </span>
                     )}
-                    {!done && !!library.ratio(seen) && <Bar ratio={library.ratio(seen)} />}
+                    {!done && !library.finished(seen) && !!library.ratio(seen) && <Bar ratio={library.ratio(seen)} />}
                   </div>
-                  <div class="nmb cut">{t('player_eps_number', e.number, e.title)}</div>
-                  {e.runtime > 0 && <div class="mt">{t('duration_min', e.runtime)}</div>}
+                  <div class="nmb cut">{hide('episodeNames') ? t('episode_n', e.number) : t('player_eps_number', e.number, e.title)}</div>
+                  <div class="mt">{[scheduled(e.airDate), e.runtime > 0 ? t('duration_min', e.runtime) : ''].filter(Boolean).join(' · ')}</div>
                 </F>
               );
             })}
@@ -141,23 +150,45 @@ interface Line {
   onOk?: () => void;
 }
 const FORMATS: Array<[Player['format'], string]> = [['contain', 'player_format_fit'], ['cover', 'player_format_fill'], ['fill', 'player_format_stretch']];
-const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+/** Mêmes vitesses que le lecteur du site. */
+const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const TITLES: { [page: string]: string } = {
   source: 'player_source', quality: 'player_quality', audio: 'player_audio', subs: 'player_subtitles', style: 'player_st_title', offset: 'player_offset', speed: 'player_speed', format: 'player_format',
   'subs/lang': 'player_subtitle_lang', 'subs/to': 'player_translate', 'style/size': 'player_st_size', 'style/color': 'player_st_color', 'style/font': 'subs_font', 'style/background': 'player_st_background',
   'style/position': 'player_st_position', 'style/outline': 'player_st_outline',
 };
 const ROOTS = ['source', 'quality', 'audio', 'subs', 'style', 'offset', 'speed', 'format'];
-const comma = (n: number | string) => (uiLang() === 'fr' ? String(n).replace('.', ',') : String(n));
 const speedName = (n: number) => (n === 1 ? t('player_normal') : `×${comma(n)}`);
 const offsetName = (n: number) => `${n > 0 ? '+' : ''}${comma(n.toFixed(1))} s`;
 const styleName = (key: string, v: any): string => {
   if (key === 'font') return t(`subs_font_${v}`);
+  if (key === 'color' && !store.SUB_COLORS[v]) return t('subs_color_other');
   if (key === 'color' || key === 'position') return t(`player_st_${v}`);
   if (key === 'outline') return t(v ? 'player_st_outline_on' : 'player_st_outline_off');
   return key === 'background' && !v ? t('player_st_no_background') : t('player_st_percent', v);
 };
-export const parentOf = (page: string): string | null => (page.indexOf('/') > 0 ? page.split('/')[0] : page ? '' : null);
+export const parentOf = (page: string): string | null => (page.indexOf('/') > 0 ? page.slice(0, page.lastIndexOf('/')) : page && page !== 'party' ? '' : null);
+/** Panneau en deux colonnes : la liste à droite, le détail ouvert à sa gauche ; Gauche et Droite passent de l'une à l'autre. */
+export function useSides(page: string, open: (page: string | null) => void, opened: () => Element | null | undefined) {
+  const main = useRef<HTMLDivElement>(null);
+  const side = useRef<HTMLDivElement>(null);
+  const latest = useRef<(code: number) => boolean>(() => false);
+  latest.current = (code) => {
+    const el = current();
+    if (el instanceof HTMLInputElement && !el.readOnly) return false;
+    const inSide = !!el && !!side.current && side.current.contains(el);
+    if (code === KEY.left) {
+      open(inSide || !page ? parentOf(page) : null);
+      return true;
+    }
+    if (code !== KEY.right) return false;
+    if (inSide) focus(opened() as HTMLElement);
+    else if (el && el.classList.contains('orow')) el.click();
+    return true;
+  };
+  useEffect(() => onKeys((code) => latest.current(code)), []);
+  return { main, side };
+}
 
 /** Réglages de lecture : la liste à droite, le réglage ouvert à sa gauche. [open] : `null` ferme tout. */
 export function Panel({ player: p, page, open }: { player: Player; page: string; open: (page: string | null) => void }) {
@@ -167,9 +198,8 @@ export function Panel({ player: p, page, open }: { player: Player; page: string;
   const root = page.split('/')[0];
   const from = useRef(root || 'source');
   if (root) from.current = root;
-  const main = useRef<HTMLDivElement>(null);
-  const side = useRef<HTMLDivElement>(null);
   const rowOf = (name: string) => main.current && main.current.children[ROOTS.indexOf(name) + 1];
+  const { main, side } = useSides(page, open, () => rowOf(root));
   useEffect(() => {
     if (page) focusDefault(side.current!);
     else focus(rowOf(from.current) as HTMLElement);
@@ -177,20 +207,6 @@ export function Panel({ player: p, page, open }: { player: Player; page: string;
   useEffect(() => {
     if (page === 'source') p.checkDevice();
   }, [page, p.device.length]);
-  const latest = useRef<(code: number) => boolean>(() => false);
-  latest.current = (code) => {
-    const el = current();
-    const inSide = !!el && !!side.current && side.current.contains(el);
-    if (code === KEY.left) {
-      open(inSide || !page ? parentOf(page) : null);
-      return true;
-    }
-    if (code !== KEY.right) return false;
-    if (inSide) focus(rowOf(root) as HTMLElement);
-    else if (el) el.click();
-    return true;
-  };
-  useEffect(() => onKeys((code) => latest.current(code)), []);
 
   const audios = p.audios();
   const audioName = (a: { id: number; name: string; lang: string }) => a.name || (a.lang ? langName(a.lang) : t('player_track_n', a.id + 1));
@@ -297,7 +313,7 @@ export function Panel({ player: p, page, open }: { player: Player; page: string;
       const key = page.slice(6) as keyof typeof SUB_CHOICES;
       return (SUB_CHOICES[key]() as Array<[any, string]>).map(([v]) => ({ label: styleName(key, v), on: style[key] === v, onOk: () => setSub({ [key]: v }) }));
     }
-    if (page === 'offset') return Array.from({ length: 21 }, (_x, i) => (i - 10) / 2).map((n) => ({ label: offsetName(n), on: p.subOffset === n, onOk: () => p.setOffset(n) }));
+    if (page === 'offset') return ([-3, -0.5, 0.5, 3].map((n) => ({ label: offsetName(n), onOk: () => p.setOffset(p.subOffset + n) })) as Line[]).concat({ label: t('player_offset_reset'), onOk: () => p.setOffset(0) });
     if (page === 'speed') return SPEEDS.map((n) => ({ label: speedName(n), on: p.speed === n, onOk: () => p.setSpeed(n) }));
     if (page === 'format') return FORMATS.map(([f, name]) => ({ label: t(name), on: p.format === f, onOk: () => p.setFormat(f) }));
     return [];

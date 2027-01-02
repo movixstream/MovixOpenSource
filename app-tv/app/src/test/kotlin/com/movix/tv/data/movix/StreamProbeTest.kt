@@ -93,6 +93,18 @@ class StreamProbeTest {
     }
 
     @Test
+    fun unusableAddressIsSkippedNotFatal() = runBlocking {
+        val hd = source("/hd")
+        val bad = hd.copy(provider = Provider.LINKS, label = "adresse incomplète", streamUrl = "/film.mp4", kind = StreamKind.FILE)
+        val header = hd.copy(provider = Provider.LINKS, label = "en-tête invalide", headers = mapOf("Referer" to "https://é.test/\n"))
+        val probe = StreamProbe(OkHttpClient())
+        withContext(Dispatchers.Default) {
+            assertEquals(setOf(hd.id), probe.variants(listOf(bad, header, hd)).keys)
+            assertEquals(ProbeOutcome.Unreachable, probe.probe(bad, 2_000))
+        }
+    }
+
+    @Test
     fun givesUpOnSlowStreamsWithinTheBudget() = runBlocking {
         val slow = source("/slow"); val hd = source("/hd")
         val started = System.nanoTime()

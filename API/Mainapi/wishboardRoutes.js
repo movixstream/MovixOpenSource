@@ -39,6 +39,18 @@ async function searchTmdbIds(query) {
     }
 }
 
+const MAX_SEASONS = 100;
+
+/**
+ * Saisons d'une demande, triées et sans doublon. [null] : toute la série
+ * (aucune saison, ou 0 parmi elles). null : valeur invalide.
+ */
+function requestedSeasons(value) {
+    const seasons = [...new Set([value ?? []].flat().map(Number))].sort((a, b) => a - b);
+    if (seasons.length > MAX_SEASONS || seasons.some((n) => !Number.isInteger(n) || n < 0)) return null;
+    return seasons.length === 0 || seasons[0] === 0 ? [null] : seasons;
+}
+
 function createWishboardRouter(mysqlPool, redis) {
     const router = express.Router();
 
@@ -184,7 +196,7 @@ function createWishboardRouter(mysqlPool, redis) {
         // Enforce limits: 1 per 48h for Free, 3 per 48h for VIP
 
         const [recentRequests] = await mysqlPool.execute(
-            `SELECT COUNT(*) as count FROM wishboard_requests 
+            `SELECT COUNT(DISTINCT tmdb_id, media_type, created_at) as count FROM wishboard_requests 
              WHERE profile_id = ? 
              AND created_at >= DATE_SUB(NOW(), INTERVAL 48 HOUR)`,
             [profileId]
@@ -426,54 +438,41 @@ function createWishboardRouter(mysqlPool, redis) {
                 });
             }
 
-            // Handle both old single season_number and new season_numbers array
-            // Database column is INTEGER, so we store a single season number
-            let seasonParam = null;
-            if (season_numbers && Array.isArray(season_numbers) && season_numbers.length > 0) {
-                // If array has one element, store just that number
-                // If array has multiple elements, store the first one (or 0 for "all seasons")
-                if (season_numbers.length === 1) {
-                    seasonParam = parseInt(season_numbers[0], 10);
-                } else {
-                    // Multiple seasons requested - store 0 to indicate "all seasons" or first season
-                    seasonParam = season_numbers.includes(0) ? 0 : parseInt(season_numbers[0], 10);
-                }
-            } else if (season_number !== undefined && season_number !== null) {
-                // Backwards compatibility: single number
-                seasonParam = parseInt(season_number, 10);
+            const seasons = media_type === 'tv' ? requestedSeasons(season_numbers ?? season_number) : [null];
+            if (!seasons) {
+                return res.status(400).json({ error: 'Saison invalide' });
             }
 
-            // Check if request already exists (check for exact match)
-            let existingQuery;
-            let existingParams;
+            const findRequests = async () => {
+                const [rows] = await mysqlPool.execute(
+                    'SELECT id, season_number FROM wishboard_requests WHERE tmdb_id = ? AND media_type = ?',
+                    [tmdb_id, media_type]
+                );
+                // Les anciennes demandes de toute la série portent la saison 0.
+                return new Map(rows.map((row) => [row.season_number || null, row.id]));
+            };
 
-            if (seasonParam === null) {
-                existingQuery = 'SELECT id FROM wishboard_requests WHERE tmdb_id = ? AND media_type = ? AND season_number IS NULL';
-                existingParams = [tmdb_id, media_type];
-            } else {
-                existingQuery = 'SELECT id FROM wishboard_requests WHERE tmdb_id = ? AND media_type = ? AND season_number = ?';
-                existingParams = [tmdb_id, media_type, seasonParam];
-            }
+            const existing = await findRequests();
+            const missing = seasons.filter((season) => !existing.has(season));
 
-            const [existing] = await mysqlPool.execute(existingQuery, existingParams);
-
-            if (existing.length > 0) {
+            if (missing.length === 0) {
                 return res.status(409).json({
                     error: 'Cette demande existe déjà',
-                    existing_id: existing[0].id
+                    existing_id: existing.get(seasons[0])
                 });
             }
 
-            // Insert new request
-            const [result] = await mysqlPool.execute(
-                'INSERT INTO wishboard_requests (user_id, profile_id, tmdb_id, media_type, season_number, status, vote_count) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                [userId, profileId, tmdb_id, media_type, seasonParam, 'pending', 0]
+            // Une seule insertion : même created_at pour toutes, checkLimit y compte un seul envoi.
+            await mysqlPool.execute(
+                `INSERT INTO wishboard_requests (user_id, profile_id, tmdb_id, media_type, season_number, status, vote_count) VALUES ${missing.map(() => '(?, ?, ?, ?, ?, ?, ?)').join(', ')}`,
+                missing.flatMap((season) => [userId, profileId, tmdb_id, media_type, season, 'pending', 0])
             );
 
-            const insertId = result.insertId;
-
-            // Record initial status in history
-            await recordStatusHistory(insertId, 'pending');
+            const created = await findRequests();
+            for (const season of missing) {
+                await recordStatusHistory(created.get(season), 'pending');
+            }
+            const insertId = created.get(missing[0]);
 
             res.status(201).json({
                 id: insertId,

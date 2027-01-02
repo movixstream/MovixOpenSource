@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Listes partagées : mêmes phrases que l'appli Apple TV. -->
+    <string name="shared_search">Chercher, ou entrer un code</string>
+    <string name="shared_open">Ouvrir la liste</string>
+    <string name="shared_unknown">Elle n\'est plus partagée, ou son lien est incomplet.</string>
+    <string name="shared_empty">Aucune liste</string>
+    <string name="shared_error">Listes injoignables</string>
+    <string name="shared_count">%d titres</string>
+    <string name="shared_count_one">1 titre</string>
+    <string name="shared_tv_one">1 série</string>
+    <string name="shared_tv">%d séries</string>
+    <string name="shared_saga_one">1 saga</string>
+    <string name="shared_saga">%d sagas</string>
+    <string name="shared_by">Par %s</string>
+    <string name="shared_copy">Copier dans mes listes</string>
+    <string name="shared_copied">Ajoutée</string>
+    <string name="shared_copy_failed">Copie impossible.</string>
+    <string name="shared_no_titles">Aucun titre à montrer.</string>
+</resources>

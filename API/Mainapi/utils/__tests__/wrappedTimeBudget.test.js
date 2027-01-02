@@ -50,6 +50,14 @@ test('après une longue pause, au plus 35 s d’un coup', () => {
   assert.equal(replay([[30000, 30], [30000 + 20 * 60000, 60]]), 65);
 });
 
+test('même profil sur deux appareils, un envoi reçu deux fois : le temps réel compte une seule fois', () => {
+  const sends = Array.from({ length: 20 }, (_, i) => [
+    [(i + 1) * 30000, 30], [(i + 1) * 30000 + 50, 30], [(i + 1) * 30000 + 12000, 30],
+  ]).flat();
+  // 10 min et 12 s de lecture, plus au maximum les 5 s de marge du réseau.
+  assert.ok(replay(sends) <= 612 + 5);
+});
+
 test('applyBudget : jamais négatif, secondes entières', () => {
   const result = budget.applyBudget(T0 + 60000, T0, 30000);
   assert.equal(result.allowedMs, 0);

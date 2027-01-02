@@ -75,7 +75,7 @@ const LiveTvHelpPage: React.FC = () => {
 
   return (
     <TutoLayout
-      icon={<Tv className="w-10 h-10 text-purple-400" />}
+      icon={<Tv className="w-10 h-10 text-red-400" />}
       title={t('help.liveTv.title')}
       heroSub={t('help.liveTv.heroSub')}
       sections={sections}

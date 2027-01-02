@@ -15,6 +15,7 @@
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, ChevronUp, RotateCcw, Scissors } from 'lucide-react';
+import { SmoothRange } from '@/components/ui/SmoothRange';
 import { useTranslation } from 'react-i18next';
 
 import { Switch } from '@/components/ui/switch';
@@ -62,9 +63,9 @@ interface SkipSegmentsPanelProps {
 // === Vocabulaire visuel, aligné sur SubtitleStyleControls ===================
 const CARD = 'space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-3';
 const CHOICE = (selected: boolean) =>
-  `min-h-11 flex-1 rounded-lg border px-3 py-2 text-sm transition-[transform,color,background-color,border-color] duration-150 active:scale-[.98] ${
+  `min-h-11 flex-1 rounded-lg border px-3 py-2 text-sm transition-[transform,color,background-color,border-color] duration-150 active:scale-95 ${
     selected
-      ? 'border-red-500/50 bg-red-600/20 text-white font-medium'
+      ? 'border-red-600 bg-red-600 text-white font-medium'
       : 'border-white/10 bg-white/5 text-white hover:bg-white/10'
   }`;
 
@@ -74,57 +75,6 @@ const Heading: React.FC<{ title: string; description: string }> = ({ title, desc
     <p className="text-xs leading-relaxed text-gray-400">{description}</p>
   </div>
 );
-
-/**
- * Curseur au look maison : la piste et la pastille sont dessinées, l'`input`
- * natif est superposé en transparence — ce qui donne le clavier, le tactile et
- * l'accessibilité sans les réimplémenter.
- */
-const Range: React.FC<{
-  min: number;
-  max: number;
-  step: number;
-  value: number;
-  label: string;
-  onChange: (value: number) => void;
-}> = ({ min, max, step, value, label, onChange }) => {
-  const ratio = max > min ? (value - min) / (max - min) : 0;
-
-  // Course rentrée d'une demi-pastille de chaque côté, exactement comme le fait
-  // un `input[type=range]` natif. Sans ça, la pastille est centrée sur 0 % et
-  // sur 100 %, donc sa moitié déborde du conteneur — et la carte qui l'entoure
-  // est en `overflow-hidden` (nécessaire pour l'animation de dépliage), ce qui
-  // la coupe en deux demi-lunes aux extrémités.
-  const THUMB_REM = 1; // h-4 / w-4
-  const center = `calc(${THUMB_REM / 2}rem + (100% - ${THUMB_REM}rem) * ${ratio})`;
-
-  return (
-    <div className="relative flex h-9 w-full items-center">
-      <div className="pointer-events-none absolute inset-x-0 h-1.5 overflow-hidden rounded-full bg-white/15">
-        {/* Le remplissage s'arrête au centre de la pastille, pas au bord du
-            conteneur : sinon la barre rouge la devance de quelques pixels. */}
-        <div className="h-full rounded-full bg-red-600" style={{ width: center }} />
-      </div>
-      <div
-        className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 rounded-full border-2 border-white bg-red-600 shadow-lg shadow-black/40"
-        style={{ left: center }}
-      />
-      <input
-        type="range"
-        aria-label={label}
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-        // La pastille native est invisible mais c'est elle qui définit la
-        // course réelle : on lui impose la même taille que la pastille dessinée
-        // pour que le pointeur et le visuel tombent exactement au même endroit.
-        className="absolute inset-0 h-full w-full cursor-pointer appearance-none bg-transparent opacity-0 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:border-0 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none"
-      />
-    </div>
-  );
-};
 
 /** Ligne « intitulé — valeur — curseur — explication ». */
 const RangeRow: React.FC<{
@@ -136,13 +86,14 @@ const RangeRow: React.FC<{
   step: number;
   value: number;
   onChange: (value: number) => void;
-}> = ({ title, description, valueLabel, ...range }) => (
+}> = ({ title, description, valueLabel, onChange, ...range }) => (
   <div>
     <div className="mb-1 flex items-baseline justify-between gap-3">
       <span className="text-sm text-white">{title}</span>
       <span className="shrink-0 text-sm tabular-nums text-gray-300">{valueLabel}</span>
     </div>
-    <Range label={title} {...range} />
+    {/* Marge d'une demi-pastille : la carte coupe ce qui dépasse. */}
+    <div className="px-2.5"><SmoothRange className="-my-1" label={title} onPreview={onChange} {...range} /></div>
     <p className="text-[11px] leading-relaxed text-gray-500">{description}</p>
   </div>
 );
@@ -226,7 +177,7 @@ const PROVIDER_STATUS_LABEL_KEY: Record<string, string> = {
 const PROVIDER_STATUS_CLASS: Record<string, string> = {
   ok: 'text-green-400 bg-green-500/10',
   empty: 'text-gray-400 bg-white/5',
-  error: 'text-red-400 bg-red-500/10',
+  error: 'text-red-400 bg-white/10',
   timeout: 'text-orange-400 bg-orange-500/10',
   'rate-limited': 'text-orange-400 bg-orange-500/10',
   throttled: 'text-orange-400 bg-orange-500/10',
@@ -412,9 +363,9 @@ const SkipSegmentsPanel: React.FC<SkipSegmentsPanelProps> = ({
                               type="button"
                               aria-pressed={type.mode === override}
                               onClick={() => onSegmentTypeChange(kind, { mode: override })}
-                              className={`flex-1 rounded px-2 py-1 text-[11px] transition-colors ${
+                              className={`flex-1 rounded-[10px] px-2 py-1 text-[11px] transition-colors ${
                                 type.mode === override
-                                  ? 'bg-red-600/80 text-white'
+                                  ? 'bg-red-600 text-white'
                                   : 'bg-white/5 text-gray-300 hover:bg-white/10'
                               }`}
                             >
@@ -644,7 +595,7 @@ const SkipSegmentsPanel: React.FC<SkipSegmentsPanelProps> = ({
                     <button
                       type="button"
                       onClick={onReset}
-                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-gray-200 transition-colors hover:bg-white/10"
+                      className="flex w-full items-center justify-center gap-2 rounded-[14px] border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-gray-200 transition-colors hover:bg-white/10"
                     >
                       <RotateCcw size={14} />
                       {t('watch.skipReset')}
@@ -663,7 +614,7 @@ const SkipSegmentsPanel: React.FC<SkipSegmentsPanelProps> = ({
                 <button
                   type="button"
                   onClick={onOpenStudio}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white transition-colors hover:bg-white/10"
+                  className="flex w-full items-center justify-center gap-2 rounded-[14px] border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white transition-colors hover:bg-white/10"
                 >
                   <Scissors size={15} />
                   {t('watch.studioEntryAction')}

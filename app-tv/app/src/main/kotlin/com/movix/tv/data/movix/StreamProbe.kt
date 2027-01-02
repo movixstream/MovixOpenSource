@@ -135,12 +135,19 @@ class StreamProbe(
         return fetchWithOkHttp(url, headers, offset, length, ranged, callMs)
     }
 
-    private suspend fun fetchWithOkHttp(url: String, headers: Map<String, String>, offset: Long, length: Int, ranged: Boolean, callMs: Long): ByteArray? = suspendCancellableCoroutine { cont ->
-        val request = Request.Builder().url(url).apply {
-            // Mêmes en-têtes que le lecteur (Referer de SwiftFlux, d'une extraction…).
-            MediaHeaders.apply(url, headers).forEach { (k, v) -> header(k, v) }
-            if (ranged) header("Range", "bytes=$offset-${offset + length - 1}")
-        }.build()
+    private suspend fun fetchWithOkHttp(url: String, headers: Map<String, String>, offset: Long, length: Int, ranged: Boolean, callMs: Long): ByteArray? {
+        // OkHttp lève une exception pour une adresse ou un en-tête invalide : la source ne répond pas, l'appli continue.
+        val request = runCatching {
+            Request.Builder().url(url).apply {
+                // Mêmes en-têtes que le lecteur (Referer de SwiftFlux, d'une extraction…).
+                MediaHeaders.apply(url, headers).forEach { (k, v) -> header(k, v) }
+                if (ranged) header("Range", "bytes=$offset-${offset + length - 1}")
+            }.build()
+        }.getOrNull() ?: return null
+        return read(request, length, offset, callMs)
+    }
+
+    private suspend fun read(request: Request, length: Int, offset: Long, callMs: Long): ByteArray? = suspendCancellableCoroutine { cont ->
         val call = client.newCall(request)
         call.timeout().timeout(callMs, TimeUnit.MILLISECONDS)
         cont.invokeOnCancellation { call.cancel() }

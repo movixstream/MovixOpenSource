@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
@@ -58,8 +59,8 @@ const statusLabels: Record<string, string> = {
 };
 
 const statusColors: Record<string, string> = {
-    pending: 'bg-yellow-500',
-    not_found: 'bg-red-500',
+    pending: 'bg-amber-500',
+    not_found: 'bg-orange-500',
     not_found_recent: 'bg-orange-500',
     searching: 'bg-blue-500',
     added: 'bg-green-500',
@@ -126,7 +127,7 @@ const WishboardDetailsModal: React.FC<WishboardDetailsModalProps> = ({
     const formatDate = (date: string) => {
         return new Date(date).toLocaleDateString(i18n.language, {
             day: 'numeric',
-            month: 'short',
+            month: 'long',
             year: 'numeric',
         });
     };
@@ -184,7 +185,7 @@ const WishboardDetailsModal: React.FC<WishboardDetailsModalProps> = ({
                             <span className="inline-flex items-center gap-1 rounded-md bg-pantone-100/10 px-2 py-1 text-xs font-medium text-pantone-100/70">
                                 {request.media_type === 'movie' ? <Film className="h-3 w-3 text-pantone-100 opacity-70" /> : <Tv className="h-3 w-3 text-pantone-100 opacity-70" />}
                                 {request.media_type === 'movie' ? t('admin.movie') : t('admin.tvShow')}
-                                {request.season_number && ` • S${request.season_number}`}
+                                {!!request.season_number && ` • S${request.season_number}`}
                             </span>
                         </div>
 
@@ -196,9 +197,7 @@ const WishboardDetailsModal: React.FC<WishboardDetailsModalProps> = ({
 
                         <div className="mb-4 text-sm text-pantone-100/70 relative">
                             {loading ? (
-                                <div className="h-20 flex items-center justify-center">
-                                    <div className="w-5 h-5 border-2 border-green-500 border-t-transparent rounded-full animate-spin" />
-                                </div>
+                                <Spinner className="h-20 py-0" />
                             ) : (
                                 <p className="line-clamp-3">
                                     {overview || t('greenlight.noOverview')}
@@ -212,8 +211,8 @@ const WishboardDetailsModal: React.FC<WishboardDetailsModalProps> = ({
                                 whileTap={{ scale: 0.95 }}
                                 onClick={handleVoteAction}
                                 disabled={isVoting}
-                                className={`flex items-center justify-center font-bold h-8 px-3 rounded-lg transition-all backdrop-blur-sm ${request.has_voted
-                                    ? 'bg-white text-black shadow-lg shadow-white/20'
+                                className={`flex items-center justify-center font-bold h-8 px-3 rounded-[14px] transition-all backdrop-blur-sm ${request.has_voted
+                                    ? 'bg-red-600 text-white'
                                     : 'bg-white/20 text-white hover:bg-white/30 border border-white/10'
                                     }`}
                             >
@@ -258,7 +257,7 @@ const WishboardDetailsModal: React.FC<WishboardDetailsModalProps> = ({
                     const rejectedHistory = request.statusHistory?.find(h => h.status === 'rejected');
                     const reason = rejectedHistory?.reason || request.notes?.find(n => n.is_public)?.note || request.notes?.[0]?.note;
                     return reason ? (
-                        <div className="mt-4 rounded-lg bg-red-500/10 border border-red-500/20 p-4">
+                        <div className="mt-4 rounded-lg bg-white/10 border border-white/10 p-4">
                             <p className="text-sm font-medium text-red-400">{t('greenlight.rejectionReason')}</p>
                             <p className="mt-1 text-sm text-red-300">
                                 {reason}
@@ -269,10 +268,10 @@ const WishboardDetailsModal: React.FC<WishboardDetailsModalProps> = ({
 
                 {/* Team Notes */}
                 {request.notes && request.notes.filter(n => n.is_public).length > 0 && (
-                    <div className="mt-4 rounded-lg bg-blue-500/10 border border-blue-500/20 p-4">
-                        <p className="text-sm font-medium text-blue-400">{t('greenlight.teamNote')}</p>
+                    <div className="mt-4 rounded-lg bg-white/10 border border-white/20 p-4">
+                        <p className="text-sm font-medium text-red-400">{t('greenlight.teamNote')}</p>
                         {request.notes.filter(n => n.is_public).map((note, idx) => (
-                            <p key={note.id || idx} className="mt-1 text-sm text-blue-300">
+                            <p key={note.id || idx} className="mt-1 text-sm text-white/80">
                                 {note.note}
                             </p>
                         ))}
@@ -291,10 +290,7 @@ const WishboardDetailsModal: React.FC<WishboardDetailsModalProps> = ({
                         {request.statusHistory && request.statusHistory.length > 0 ? (
                             request.statusHistory.map((step, idx) => (
                                 <div key={idx} className="relative flex items-start gap-3">
-                                    <div className={`relative z-10 h-3 w-3 flex-shrink-0 rounded-full mt-1 ${step.status === 'pending' ? 'bg-amber-600' :
-                                        step.status === 'rejected' ? 'bg-red-500' :
-                                            statusColors[step.status] || 'bg-pantone-100'
-                                        }`}></div>
+                                    <div className={`relative z-10 h-3 w-3 flex-shrink-0 rounded-full mt-1 ${statusColors[step.status] || 'bg-pantone-100'}`}></div>
                                     <div className="flex-1 min-w-0">
                                         <p className="text-sm font-medium text-white">{t(statusLabels[step.status]) || step.status}</p>
                                         <p className="text-xs text-pantone-100/50">{formatDate(step.changed_at)}</p>
@@ -308,7 +304,7 @@ const WishboardDetailsModal: React.FC<WishboardDetailsModalProps> = ({
                             ))
                         ) : (
                             <div className="relative flex items-start gap-3">
-                                <div className="relative z-10 h-3 w-3 flex-shrink-0 rounded-full mt-1 bg-amber-600"></div>
+                                <div className={`relative z-10 h-3 w-3 flex-shrink-0 rounded-full mt-1 ${statusColors.pending}`}></div>
                                 <div className="flex-1 min-w-0">
                                     <p className="text-sm font-medium text-white">{t('greenlight.pending')}</p>
                                     <p className="text-xs text-pantone-100/50">{formatDate(request.created_at)}</p>

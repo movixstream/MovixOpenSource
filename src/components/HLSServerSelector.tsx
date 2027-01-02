@@ -57,7 +57,7 @@ export function HLSServerSelector<T extends HLSServerSource>({
                 aria-pressed={active}
                 onClick={() => onSelect(source, index)}
                 className={[
-                  'min-h-11 min-w-0 flex-1 rounded-lg border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-black',
+                  'min-h-11 min-w-0 flex-1 rounded-lg border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black',
                   active
                     ? 'border-red-500 bg-red-600 text-white'
                     : 'border-white/10 bg-black/30 text-gray-300 hover:border-white/25 hover:text-white',

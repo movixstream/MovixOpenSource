@@ -1,7 +1,11 @@
 package com.movix.tv.data.tmdb
 
+import com.movix.tv.Fixtures
+import com.movix.tv.list
+import com.movix.tv.str
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
@@ -58,6 +62,15 @@ class FilmographyTest {
         TmdbPerson(id = 31, name = "Tom Hanks", combinedCredits = TmdbCombinedCredits(cast = cast.toList())).toPersonPage()
 
     private fun PersonPage.keys() = (movies + series).map { it.item.key }
+
+    @Test
+    fun `cas partagés avec LG`() = Fixtures("filmographie").each("cases") { c ->
+        val p = Json { ignoreUnknownKeys = true }.decodeFromJsonElement(TmdbPerson.serializer(), c.getValue("person")).toPersonPage()
+        fun keys(name: String) = c.list(name).map { it.jsonPrimitive.content }
+        assertEquals(keys("played"), p.keys())
+        assertEquals(keys("made"), p.made.map { it.item.key })
+        assertEquals(c.str("madeFirst") == "true", p.madeFirst)
+    }
 
     @Test
     fun seriesCreditedSeveralTimesShowsOnceWithItsRealRole() {

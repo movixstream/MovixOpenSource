@@ -37,7 +37,7 @@ const EASTER_EGG_TAP_INTERVAL_MS = 700;
 // à 150 ms, indépendamment des classes de durée des transitions CSS.
 const POPUP_ANIMATION_CLASS = "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:[animation-duration:150ms] data-[state=closed]:[animation-duration:150ms] [animation-timing-function:cubic-bezier(0.23,1,0.32,1)] motion-reduce:animate-none";
 
-const PRIMARY_BUTTON_CLASS = "relative flex h-12 w-full max-w-xs cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap rounded-lg bg-blue-600 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),transparent)] px-6 text-base font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_16px_-8px_rgba(37,99,235,0.6)] transition-[background-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 focus-visible:ring-offset-2 focus-visible:ring-offset-[#181f2e] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-blue-700 active:scale-[0.985] motion-reduce:transform-none";
+const PRIMARY_BUTTON_CLASS = "relative flex h-12 w-full max-w-xs cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap rounded-[14px] bg-red-600 bg-[linear-gradient(180deg,rgba(255,255,255,0.06),transparent)] px-6 text-base font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_16px_-8px_rgba(37,99,235,0.6)] transition-[background-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#1f1f1f] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-red-700 active:scale-95 motion-reduce:transform-none";
 
 interface AdFreePlayerAdsProps {
   onClose?: () => void;
@@ -341,7 +341,7 @@ const AdFreePlayerAds: React.FC<AdFreePlayerAdsProps> = ({
         {/* Overlay avec fond bleu */}
         <DialogPrimitive.Overlay
           className={cn("fixed inset-0 z-50", effectivePrefs.transitions && POPUP_ANIMATION_CLASS)}
-          style={{ background: easterEggFound ? "#000" : "rgba(59,130,246,0.22)" }}
+          style={{ background: easterEggFound ? "#000" : "rgba(20,20,22,0.5)" }}
           // Repère pour l'habillage Halloween (halloween-ui.css) ; l'écran
           // noir de l'easter egg reste tel quel.
           data-ad-overlay={easterEggFound ? undefined : ''}
@@ -371,7 +371,7 @@ const AdFreePlayerAds: React.FC<AdFreePlayerAdsProps> = ({
             effectivePrefs.transitions && !easterEggFound && "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-1/2 data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-1/2"
           )}
           style={easterEggFound ? { pointerEvents: "auto", overscrollBehavior: "contain" } : {
-            background: "#181f2e",
+            background: "#1f1f1f",
             border: "1px solid rgba(255,255,255,0.08)",
             pointerEvents: "auto",
             overscrollBehavior: "contain",
@@ -380,13 +380,13 @@ const AdFreePlayerAds: React.FC<AdFreePlayerAdsProps> = ({
         >
           {easterEggFound ? (
             <div className="my-auto w-full max-w-lg origin-center py-8 text-center motion-safe:animate-ad-easter-egg-enter">
-              <Gamepad2 className="mx-auto mb-6 h-14 w-14 text-blue-400" aria-hidden="true" />
+              <Gamepad2 className="mx-auto mb-6 h-14 w-14 text-red-400" aria-hidden="true" />
               <DialogPrimitive.Title className="text-balance text-2xl font-bold leading-tight text-white sm:text-3xl">
                 {t('adBlocker.easterEggTitle')}
               </DialogPrimitive.Title>
-              <DialogPrimitive.Description className="mx-auto mt-4 max-w-sm text-pretty text-base leading-relaxed text-blue-100/80">
+              <DialogPrimitive.Description className="mx-auto mt-4 max-w-sm text-pretty text-base leading-relaxed text-white/80">
                 <span className="block">{t('adBlocker.easterEggDescription')}</span>
-                <span className="mt-3 block text-sm leading-relaxed text-blue-200/80">
+                <span className="mt-3 block text-sm leading-relaxed text-white/80">
                   {t('adBlocker.easterEggReminder')}
                 </span>
               </DialogPrimitive.Description>
@@ -408,7 +408,7 @@ const AdFreePlayerAds: React.FC<AdFreePlayerAdsProps> = ({
           {hasClicked && (
             <DialogPrimitive.Close
               onClick={handleClose}
-              className="absolute right-4 top-4 rounded-full p-1.5 text-white/50 transition-all duration-200 hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 group/icon"
+              className="absolute right-4 top-4 rounded-full p-1.5 text-white/50 transition-all duration-200 hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white group/icon"
             >
               <X className="h-4 w-4 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
               <span className="sr-only">{t("common.close")}</span>
@@ -423,17 +423,17 @@ const AdFreePlayerAds: React.FC<AdFreePlayerAdsProps> = ({
                 aria-label={t('adBlocker.shieldLabel')}
                 onClick={handleEasterEggTap}
                 disabled={isClosing}
-                className="mb-2 inline-flex h-12 w-12 shrink-0 touch-manipulation select-none items-center justify-center rounded-lg text-blue-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200"
+                className="mb-2 inline-flex h-12 w-12 shrink-0 touch-manipulation select-none items-center justify-center rounded-lg text-red-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <ShieldAlert className="h-10 w-10" aria-hidden="true" />
               </button>
             ) : (
-              <ShieldAlert className="w-10 h-10 text-blue-400 mb-2" aria-hidden="true" />
+              <ShieldAlert className="w-10 h-10 text-white/80 mb-2" aria-hidden="true" />
             )}
             <DialogPrimitive.Title data-ad-copy className="text-lg sm:text-xl font-bold leading-tight tracking-tight flex items-center gap-2 text-center mb-1 text-white">
               <span key={String(hasClicked)} className={hasClicked ? "inline-block motion-safe:animate-ad-content-enter" : undefined}>{headerText}</span>
             </DialogPrimitive.Title>
-            <DialogPrimitive.Description data-ad-copy aria-live="polite" aria-atomic="true" className="text-xs sm:text-sm text-blue-100/80 font-medium text-center leading-relaxed">
+            <DialogPrimitive.Description data-ad-copy aria-live="polite" aria-atomic="true" className="text-xs sm:text-sm text-white/80 font-medium text-center leading-relaxed">
               <span key={String(hasClicked)} className={hasClicked ? "inline-block motion-safe:animate-ad-content-enter" : undefined}>{descriptionText}</span>
             </DialogPrimitive.Description>
           </div>
@@ -441,7 +441,7 @@ const AdFreePlayerAds: React.FC<AdFreePlayerAdsProps> = ({
           {/* Avertissement contenu adulte (visible seulement si pubs +18 actives) */}
           {SHOW_ADULT_AD_WARNING && !hasClicked && adultAdsOn && (
             <div className="mx-4 sm:mx-6 mb-2">
-              <div className="text-left bg-red-950/70 border-2 border-red-500 p-3 sm:p-4 rounded-lg shadow-lg">
+              <div className="text-left bg-white/10 border-2 border-white/10 p-3 sm:p-4 rounded-lg shadow-lg">
                 <p className="text-red-300 font-bold text-sm sm:text-base leading-snug">
                   {t("adBlocker.adultAdsWarning")}
                 </p>
@@ -481,7 +481,7 @@ const AdFreePlayerAds: React.FC<AdFreePlayerAdsProps> = ({
               </span>
             </button>
             {!hasClicked && (
-              <span data-ad-copy className="text-xs text-blue-200 text-center mt-1">
+              <span data-ad-copy className="text-xs text-white/80 text-center mt-1">
                 {t("adBlocker.closeAdTip")}
               </span>
             )}
@@ -489,7 +489,7 @@ const AdFreePlayerAds: React.FC<AdFreePlayerAdsProps> = ({
             {/* Alternatives sans pub : VIP, et extension (PC/Mac) ou appli (mobile) */}
             {!hasClicked && (
               <div className="w-full max-w-xs mt-2 pt-3 border-t border-white/10">
-                <p data-ad-copy className="text-[11px] text-blue-200/70 text-center mb-2">
+                <p data-ad-copy className="text-[11px] text-white/80 text-center mb-2">
                   {t("adBlocker.noAdsQuestion")}
                 </p>
                 <div className={`grid gap-2 ${variant === "player" ? "grid-cols-2" : "grid-cols-1"}`}>
@@ -508,7 +508,7 @@ const AdFreePlayerAds: React.FC<AdFreePlayerAdsProps> = ({
                   {variant === "player" && (
                     <Link
                       to={isMobile ? "/app" : "/extension"}
-                      className="flex flex-col items-center justify-center gap-0.5 rounded-lg py-2 px-2 bg-indigo-500/15 border border-indigo-400/40 text-indigo-300 hover:bg-indigo-500/25 hover:text-indigo-200 transition-colors"
+                      className="flex flex-col items-center justify-center gap-0.5 rounded-[14px] py-2 px-2 bg-white/10 border border-white/20 text-white/80 hover:bg-white/15 hover:text-white transition-colors"
                     >
                       <span data-ad-copy className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold">
                         {isMobile ? (
@@ -518,7 +518,7 @@ const AdFreePlayerAds: React.FC<AdFreePlayerAdsProps> = ({
                         )}
                         {isMobile ? t("adBlocker.appButton") : t("adBlocker.extensionButton")}
                       </span>
-                      <span data-ad-copy className="text-[10px] text-indigo-200/70 leading-tight text-center">
+                      <span data-ad-copy className="text-[10px] text-white/80 leading-tight text-center">
                         {t("adBlocker.sourcesButtonHint")}
                       </span>
                     </Link>

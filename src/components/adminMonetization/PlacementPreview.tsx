@@ -253,7 +253,7 @@ const PlacementPreview: React.FC<PlacementPreviewProps> = ({ settings, errorCoun
                         style={adIndex === null ? undefined : getAdColorStyle(adIndex)}
                         className={cn(
                           'flex h-10 w-full items-center justify-center rounded-lg text-sm font-bold transition-transform',
-                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60',
+                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
                           adIndex === null && 'border border-dashed border-white/20 text-white opacity-40',
                           selected === index && 'ring-2 ring-white ring-offset-2 ring-offset-black'
                         )}

@@ -84,9 +84,9 @@ const IconAction: React.FC<IconActionProps> = ({ icon: Icon, label, onClick, dis
     aria-label={label}
     className={cn(
       'group inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors',
-      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50 disabled:pointer-events-none disabled:opacity-30',
+      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-30',
       danger
-        ? 'border-red-400/25 text-red-200 hover:border-red-400/45 hover:bg-red-500/10'
+        ? 'border-white/10 text-red-400 hover:border-white/10 hover:bg-white/10'
         : 'border-white/10 text-white/70 hover:border-white/25 hover:bg-white/5 hover:text-white'
     )}
   >
@@ -224,7 +224,7 @@ const AdEditor: React.FC<AdEditorProps> = ({
               {t(`admin.monetization.ads.status.${status}`)}
             </span>
             {errorCount > 0 && (
-              <span className="inline-flex items-center rounded-full border border-red-400/35 bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-200">
+              <span className="inline-flex items-center rounded-full border border-white/10 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-red-400">
                 {t('admin.monetization.ads.errorCount', { count: errorCount })}
               </span>
             )}
@@ -373,7 +373,7 @@ const AdEditor: React.FC<AdEditorProps> = ({
         onClick={() => setAdvancedOpen(!showAdvanced)}
         className={cn(
           'mt-4 flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-colors',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
           showAdvanced ? 'border-amber-300/25 bg-amber-300/[0.04]' : 'border-white/10 bg-white/[0.02] hover:border-white/20'
         )}
       >
@@ -421,7 +421,7 @@ const AdEditor: React.FC<AdEditorProps> = ({
                       <button
                         type="button"
                         onClick={() => setScheduleDate(field, null)}
-                        className="text-[11px] font-medium text-amber-200/80 hover:text-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50"
+                        className="text-[11px] font-medium text-amber-200/80 hover:text-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                       >
                         {t('admin.monetization.advanced.clear')}
                       </button>

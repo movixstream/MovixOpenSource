@@ -1,4 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
+import type { MaxQuality, QualitySort } from '../../../../src/utils/qualityRule';
+import * as followed from './followed';
+import { SUB_COLORS, SubStyle } from './followed';
+
+export { SUB_COLORS };
+export type { SubStyle };
 
 /** Clés enregistrées sur la télé. Mêmes noms que ceux du site pour ce qui se synchronise. */
 type Values = { [key: string]: string };
@@ -11,8 +17,8 @@ for (let i = 0; i < localStorage.length; i++) {
   if (k.startsWith(PREFIX)) values[k.slice(PREFIX.length)] = localStorage.getItem(k)!;
 }
 
-/** Prévenu de chaque écriture faite sur la télé (la synchro s'y branche). */
-export const onWrite: { call: (key: string) => void } = { call: () => {} };
+/** Prévenu de chaque écriture faite sur la télé, avec la valeur d'avant (la synchro s'y branche). */
+export const onWrite: { call: (key: string, before: string | null) => void } = { call: () => {} };
 
 export function all(): Values {
   return values;
@@ -21,7 +27,8 @@ export function get(key: string): string | null {
   return key in values ? values[key] : null;
 }
 export function set(key: string, value: string | null, fromSync = false): void {
-  if (get(key) === value) return;
+  const before = get(key);
+  if (before === value) return;
   if (value === null) {
     delete values[key];
     localStorage.removeItem(PREFIX + key);
@@ -33,7 +40,7 @@ export function set(key: string, value: string | null, fromSync = false): void {
       console.warn('mémoire pleine', key);
     }
   }
-  if (!fromSync) onWrite.call(key);
+  if (!fromSync) onWrite.call(key, before);
   changed();
 }
 export function json<T>(key: string, fallback: T): T {
@@ -63,17 +70,8 @@ export function useStore(): void {
 
 /** Couleurs d'accent, comme `AccentColor`. */
 export const ACCENTS: { [id: string]: string } = { red: '#dc2626', blue: '#2563eb', green: '#16a34a', purple: '#9333ea', orange: '#ea580c', pink: '#db2777', yellow: '#eab308' };
-export interface SubStyle {
-  size: number;
-  color: string;
-  /** Opacité du fond, en %. */
-  background: number;
-  position: 'bottom' | 'raised';
-  outline: boolean;
-  font: string;
-}
-export const SUB_STYLE: SubStyle = { size: 100, color: 'white', background: 45, position: 'bottom', outline: false, font: 'standard' };
-export const SUB_COLORS: { [id: string]: string } = { white: '#ffffff', yellow: '#ffe066', cyan: '#7de3f4', green: '#8be28b' };
+export const SUB_STYLE = followed.TV_DEFAULTS.subtitles!;
+export const subColor = (c: string) => SUB_COLORS[c] || (c[0] === '#' ? c : '#ffffff');
 export const SUB_FONTS: { [id: string]: string } = {
   standard: 'Instrument', atkinson: 'Atkinson', lexend: 'Lexend', opendyslexic: 'OpenDyslexic', system: 'sans-serif', serif: 'serif', monospace: 'monospace',
 };
@@ -92,27 +90,104 @@ export interface Prefs {
   rowHidden: string[];
   sub: SubStyle;
   kids: number;
+  /** Qualité maximale, propre à la télé ; 0 : sans limite. */
+  maxQuality: MaxQuality;
   tmdbKey: string;
 }
-const DEFAULTS: Prefs = { lang: '', accent: 'red', autoplay: true, banner: true, saver: 5, prompt: true, railHidden: [], rowOrder: [], rowHidden: [], sub: SUB_STYLE, kids: 0, tmdbKey: '' };
-export const prefs = (): Prefs => ({ ...DEFAULTS, ...json<Partial<Prefs>>('tv_prefs', {}) });
-export const setPrefs = (p: Partial<Prefs>) => setJson('tv_prefs', { ...prefs(), ...p });
+const DEFAULTS: Prefs = { lang: '', accent: 'red', autoplay: true, banner: true, saver: 5, prompt: true, railHidden: [], rowOrder: [], rowHidden: [], sub: SUB_STYLE, kids: 0, maxQuality: 0, tmdbKey: '' };
+/** Profil relié ; vide sans compte. */
+const owner = () => {
+  const a = json<any>('tv_account', null);
+  return a ? `${a.userType}/${a.userId}/${a.profileId}` : '';
+};
+/** Profils dont la première synchronisation des réglages est faite : ce que le compte n'a pas y vaut l'origine, plus le choix fait sur la télé avant. */
+const SETTLED = 'tv_followed';
+const settled = () => json<string[]>(SETTLED, []).indexOf(owner()) >= 0;
+/** Choix gardés sur la télé ; langue « tv » : cet appareil ne suit pas la langue du compte. */
+const device = () => json<any>('tv_prefs', {});
+export function prefs(): Prefs {
+  const mine = device();
+  const p: Prefs = { ...DEFAULTS, ...mine };
+  if (settled()) Object.assign(p, { lang: DEFAULTS.lang, autoplay: DEFAULTS.autoplay, saver: DEFAULTS.saver, sub: DEFAULTS.sub });
+  const f = owner() ? followed.read(values) : {};
+  if (f.language) p.lang = f.language;
+  if (f.autoplay !== undefined) p.autoplay = f.autoplay;
+  if (f.saver !== undefined) p.saver = f.saver / 60;
+  if (f.subtitles) p.sub = f.subtitles;
+  if (mine.lang === 'tv') p.lang = '';
+  return p;
+}
+/** Avec un compte, les réglages qui le suivent y sont écrits ; les autres restent sur la télé. */
+export function setPrefs(p: Partial<Prefs>): void {
+  const mine: any = { ...p };
+  if (p.lang === '') mine.lang = 'tv';
+  if (owner()) {
+    follow({ language: p.lang || undefined, autoplay: p.autoplay, saver: p.saver === undefined ? undefined : p.saver * 60, subtitles: p.sub });
+    ['autoplay', 'saver', 'sub'].forEach((k) => delete mine[k]);
+    if (p.lang) mine.lang = '';
+  }
+  if (Object.keys(mine).length) setJson('tv_prefs', { ...device(), ...mine });
+}
+function follow(change: followed.Followed): void {
+  const keys = followed.write(values, change);
+  Object.keys(keys).forEach((k) => set(k, keys[k]));
+}
+/** Première synchronisation du profil : le vrai choix du compte gagne, sinon celui de la télé y est envoyé. [pending] : clés déjà changées ici. */
+export function settle(pending: string[]): void {
+  if (settled()) return;
+  const mine = device();
+  const { quality, version } = ownPlayback();
+  const tv = { language: mine.lang === 'fr' || mine.lang === 'en' ? mine.lang : undefined, autoplay: mine.autoplay, saver: mine.saver === undefined ? undefined : mine.saver * 60, subtitles: mine.sub && { ...SUB_STYLE, ...mine.sub }, quality, version, partyName: get(PARTY_NAME) || undefined };
+  const keys = followed.first(values, tv, pending);
+  setJson(SETTLED, json<string[]>(SETTLED, []).concat(owner()));
+  Object.keys(keys).forEach((k) => set(k, keys[k]));
+}
+/** Compte quitté par [leave] : ses derniers réglages restent sur la télé, sauf le nom de salon : il partirait dans le compte suivant. */
+export function keepSettings(leave: () => void): void {
+  const { lang, autoplay, saver, sub } = prefs();
+  const { quality, version } = playback();
+  leave();
+  setPrefs({ autoplay, saver, sub, ...(lang ? { lang } : {}) });
+  setPlayback({ quality, version });
+}
+const PARTY_NAME = 'tv_party_name';
+/** Dernier nom choisi dans un salon ; vide : celui du profil. */
+export const partyName = (): string => (owner() && followed.read(values).partyName) || (settled() ? '' : get(PARTY_NAME) || '');
+export const setPartyName = (name: string) => (owner() ? follow({ partyName: name }) : set(PARTY_NAME, name));
 
 /** Préférences de lecture, propres au profil relié. */
 export interface Playback {
   audio: string;
   version: 'VF' | 'VOSTFR' | 'VO';
+  /** Choix de la source au lancement, mêmes valeurs que le site. */
+  quality: QualitySort;
   /** Par version : `off` ou une langue ; absente : choix automatique. */
   subtitles: { [version: string]: string };
   remember: boolean;
 }
-export const PLAYBACK: Playback = { audio: 'fr', version: 'VF', subtitles: {}, remember: true };
-const playbackKey = () => {
+export const PLAYBACK: Playback = { audio: 'fr', version: 'VF', quality: 'manual', subtitles: {}, remember: true };
+/** Clé propre au profil relié ; sans compte, celle de la télé. */
+const scoped = (key: string) => {
   const a = json<any>('tv_account', null);
-  return a ? `tv_playback_${a.userId}_${a.profileId}` : 'tv_playback';
+  return a ? `${key}_${a.userId}_${a.profileId}` : key;
 };
-export const playback = (): Playback => ({ ...PLAYBACK, ...json<Partial<Playback>>('tv_playback', {}), ...json<Partial<Playback>>(playbackKey(), {}) });
-export const setPlayback = (p: Partial<Playback>) => setJson(playbackKey(), { ...playback(), ...p });
+/** Sans ce que dit le compte. */
+const ownPlayback = (): Playback => ({ ...PLAYBACK, ...json<Partial<Playback>>('tv_playback', {}), ...json<Partial<Playback>>(scoped('tv_playback'), {}) });
+export function playback(): Playback {
+  const p = ownPlayback();
+  const f = owner() ? followed.read(values) : {};
+  // « VO » n'existe pas sur le site : choisie ici, elle reste.
+  return { ...p, quality: f.quality || p.quality, version: p.version === 'VO' ? 'VO' : f.version || p.version };
+}
+export function setPlayback(p: Partial<Playback>): void {
+  const now = playback();
+  setJson(scoped('tv_playback'), { ...now, ...p });
+  if (owner()) follow({ quality: p.quality === now.quality ? undefined : p.quality, version: p.version === now.version ? undefined : p.version });
+}
+
+/** Recherches récentes, la dernière d'abord ; un profil ne voit pas celles des autres. */
+export const recent = () => json<string[]>(scoped('tv_searches'), []);
+export const setRecent = (list: string[]) => set(scoped('tv_searches'), list.length ? JSON.stringify(list) : null);
 
 export function deviceId(): string {
   let id = get('tv_device');

@@ -8,6 +8,7 @@ import {
     ArrowLeft, ArrowRight, Film, Tv, Calendar, Search,
     Check, Loader2, Zap, AlertCircle
 } from 'lucide-react';
+import { LoadFailure } from '@/components/LoadFailure';
 import { Button } from '../../components/ui/button';
 import { getVipHeaders } from '../../utils/vipUtils';
 
@@ -113,9 +114,9 @@ const SeasonSelectorModal: React.FC<SeasonSelectorModalProps> = memo(({
             >
                 {/* Header */}
                 <div className="text-center mb-5">
-                    <div className="inline-flex items-center gap-2 bg-green-500/10 border border-green-500/20 rounded-full px-3 py-1 mb-3">
-                        <Calendar className="w-3.5 h-3.5 text-green-400" />
-                        <span className="text-xs font-semibold text-green-400 uppercase tracking-wider">{t('greenlight.selection')}</span>
+                    <div className="inline-flex items-center gap-2 bg-white/10 border border-white/10 rounded-full px-3 py-1 mb-3">
+                        <Calendar className="w-3.5 h-3.5 text-red-400" />
+                        <span className="text-xs font-semibold text-red-400 uppercase tracking-wider">{t('greenlight.selection')}</span>
                     </div>
                     <h3 className="text-xl font-bold text-white mb-1">{t('greenlight.whichSeason')}</h3>
                     <p className="text-sm text-white/50 truncate max-w-xs mx-auto">{contentTitle}</p>
@@ -127,7 +128,7 @@ const SeasonSelectorModal: React.FC<SeasonSelectorModalProps> = memo(({
                         <button
                             key={season}
                             onClick={() => handleSeasonClick(season)}
-                            className="aspect-square rounded-lg bg-white/5 hover:bg-green-500 hover:text-black font-bold text-white border border-white/10 text-base transition-colors duration-100"
+                            className="aspect-square rounded-lg bg-white/5 hover:bg-red-600 font-bold text-white border border-white/10 text-base transition-colors duration-100"
                         >
                             {season}
                         </button>
@@ -212,6 +213,7 @@ const WishboardNewRequest: React.FC = () => {
     const [selectedContent, setSelectedContent] = useState<TmdbResult | null>(null);
     const [selectedSeasons, setSelectedSeasons] = useState<number[]>([]);
     const [seasons, setSeasons] = useState<number[]>([]);
+    const [seasonsFailed, setSeasonsFailed] = useState(false);
     const [loading, setLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -286,16 +288,17 @@ const WishboardNewRequest: React.FC = () => {
 
     // Fetch TV show seasons
     const fetchSeasons = async (tvId: number) => {
+        setSeasonsFailed(false);
         try {
             const response = await fetch(
                 `https://api.themoviedb.org/3/tv/${tvId}?api_key=${TMDB_API_KEY}&language=${getTmdbLanguage()}`
             );
-            if (response.ok) {
-                const data = await response.json();
-                setSeasons(Array.from({ length: data.number_of_seasons }, (_, i) => i + 1));
-            }
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+            setSeasons(Array.from({ length: data.number_of_seasons }, (_, i) => i + 1));
         } catch (err) {
             console.error('Error fetching seasons:', err);
+            setSeasonsFailed(true);
         }
     };
 
@@ -397,7 +400,7 @@ const WishboardNewRequest: React.FC = () => {
         <>
             {/* Invisible scroll anchor at absolute top */}
             <div ref={topRef} className="absolute top-0 left-0 h-0 w-0" aria-hidden="true" />
-            <SquareBackground squareSize={48} borderColor="rgba(34, 197, 94, 0.10)" className="min-h-screen bg-black text-white selection:bg-green-500/30">
+            <SquareBackground squareSize={48} borderColor="rgba(220, 38, 38, 0.10)" className="min-h-screen bg-black text-white selection:bg-red-500/30">
 
                 {/* Navbar - Using same grid as content to align step indicator with recap */}
                 <div className="relative w-full z-40 px-6 md:px-10 pt-24 pb-4 pointer-events-none">
@@ -425,7 +428,7 @@ const WishboardNewRequest: React.FC = () => {
 
                                 {/* Credits - Show on mobile/tablet next to back button */}
                                 {limitStatus && (
-                                    <div className="lg:hidden flex items-center gap-2 text-xs font-medium text-green-400 bg-green-500/10 px-3 py-1.5 rounded-full border border-green-500/20 pointer-events-auto">
+                                    <div className="lg:hidden flex items-center gap-2 text-xs font-medium text-white/80 bg-white/10 px-3 py-1.5 rounded-full border border-white/10 pointer-events-auto">
                                         <Zap className="h-3 w-3" />
                                         {limitStatus.remaining} {t('greenlight.credits')}
                                     </div>
@@ -435,7 +438,7 @@ const WishboardNewRequest: React.FC = () => {
                             <div className="hidden lg:flex lg:col-span-5 xl:col-span-4 items-center justify-end">
                                 {/* Credits - Show on desktop */}
                                 {limitStatus && (
-                                    <div className="flex items-center gap-2 text-xs font-medium text-green-400 bg-green-500/10 px-3 py-1.5 rounded-full border border-green-500/20 pointer-events-auto">
+                                    <div className="flex items-center gap-2 text-xs font-medium text-white/80 bg-white/10 px-3 py-1.5 rounded-full border border-white/10 pointer-events-auto">
                                         <Zap className="h-3 w-3" />
                                         {limitStatus.remaining} {t('greenlight.credits')}
                                     </div>
@@ -470,14 +473,14 @@ const WishboardNewRequest: React.FC = () => {
                                         <div className="text-center mb-12">
                                             <div className="h-16 mb-2 flex items-center justify-center">
                                                 <h1 className="text-4xl md:text-5xl font-black tracking-tight">
-                                                    <ShinyText text={t('greenlight.newProject')} speed={3} color="#ffffff" shineColor="#4ade80" className="" />
+                                                    <ShinyText text={t('greenlight.newProject')} speed={3} color="#ffffff" shineColor="#ef4444" className="" />
                                                 </h1>
                                             </div>
                                             <div className="h-8 flex items-center justify-center mb-6">
                                                 <BlurText
                                                     text={t('greenlight.newProjectQuestion')}
                                                     delay={50}
-                                                    className="text-lg text-white/60 max-w-xl mx-auto"
+                                                    className="justify-center text-center text-lg text-white/60 max-w-xl mx-auto"
                                                 />
                                             </div>
 
@@ -490,8 +493,8 @@ const WishboardNewRequest: React.FC = () => {
                                                     className="flex flex-col items-center gap-3"
                                                 >
                                                     <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium border ${limitStatus.remaining === 0
-                                                        ? 'bg-red-500/10 border-red-500/50 text-red-400 shadow-[0_0_20px_-5px_rgba(239,68,68,0.3)]'
-                                                        : 'bg-green-500/10 border-green-500/50 text-green-400 shadow-[0_0_20px_-5px_rgba(34,197,94,0.3)]'
+                                                        ? 'bg-white/10 border-white/10 text-red-400'
+                                                        : 'bg-white/10 border-white/10 text-white/80'
                                                         }`}>
                                                         <Zap className="w-4 h-4" />
                                                         <span>{t('greenlight.creditsRemaining', { remaining: limitStatus.remaining, limit: limitStatus.limit })}</span>
@@ -508,16 +511,16 @@ const WishboardNewRequest: React.FC = () => {
                                         <div className="mb-12 flex flex-col items-center gap-6 max-w-2xl mx-auto">
                                             {/* Rule Box */}
                                             <AnimatedBorderCard
-                                                highlightColor="34 197 94"
+                                                highlightColor="220 38 38"
                                                 backgroundColor="10 10 10"
                                                 animationSpeed={0.3}
                                                 className="w-full p-6 rounded-2xl text-center"
                                             >
-                                                <div className="inline-flex items-center gap-2 text-green-400 mb-2">
+                                                <div className="inline-flex items-center gap-2 text-red-400 mb-2">
                                                     <AlertCircle className="w-5 h-5" />
                                                     <span className="font-bold uppercase tracking-wider text-xs">{t('greenlight.greenlightRule')}</span>
                                                 </div>
-                                                <p className="text-sm text-green-100/80 leading-relaxed"
+                                                <p className="text-sm text-red-100/80 leading-relaxed"
                                                     dangerouslySetInnerHTML={{ __html: t('greenlight.greenlightRuleDesc') }}
                                                 />
                                             </AnimatedBorderCard>
@@ -545,12 +548,12 @@ const WishboardNewRequest: React.FC = () => {
                                                 {[1, 2, 3].map((s) => (
                                                     <React.Fragment key={s}>
                                                         <div className={`flex items-center gap-2 ${step === s ? 'text-white' : 'text-white/30'}`}>
-                                                            <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 ${step >= s ? 'bg-green-500 text-black' : 'bg-white/10 text-white/50'}`}>
+                                                            <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 ${step >= s ? 'bg-red-600 text-white' : 'bg-white/10 text-white/50'}`}>
                                                                 {step > s ? <Check className="h-3 w-3" /> : s}
                                                             </div>
                                                             <span className={`text-xs font-medium uppercase tracking-wider ${step === s ? 'text-white' : 'text-white/50'}`}>{s === 1 ? t('greenlight.conceptStep') : s === 2 ? t('greenlight.choiceStep') : t('greenlight.validationStep')}</span>
                                                         </div>
-                                                        {s < 3 && <div className="relative w-4 h-0.5 bg-white/10 rounded-full mx-1"><div className="h-full bg-green-500" style={{ width: step > s ? "100%" : "0%" }} /></div>}
+                                                        {s < 3 && <div className="relative w-4 h-0.5 bg-white/10 rounded-full mx-1"><div className="h-full bg-red-600" style={{ width: step > s ? "100%" : "0%" }} /></div>}
                                                     </React.Fragment>
                                                 ))}
                                             </div>
@@ -582,24 +585,24 @@ const WishboardNewRequest: React.FC = () => {
                                                         className="group relative h-full w-full"
                                                     >
                                                         <AnimatedBorderCard
-                                                            highlightColor="34 197 94"
+                                                            highlightColor="220 38 38"
                                                             backgroundColor="10 10 10"
                                                             className={`h-full w-full p-8 flex flex-col items-center rounded-3xl transition-all duration-300 ${isSelected
-                                                                ? 'ring-2 ring-green-500 shadow-[0_0_30px_rgba(34,197,94,0.2)] bg-green-500/10'
-                                                                : 'border border-white/5 hover:ring-1 hover:ring-green-500/50 hover:bg-white/5'
+                                                                ? 'ring-2 ring-red-600 bg-white/5'
+                                                                : 'border border-white/5 hover:ring-1 hover:ring-red-500/50 hover:bg-white/5'
                                                                 }`}
                                                         >
                                                             <div className={`w-20 h-20 rounded-2xl flex items-center justify-center mb-6 transition-transform shadow-lg ${isSelected
-                                                                ? 'bg-green-500 text-black scale-110 shadow-green-500/20'
-                                                                : 'bg-gradient-to-br from-white/5 to-white/0 text-white group-hover:scale-110 group-hover:text-green-400'
+                                                                ? 'bg-red-600 text-white scale-110 shadow-red-500/20'
+                                                                : 'bg-gradient-to-br from-white/5 to-white/0 text-white group-hover:scale-110 group-hover:text-red-400'
                                                                 }`}>
-                                                                <option.icon className={`h-10 w-10 transition-colors ${isSelected ? 'text-black' : ''}`} />
+                                                                <option.icon className={`h-10 w-10 transition-colors ${isSelected ? 'text-white' : ''}`} />
                                                             </div>
                                                             <ShinyText
                                                                 text={option.title}
                                                                 speed={3}
-                                                                color={isSelected ? "#4ade80" : "#ffffff"}
-                                                                shineColor={isSelected ? "#ffffff" : "#22c55e"}
+                                                                color={isSelected ? "#f87171" : "#ffffff"}
+                                                                shineColor={isSelected ? "#ffffff" : "#dc2626"}
                                                                 className="text-xl font-bold mb-2 block"
                                                             />
                                                             <p className={`text-sm transition-colors ${isSelected ? 'text-white/80' : 'text-white/40'}`}>{option.desc}</p>
@@ -641,12 +644,12 @@ const WishboardNewRequest: React.FC = () => {
                                                 {[1, 2, 3].map((s) => (
                                                     <React.Fragment key={s}>
                                                         <div className={`flex items-center gap-2 ${step === s ? 'text-white' : 'text-white/30'}`}>
-                                                            <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 ${step >= s ? 'bg-green-500 text-black' : 'bg-white/10 text-white/50'}`}>
+                                                            <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 ${step >= s ? 'bg-red-600 text-white' : 'bg-white/10 text-white/50'}`}>
                                                                 {step > s ? <Check className="h-3 w-3" /> : s}
                                                             </div>
                                                             <span className={`text-xs font-medium uppercase tracking-wider ${step === s ? 'text-white' : 'text-white/50'}`}>{s === 1 ? t('greenlight.conceptStep') : s === 2 ? t('greenlight.choiceStep') : t('greenlight.validationStep')}</span>
                                                         </div>
-                                                        {s < 3 && <div className="relative w-4 h-0.5 bg-white/10 rounded-full mx-1"><div className="h-full bg-green-500" style={{ width: step > s ? "100%" : "0%" }} /></div>}
+                                                        {s < 3 && <div className="relative w-4 h-0.5 bg-white/10 rounded-full mx-1"><div className="h-full bg-red-600" style={{ width: step > s ? "100%" : "0%" }} /></div>}
                                                     </React.Fragment>
                                                 ))}
                                             </div>
@@ -657,8 +660,7 @@ const WishboardNewRequest: React.FC = () => {
                                             <label className="text-sm text-white/60 mb-2 block">
                                                 {contentType === 'movie' ? t('greenlight.searchMovie') : t('greenlight.searchSeries')}
                                             </label>
-                                            <div className={`relative flex items-center bg-black/50 border rounded-xl p-2 transition-colors ${selectedContent ? 'border-green-500/50' : 'border-white/10 focus-within:border-green-500/50'
-                                                }`}>
+                                            <div className="relative flex items-center bg-white/5 border border-white/10 rounded-lg p-2 transition-colors focus-within:ring-2 focus-within:ring-white">
                                                 <Search className="ml-3 h-5 w-5 text-white opacity-30" />
                                                 <input
                                                     type="text"
@@ -677,9 +679,9 @@ const WishboardNewRequest: React.FC = () => {
                                                     className="w-full bg-transparent border-none text-base p-3 text-white placeholder:text-white/40 focus:outline-none focus:ring-0"
                                                     autoFocus={!selectedContent}
                                                 />
-                                                {loading && <Loader2 className="mr-3 h-5 w-5 animate-spin text-green-500" />}
+                                                {loading && <Loader2 className="mr-3 h-5 w-5 animate-spin text-red-500" />}
                                                 {selectedContent && (
-                                                    <div className="mr-3 flex items-center gap-1 text-green-400">
+                                                    <div className="mr-3 flex items-center gap-1 text-red-400">
                                                         <Check className="h-4 w-4" />
                                                     </div>
                                                 )}
@@ -707,7 +709,7 @@ const WishboardNewRequest: React.FC = () => {
                                                                 )}
                                                             </div>
                                                             <div className="flex-1 min-w-0">
-                                                                <p className="truncate text-base font-bold text-white group-hover:text-green-400 transition-colors">
+                                                                <p className="truncate text-base font-bold text-white group-hover:text-red-400 transition-colors">
                                                                     {getTitle(result)}<span className="ml-2 font-medium text-white/40 text-sm">({getYear(result)})</span>
                                                                 </p>
                                                                 <p className="mt-1 line-clamp-2 text-xs text-white/50 leading-relaxed">{result.overview || t('greenlight.noDescription')}</p>
@@ -722,6 +724,9 @@ const WishboardNewRequest: React.FC = () => {
                                         )}
 
                                         {/* Inline Season Selection - show when content is selected and type is season */}
+                                        {contentType === 'season' && selectedContent && seasonsFailed && (
+                                            <LoadFailure title={t('greenlight.seasonsUnreachable')} onRetry={() => fetchSeasons(selectedContent.id)} />
+                                        )}
                                         {contentType === 'season' && selectedContent && seasons.length > 0 && (
                                             <motion.div
                                                 initial={{ opacity: 0, y: 10 }}
@@ -748,7 +753,7 @@ const WishboardNewRequest: React.FC = () => {
                                                             setSeasons([]);
                                                             setSearchQuery('');
                                                         }}
-                                                        className="px-4 py-2 text-sm font-medium text-white/60 hover:text-white bg-white/5 hover:bg-white/10 rounded-lg border border-white/10 transition-colors"
+                                                        className="px-4 py-2 text-sm font-medium text-white/60 hover:text-white bg-white/5 hover:bg-white/10 rounded-[14px] border border-white/10 transition-colors"
                                                     >
                                                         {t('greenlight.change')}
                                                     </button>
@@ -759,15 +764,15 @@ const WishboardNewRequest: React.FC = () => {
                                                 {/* All Seasons Option */}
                                                 <div
                                                     onClick={() => handleSelectSeason(0)}
-                                                    className={`mb-4 p-4 rounded-xl border cursor-pointer transition-all ${selectedSeasons.includes(0) ? 'bg-red-500/20 border-red-500/50' : 'bg-white/5 border-white/10 hover:border-white/20'}`}
+                                                    className={`mb-4 p-4 rounded-xl border cursor-pointer transition-all ${selectedSeasons.includes(0) ? 'bg-red-600 border-red-600' : 'bg-white/5 border-white/10 hover:border-white/20'}`}
                                                 >
                                                     <div className="flex items-center gap-3">
-                                                        <div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${selectedSeasons.includes(0) ? 'bg-red-500 border-red-500' : 'border-white/30'}`}>
+                                                        <div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${selectedSeasons.includes(0) ? 'bg-red-700 border-white' : 'border-white/30'}`}>
                                                             {selectedSeasons.includes(0) && <Check className="w-3 h-3 text-white" />}
                                                         </div>
                                                         <div>
                                                             <p className="font-semibold text-white">{t('greenlight.allSeasons')}</p>
-                                                            <p className="text-xs text-white/50">{t('greenlight.seasonsAvailable', { count: seasons.length })}</p>
+                                                            <p className="text-xs text-white/80">{t('greenlight.seasonsAvailable', { count: seasons.length })}</p>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -784,13 +789,13 @@ const WishboardNewRequest: React.FC = () => {
                                                         <div
                                                             key={season}
                                                             onClick={() => handleSelectSeason(season)}
-                                                            className={`p-4 rounded-xl border cursor-pointer transition-all text-center ${selectedSeasons.includes(season) ? 'bg-red-500/20 border-red-500/50' : 'bg-white/5 border-white/10 hover:border-white/20 hover:bg-white/10'}`}
+                                                            className={`p-4 rounded-xl border cursor-pointer transition-all text-center ${selectedSeasons.includes(season) ? 'bg-red-600 border-red-600' : 'bg-white/5 border-white/10 hover:border-white/20 hover:bg-white/10'}`}
                                                         >
-                                                            <div className={`w-5 h-5 mx-auto mb-2 rounded border-2 flex items-center justify-center ${selectedSeasons.includes(season) ? 'bg-red-500 border-red-500' : 'border-white/30'}`}>
+                                                            <div className={`w-5 h-5 mx-auto mb-2 rounded border-2 flex items-center justify-center ${selectedSeasons.includes(season) ? 'bg-red-700 border-white' : 'border-white/30'}`}>
                                                                 {selectedSeasons.includes(season) && <Check className="w-3 h-3 text-white" />}
                                                             </div>
                                                             <p className="font-semibold text-white text-sm">{t('greenlight.seasonNum', { num: season })}</p>
-                                                            <p className="text-xs text-white/40">{t('greenlight.episodesCount')}</p>
+                                                            <p className="text-xs text-white/80">{t('greenlight.episodesCount')}</p>
                                                         </div>
                                                     ))}
                                                 </div>
@@ -823,7 +828,7 @@ const WishboardNewRequest: React.FC = () => {
                                                             {[1, 2, 3].map((s) => (
                                                                 <React.Fragment key={s}>
                                                                     <div className={`flex items-center gap-2 ${step === s ? 'text-white' : 'text-white/30'}`}>
-                                                                        <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 ${step >= s ? 'bg-green-500 text-black' : 'bg-white/10 text-white/50'}`}>
+                                                                        <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 ${step >= s ? 'bg-red-600 text-white' : 'bg-white/10 text-white/50'}`}>
                                                                             {step > s ? <Check className="h-3 w-3" /> : s}
                                                                         </div>
                                                                         <span className={`text-xs font-medium uppercase tracking-wider ${step === s ? 'text-white' : 'text-white/50'}`}>
@@ -832,7 +837,7 @@ const WishboardNewRequest: React.FC = () => {
                                                                     </div>
                                                                     {s < 3 && (
                                                                         <div className="relative w-4 h-0.5 bg-white/10 rounded-full mx-1">
-                                                                            <div className="h-full bg-green-500" style={{ width: step > s ? "100%" : "0%" }} />
+                                                                            <div className="h-full bg-red-600" style={{ width: step > s ? "100%" : "0%" }} />
                                                                         </div>
                                                                     )}
                                                                 </React.Fragment>
@@ -875,7 +880,7 @@ const WishboardNewRequest: React.FC = () => {
                                                                     {contentType === 'movie' ? t('greenlight.movieType') : t('greenlight.seriesType')}
                                                                 </span>
                                                                 <h3 className="text-xl font-bold text-white leading-tight mb-1">{getTitle(selectedContent)}</h3>
-                                                                <p className="text-sm text-green-400 font-medium">
+                                                                <p className="text-sm text-red-400 font-medium">
                                                                     {getYear(selectedContent)}
                                                                     {selectedSeasons.length > 0 && (
                                                                         <span className="ml-2">
@@ -892,7 +897,7 @@ const WishboardNewRequest: React.FC = () => {
                                                 </div>
 
                                                 {error && (
-                                                    <div className="text-red-400 text-sm bg-red-500/10 p-4 rounded-lg border border-red-500/20 flex items-center gap-3">
+                                                    <div className="text-red-400 text-sm bg-white/10 p-4 rounded-lg border border-white/10 flex items-center gap-3">
                                                         <AlertCircle className="h-5 w-5 shrink-0" />
                                                         {error}
                                                     </div>
@@ -918,9 +923,9 @@ const WishboardNewRequest: React.FC = () => {
                                                 >
                                                     <motion.div
                                                         animate={{
-                                                            backgroundColor: step >= s ? '#22c55e' : 'rgba(255,255,255,0.1)',
-                                                            color: step >= s ? '#000000' : 'rgba(255,255,255,0.5)',
-                                                            boxShadow: step >= s ? '0 0 15px rgba(34,197,94,0.5)' : 'none',
+                                                            backgroundColor: step >= s ? '#dc2626' : 'rgba(255,255,255,0.1)',
+                                                            color: step >= s ? '#ffffff' : 'rgba(255,255,255,0.5)',
+                                                            boxShadow: step >= s ? '0 0 15px rgba(239,68,68,0.5)' : 'none',
                                                             scale: step === s ? 1.1 : 1
                                                         }}
                                                         transition={{
@@ -938,7 +943,7 @@ const WishboardNewRequest: React.FC = () => {
                                                 {s < 3 && (
                                                     <div className="relative w-8 h-0.5 bg-white/10 rounded-full overflow-hidden mx-1">
                                                         <motion.div
-                                                            className="h-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.8)]"
+                                                            className="h-full bg-red-600 shadow-[0_0_8px_rgba(239,68,68,0.8)]"
                                                             initial={false}
                                                             animate={{ width: step > s ? "100%" : "0%" }}
                                                             transition={{ duration: 0.6, ease: "easeInOut" }}
@@ -960,7 +965,7 @@ const WishboardNewRequest: React.FC = () => {
                                     <div className="p-6 space-y-4">
                                         {/* Content Type */}
                                         <div className="flex items-center gap-3">
-                                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-500/10">
+                                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10">
                                                 {contentType === 'movie' ? (
                                                     <Film className="h-5 w-5 text-white" />
                                                 ) : contentType ? (
@@ -983,7 +988,7 @@ const WishboardNewRequest: React.FC = () => {
                                         {/* Selected Content */}
                                         {selectedContent ? (
                                             <div className="flex items-center gap-3">
-                                                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-500/10 overflow-hidden shrink-0">
+                                                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 overflow-hidden shrink-0">
                                                     {selectedContent.poster_path ? (
                                                         <img
                                                             src={`https://image.tmdb.org/t/p/w92${selectedContent.poster_path}`}
@@ -1010,7 +1015,7 @@ const WishboardNewRequest: React.FC = () => {
                                         {/* Selected Seasons */}
                                         {(selectedSeasons.length > 0 || (contentType === 'season' && selectedContent)) && (
                                             <div className="flex items-center gap-3">
-                                                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-500/10">
+                                                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10">
                                                     <Calendar className="h-5 w-5 text-white" />
                                                 </div>
                                                 <div>
@@ -1041,7 +1046,8 @@ const WishboardNewRequest: React.FC = () => {
                                                     (step === 2 && (!selectedContent || (contentType === 'season' && selectedSeasons.length === 0))) ||
                                                     (step === 3 && submitting)
                                                 }
-                                                className="w-full h-12 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold disabled:opacity-30 disabled:cursor-not-allowed"
+                                                size="lg"
+                                                className="w-full"
                                             >
                                                 {step === 3 ? (
                                                     submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : t('greenlight.postProject')
@@ -1085,7 +1091,8 @@ const WishboardNewRequest: React.FC = () => {
                             (step === 2 && (!selectedContent || (contentType === 'season' && selectedSeasons.length === 0))) ||
                             (step === 3 && submitting)
                         }
-                        className="w-full h-12 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold disabled:opacity-30 shadow-lg shadow-green-900/20"
+                        size="lg"
+                        className="w-full"
                     >
                         {step === 3 ? (
                             submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : t('greenlight.postProject')

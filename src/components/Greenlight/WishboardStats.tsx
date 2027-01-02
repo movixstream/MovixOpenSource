@@ -44,7 +44,7 @@ export const WishboardStats: React.FC<WishboardStatsProps> = ({
             <div className="space-y-4">
                 {/* Header */}
                 <h3 className="flex items-center gap-2 text-lg font-semibold text-white">
-                    <BarChart3 className="h-5 w-5 text-green-500" />
+                    <BarChart3 className="h-5 w-5 text-red-500" />
                     {t('greenlight.statistics')}
                 </h3>
 
@@ -108,7 +108,7 @@ export const WishboardStats: React.FC<WishboardStatsProps> = ({
                     <div className="p-6 pt-0">
                         {/* Legend */}
                         <div className="mb-3 flex items-center justify-between text-sm">
-                            <span className="flex items-center gap-1 text-green-400">
+                            <span className="flex items-center gap-1 text-red-400">
                                 <Film className="h-4 w-4" />
                                 {t('admin.movies')} (
                                 <Counter
@@ -151,7 +151,7 @@ export const WishboardStats: React.FC<WishboardStatsProps> = ({
                                     initial={{ width: 0 }}
                                     animate={{ width: `${moviePercentage}%` }}
                                     transition={{ duration: 0.8, delay: 0.5 }}
-                                    className="bg-green-500"
+                                    className="bg-red-500"
                                 />
                                 <motion.div
                                     initial={{ width: 0 }}

@@ -606,7 +606,7 @@ export const LiquidDropdown: React.FC<LiquidDropdownProps> = ({
         </defs>
         <g clipPath={`url(#${clipId})`}>
           {/* Clics sur le liquide : dans le menu, il ne se referme pas. */}
-          <path ref={fillRef} data-liquid-surface className="pointer-events-auto fill-[#121214]" />
+          <path ref={fillRef} data-liquid-surface className="pointer-events-auto fill-gray-800" />
           <path ref={edgeRef} data-liquid-edge className="fill-none stroke-white/[0.09]" strokeWidth={1} />
         </g>
       </svg>
@@ -944,7 +944,7 @@ export const LiquidSheet: React.FC<LiquidSheetProps> = ({
       <div
         ref={panelRef}
         data-liquid-surface
-        className={cn('pointer-events-none fixed inset-0 z-[10999] bg-[#141416]', SHEET_LAYER)}
+        className={cn('pointer-events-none fixed inset-0 z-[10999] bg-gray-800', SHEET_LAYER)}
       />
       {/* La zone qui défile reste hors de la découpe et ne bouge jamais : une
           transformation sur un défileur (ou son parent) pendant son montage
@@ -1082,7 +1082,7 @@ export const LiquidPopover: React.FC<LiquidPopoverProps> = ({
       {...rest}
       ref={rootRef}
       data-liquid-surface
-      className={cn('bg-[#141416] [will-change:opacity]', className)}
+      className={cn('bg-gray-800 [will-change:opacity]', className)}
     >
       <div ref={contentRef}>{children}</div>
     </div>

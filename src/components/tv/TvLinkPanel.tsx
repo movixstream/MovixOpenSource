@@ -221,7 +221,7 @@ export function TvLinkPanel({ calm }: TvLinkPanelProps) {
   const minutesLeft = secondsLeft !== null ? Math.max(1, Math.ceil(secondsLeft / 60)) : null;
   const fade = { duration: calm ? 0 : 0.25, ease: TV_EASE };
 
-  const pillBase = 'inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-full px-5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50';
+  const pillBase = 'inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-[14px] px-5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 active:scale-95 disabled:pointer-events-none disabled:opacity-50';
 
   return (
     <AnimatePresence mode="wait" initial={false}>
@@ -248,7 +248,7 @@ export function TvLinkPanel({ calm }: TvLinkPanelProps) {
           )}
           <p className="mt-5 max-w-sm text-sm leading-relaxed text-zinc-400">{t('tvLink.success.sessionsHint')}</p>
           <div className="mt-7 grid w-full max-w-sm gap-2.5">
-            <Link to="/" className={cn(pillBase, 'bg-white text-zinc-950 hover:bg-zinc-100')}>
+            <Link to="/" className={cn(pillBase, 'bg-red-600 text-white hover:bg-red-700')}>
               {t('tvLink.success.home')}
             </Link>
             <button type="button" onClick={handleLinkAnother} className={cn(pillBase, 'bg-white/[0.06] text-white hover:bg-white/10')}>
@@ -312,7 +312,7 @@ export function TvLinkPanel({ calm }: TvLinkPanelProps) {
           </p>
 
           {errorMessage && (
-            <p role="alert" className="mt-5 flex items-start gap-2 rounded-xl bg-red-500/10 p-3 text-sm text-red-100 ring-1 ring-inset ring-red-500/30">
+            <p role="alert" className="mt-5 flex items-start gap-2 rounded-xl bg-white/10 p-3 text-sm text-red-400 ring-1 ring-inset ring-white/10">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               {errorMessage}
             </p>
@@ -358,7 +358,7 @@ export function TvLinkPanel({ calm }: TvLinkPanelProps) {
                               setSelectedProfileId(profile.id);
                               if (errorCode === 'profile_not_owned') setErrorCode(null);
                             }}
-                            className="group flex min-w-0 flex-col items-center gap-2 rounded-xl p-1.5 text-center outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:opacity-60"
+                            className="group flex min-w-0 flex-col items-center gap-2 rounded-xl p-1.5 text-center outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-60"
                           >
                             <span
                               className={cn(

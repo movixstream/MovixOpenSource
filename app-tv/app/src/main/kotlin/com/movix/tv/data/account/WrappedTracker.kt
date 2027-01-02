@@ -1,8 +1,10 @@
 package com.movix.tv.data.account
 
+import com.movix.tv.data.live.LiveChannel
 import com.movix.tv.data.movix.PlayRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
@@ -19,15 +21,18 @@ import java.util.Calendar
 /**
  * Ce que la télé regarde, au format de `POST /api/wrapped/track` (type
  * `viewing`) : `movie`, `tv` ou `anime` (épisode d'anime-sama numéroté comme
- * sur le site), avec l'id TMDB.
+ * sur le site), avec l'id TMDB ; `live-tv`, avec l'id et le nom de la chaîne.
  */
 data class WrappedView(
     val contentType: String,
     val contentId: String,
     val season: Int? = null,
     val episode: Int? = null,
+    val title: String? = null,
 ) {
     companion object {
+        fun of(channel: LiveChannel) = WrappedView("live-tv", channel.id, title = channel.name)
+
         /** `null` : mode anime pas encore décidé (reprise depuis l'accueil), on attend. */
         fun of(req: PlayRequest): WrappedView? = when {
             !req.isTv -> WrappedView("movie", req.tmdbId.toString())
@@ -126,6 +131,17 @@ class WrappedTracker<T : Any>(
     /** Envoi périodique (toutes les 30 s). `true` : envoi raté, à retenter vite. */
     suspend fun tick(): Boolean = flush(MIN_SECONDS_TO_SEND)
 
+    /** Envoi toutes les 30 s, jusqu'à l'annulation ; un envoi raté est retenté une fois, 4 s après. */
+    suspend fun run(): Nothing {
+        while (true) {
+            delay(SEND_INTERVAL_MS)
+            if (tick()) {
+                delay(RETRY_DELAY_MS)
+                tick()
+            }
+        }
+    }
+
     companion object {
         /** En dessous, un envoi périodique ne vaut pas une requête. */
         const val MIN_SECONDS_TO_SEND = 5
@@ -172,6 +188,7 @@ class WrappedApi(private val client: OkHttpClient, private val baseUrl: HttpUrl)
             put("duration", seconds)
             put("contentType", view.contentType)
             put("contentId", view.contentId)
+            view.title?.let { put("contentTitle", it) }
             view.season?.let { put("seasonNumber", it) }
             view.episode?.let { put("episodeNumber", it) }
             put("hourOfDay", now.get(Calendar.HOUR_OF_DAY))

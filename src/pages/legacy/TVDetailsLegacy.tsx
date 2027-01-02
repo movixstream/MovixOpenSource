@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -9,7 +10,7 @@ import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import AddToListMenu from '@/components/AddToListMenu';
 import DetailsSkeleton from './DetailsSkeletonLegacy';
 
-import CustomDropdown from '@/components/CustomDropdown';
+import { Select } from '@/components/ui/select';
 import ShareButtons from '@/components/ShareButtons';
 import { useAdFreePopup } from '@/context/AdFreePopupContext';
 import AlertButton from '@/components/AlertButton';
@@ -45,8 +46,9 @@ import LazySection from '@/components/LazySection';
 import SEO from '@/components/SEO';
 import { getTmdbLanguage } from '@/i18n';
 import i18n from '@/i18n';
-import { useProfile } from '@/context/ProfileContext';
-import { getClassificationLabel as getClassificationLabelUtil, isContentAllowed } from '@/utils/certificationUtils';
+import { formatDuration } from '@/utils/duration';
+import { useAgeLimit } from '@/hooks/useAgeUnrestricted';
+import { getBlockedMessage, getClassificationLabel as getClassificationLabelUtil, ageCertification, isContentAllowed, pickTvCertification } from '@/utils/certificationUtils';
 import { useTvAiringSchedule } from '@/hooks/useTvAiringSchedule';
 import {
   EPISODE_LIST_SOURCE_EVENT,
@@ -72,12 +74,14 @@ import { mergeEpisode, seedEpisodeProgress, serverEpisodeMap, seriesResume } fro
 import { settleStoredSeries } from '@/components/profile/seriesMarks';
 import { applyValues, unmarkEpisode, unmarkTitle } from '@/components/profile/watchMarks';
 import { genreSearchHref } from '@/utils/genreSearchLink';
+import { airedEpisodeCount, countedSeasons, hasEpisodes, seasonStarted } from '@/utils/tvSeasons';
 import { readStoredArray, readStoredRecord } from '@/components/profile/storage';
 
 const MAIN_API = import.meta.env.VITE_MAIN_API;
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 
 interface TVShow {
+  adult?: boolean;
   id?: string | number;
   name: string;
   overview: string;
@@ -612,9 +616,7 @@ const TVImagesSection = ({ tvId }: { tvId: string }) => {
             style={{ overflow: 'visible' }}
           >
             {loading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader className="w-8 h-8 animate-spin text-blue-400" />
-              </div>
+              <Spinner className="py-12" />
             ) : images ? (
               <div>
                 {/* Tabs catégories — pattern shadcn (pastille rouge animée via layoutId).
@@ -630,7 +632,7 @@ const TVImagesSection = ({ tvId }: { tvId: string }) => {
                         role="tab"
                         aria-selected={isActive}
                         onClick={() => setSelectedCategory(category)}
-                        className={`relative flex-1 min-w-0 flex items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/60 ${
+                        className={`relative flex-1 min-w-0 flex items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                           isActive ? 'text-white' : 'text-gray-400 hover:text-white'
                         }`}
                       >
@@ -759,7 +761,7 @@ const TVImagesSection = ({ tvId }: { tvId: string }) => {
                     <motion.button
                       onClick={downloadAllAsZip}
                       disabled={isDownloadingZip}
-                      className={`relative overflow-hidden flex items-center gap-3 px-5 py-3 rounded-xl font-semibold transition-all duration-300 ${isDownloadingZip
+                      className={`relative overflow-hidden flex items-center gap-3 px-5 py-3 rounded-[14px] font-semibold transition-all duration-300 ${isDownloadingZip
                         ? 'bg-gray-700 cursor-not-allowed'
                         : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-lg hover:shadow-emerald-500/25'
                         }`}
@@ -1004,7 +1006,7 @@ const TVDetails: React.FC = () => {
   const { id: encodedId } = useParams<{ id: string }>();
   const id = encodedId ? getTmdbId(encodedId) : null;
   const navigate = useNavigate();
-  const { currentProfile } = useProfile();
+  const ageLimit = useAgeLimit();
 
   // Track page visit for Movix Wrapped
   useWrappedTracker({
@@ -1192,9 +1194,14 @@ const TVDetails: React.FC = () => {
   const seasonCards = useMemo<Array<{ season_number: number } & Record<string, any>>>(
     () => episodeListKind === 'netflix' && netflixSeasons
       ? Object.keys(netflixSeasons).map((season) => ({ season_number: Number(season) }))
-      : tvShow?.seasons ?? [],
-    [episodeListKind, netflixSeasons, tvShow],
+      // TVmaze peut déjà avoir les épisodes d'une saison encore vide chez TMDB.
+      : (tvShow?.seasons ?? []).filter((season) => hasEpisodes(season)
+        || (episodeListKind === 'tvmaze' && Boolean(tvmazeSeasons?.[season.season_number]?.length))),
+    [episodeListKind, netflixSeasons, tvmazeSeasons, tvShow],
   );
+  const numberedSeasons = countedSeasons(tvShow ?? {});
+  const seasonTotal = numberedSeasons.length;
+  const episodeTotal = airedEpisodeCount(tvShow ?? {});
   const availableEpisodes = useMemo<Episode[]>(() => Object.entries(seasonsDetails).flatMap(([season, details]) =>
     (details.episodes ?? []).filter((episode: { episode_number: number; air_date?: string | null }) =>
       resolveEpisodeAiring({ ...episode, season_number: Number(season) }, airingSchedule, airingNow).kind === 'aired',
@@ -1234,7 +1241,7 @@ const TVDetails: React.FC = () => {
   const [, setShowAnimeNotFoundMessage] = useState(false);
   // Ajoute ce state en haut du composant TVDetails, avec les autres useState :
   const [dropdownMode, setDropdownMode] = useState<boolean | null>(null); // null = utiliser le mode par défaut basé sur le nombre d'épisodes
-  const [certifications, setCertifications] = useState<{ [key: string]: string }>({});
+  const [contentCert, setContentCert] = useState('');
   // Ajout d'un état pour les vidéos par saison
   const [seasonVideos, setSeasonVideos] = useState<Record<number, any[]>>({});
   // Nouvel état pour suivre les images échouées
@@ -1380,27 +1387,10 @@ const TVDetails: React.FC = () => {
       // Récupérer les content ratings pour la classification
       try {
         const contentRatingsResponse = await axios.get(`https://api.themoviedb.org/3/tv/${id}/content_ratings?api_key=${TMDB_API_KEY}`);
-        const contentRatingsData = contentRatingsResponse.data.results;
-        const newCertifications: { [key: string]: string } = {};
-
-        // Chercher d'abord la classification française
-        const frRating = contentRatingsData.find((r: any) => r.iso_3166_1 === 'FR');
-        if (frRating && frRating.rating) {
-          newCertifications['FR'] = frRating.rating;
-        }
-
-        // Si pas de classification française, chercher la classification américaine
-        if (!newCertifications['FR']) {
-          const usRating = contentRatingsData.find((r: any) => r.iso_3166_1 === 'US');
-          if (usRating && usRating.rating) {
-            newCertifications['US'] = usRating.rating;
-          }
-        }
-
-        setCertifications(newCertifications);
+        setContentCert(pickTvCertification(contentRatingsResponse.data.results));
       } catch (error) {
         console.error('Error fetching content ratings:', error);
-        setCertifications({});
+        setContentCert('');
       }
 
       const numberOfSeasons = tmdbResponse.data.number_of_seasons;
@@ -1491,7 +1481,7 @@ const TVDetails: React.FC = () => {
 
     } catch (error) {
       console.error('Error fetching TV show details:', error);
-      setError(t('details.loadError'));
+      setError(t('errors.serverSilent'));
       setIsAvailable(true); // Assume available on error? Or false?
     } finally {
       setLoading(false);
@@ -1594,7 +1584,7 @@ const TVDetails: React.FC = () => {
         ]);
       } catch (error) {
         console.error('Error fetching data on ID change:', error);
-        setError(t('details.loadError'));
+        setError(t('errors.serverSilent'));
       } finally {
         setIsLoading(false);
       }
@@ -2071,7 +2061,7 @@ const TVDetails: React.FC = () => {
             whileTap={{ scale: 0.95 }}
             transition={{ type: "spring", stiffness: 400, damping: 17 }}
             onClick={handleContinueWatching}
-            className="flex flex-col items-center gap-2 px-4 sm:px-6 py-4 sm:py-5 bg-red-600 hover:bg-red-700 rounded-lg flex-1 min-w-0 justify-center text-xs sm:text-sm"
+            className="flex flex-col items-center gap-2 px-4 sm:px-6 py-4 sm:py-5 bg-red-600 hover:bg-red-700 rounded-[14px] flex-1 min-w-0 justify-center text-xs sm:text-sm"
           >
             <Play className="w-5 h-5 sm:w-6 sm:h-6 flex-shrink-0" />
             <div className="text-center">
@@ -2128,7 +2118,7 @@ const TVDetails: React.FC = () => {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => updateWatchStatus('watchlist', !watchStatus.watchlist)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg ${watchStatus.watchlist
+            className={`flex items-center gap-2 px-4 py-2 rounded-[14px] ${watchStatus.watchlist
               ? 'bg-red-600 text-white'
               : 'bg-gray-800 hover:bg-gray-700'
               }`}
@@ -2141,7 +2131,7 @@ const TVDetails: React.FC = () => {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => updateWatchStatus('favorite', !watchStatus.favorite)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg ${watchStatus.favorite
+            className={`flex items-center gap-2 px-4 py-2 rounded-[14px] ${watchStatus.favorite
               ? 'bg-red-600 text-white'
               : 'bg-gray-800 hover:bg-gray-700'
               }`}
@@ -2154,7 +2144,7 @@ const TVDetails: React.FC = () => {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => updateWatchStatus('watched', !watchStatus.watched)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg ${watchStatus.watched
+            className={`flex items-center gap-2 px-4 py-2 rounded-[14px] ${watchStatus.watched
               ? 'bg-red-600 text-white'
               : 'bg-gray-800 hover:bg-gray-700'
               }`}
@@ -2167,7 +2157,7 @@ const TVDetails: React.FC = () => {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => setShowAddToList(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg"
+            className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-[14px]"
           >
             <FolderPlus className="w-4 h-4" />
             {t('details.addToAList')}
@@ -2705,9 +2695,8 @@ const TVDetails: React.FC = () => {
   if (!tvShow) return <div className="text-center">{t('details.tvNotFound')}</div>;
 
   // Age restriction check
-  const contentCert = certifications['FR'] || certifications['US'] || '';
-  const profileAgeRestriction = currentProfile?.ageRestriction ?? 0;
-  if (contentCert && profileAgeRestriction > 0 && !isContentAllowed(contentCert, profileAgeRestriction)) {
+  const blockingCert = ageCertification(contentCert, tvShow?.adult);
+  if (!isContentAllowed(blockingCert, ageLimit)) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-gray-900 to-black flex items-center justify-center px-4">
         <div className="text-center max-w-md">
@@ -2718,11 +2707,11 @@ const TVDetails: React.FC = () => {
           </div>
           <h2 className="text-2xl font-bold text-white mb-3">{t('details.contentBlocked')}</h2>
           <p className="text-gray-400 mb-6">
-            {t('details.contentBlockedDesc', { rating: getClassificationLabel(contentCert, t), age: profileAgeRestriction })}
+            {getBlockedMessage(blockingCert, ageLimit, t)}
           </p>
           <button
             onClick={() => navigate(-1)}
-            className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors font-medium"
+            className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-[14px] transition-colors font-medium"
           >
             {t('details.goBack')}
           </button>
@@ -2771,7 +2760,7 @@ const TVDetails: React.FC = () => {
         };
       } else {
         const airing = getEpisodeAiring(selectedSeason!, ep.episode_number);
-        const name = shouldHide('episodeNames')
+        const name = shouldHide('episodeNames', watchStatus?.episodeWatched?.[`s${selectedSeason}e${ep.episode_number}`])
           ? getMaskedContent(ep.name, 'episodeNames', undefined, ep.episode_number)
           : `${ep.episode_number}. ${ep.name}`;
         return {
@@ -2849,12 +2838,12 @@ const TVDetails: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-400 mb-2">
                   {t('details.selectEpisode')}
                 </label>
-                <CustomDropdown
+                <Select
                   options={dropdownOptions}
                   value={selectedEpisode ? selectedEpisode.toString() : ""}
                   onChange={handleDropdownChange}
                   placeholder={t('details.chooseEpisode')}
-                  searchable={false}
+                 
                   className="w-full"
                 />
               </div>
@@ -2975,7 +2964,7 @@ const TVDetails: React.FC = () => {
                         {/* ... Grid item content for standard episodes ... */}
                         <div className="flex flex-col flex-1">
                           <div className="relative aspect-video w-full">
-                            {(ep.still_path || ep.still_url) && !shouldHide('episodeImages') ? (
+                            {(ep.still_path || ep.still_url) && !shouldHide('episodeImages', isEpisodeWatched) ? (
                               (() => {
                                 // `still_url` : image TVmaze complète, laissée telle quelle.
                                 const imageUrl = detailsMediaSlot.width > 0
@@ -3008,7 +2997,7 @@ const TVDetails: React.FC = () => {
                               })()
                             ) : (
                               <div className="w-full h-full bg-white/5 flex items-center justify-center min-h-[150px]">
-                                {shouldHide('episodeImages') ? (
+                                {shouldHide('episodeImages', isEpisodeWatched) ? (
                                   <div className="flex flex-col items-center gap-2 text-gray-400">
                                     <EyeOff className="w-8 h-8" />
                                     <span className="text-sm">{t('details.imageMasked')}</span>
@@ -3064,8 +3053,8 @@ const TVDetails: React.FC = () => {
                             <div className="flex items-start justify-between gap-4">
                               <div className="min-w-0">
                                 {/* Hauteur fixe de deux lignes : la date reste au même niveau sur toutes les cartes. */}
-                                <h4 className="text-lg leading-7 h-14 line-clamp-2 font-medium group-hover:text-red-500 transition-colors" title={shouldHide('episodeNames') ? undefined : ep.name}>
-                                  {shouldHide('episodeNames') ? getMaskedContent(ep.name, 'episodeNames', undefined, ep.episode_number) : `${ep.episode_number}. ${ep.name}`}
+                                <h4 className="text-lg leading-7 h-14 line-clamp-2 font-medium group-hover:text-red-500 transition-colors" title={shouldHide('episodeNames', isEpisodeWatched) ? undefined : ep.name}>
+                                  {shouldHide('episodeNames', isEpisodeWatched) ? getMaskedContent(ep.name, 'episodeNames', undefined, ep.episode_number) : `${ep.episode_number}. ${ep.name}`}
                                 </h4>
                                 <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-white/60">
                                   {(airing.date || airing.timestamp !== null) && (
@@ -3077,13 +3066,13 @@ const TVDetails: React.FC = () => {
                                   {ep.runtime && (
                                     <div className="flex items-center gap-1.5">
                                       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-clock h-3.5 w-3.5 text-red-400 opacity-70"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                      <span>{Math.floor(ep.runtime / 60)}h {ep.runtime % 60}m</span>
+                                      <span>{formatDuration(ep.runtime, i18n.language)}</span>
                                     </div>
                                   )}
                                 </div>
                                 {ep.overview && (
                                   <EpisodeOverview
-                                    text={shouldHide('episodeOverviews') ? getMaskedContent(ep.overview, 'episodeOverviews') : ep.overview}
+                                    text={shouldHide('episodeOverviews', isEpisodeWatched) ? getMaskedContent(ep.overview, 'episodeOverviews') : ep.overview}
                                     expanded={!!expandedCards[`s${selectedSeason}e${ep.episode_number}`]}
                                     onToggle={toggleCardExpansion(`s${selectedSeason}e${ep.episode_number}`)}
                                     t={t}
@@ -3304,54 +3293,6 @@ const TVDetails: React.FC = () => {
         }
         .poster-card:hover img.poster {
           opacity: 0;
-        }
-        .section-title {
-          font-size: 1.5rem;
-          font-weight: 700;
-          position: relative;
-          background: linear-gradient(90deg, #ffffff, #e2e2e2);
-          -webkit-background-clip: text;
-          background-clip: text;
-          color: transparent;
-          text-shadow: 0px 2px 4px rgba(0, 0, 0, 0.3);
-          letter-spacing: 0.5px;
-          padding-bottom: 0.5rem;
-          text-transform: uppercase;
-          display: inline-block;
-          animation: fadeInTitle 0.8s ease-out forwards;
-          transition: all 0.3s ease;
-        }
-        .section-title:hover {
-          background: linear-gradient(90deg, #ff3333, #ff9999);
-          -webkit-background-clip: text;
-          background-clip: text;
-          transform: translateY(-2px);
-          text-shadow: 0px 4px 8px rgba(255, 51, 51, 0.4);
-        }
-        .section-title::after {
-          content: '';
-          position: absolute;
-          left: 0;
-          bottom: 0;
-          width: 40px;
-          height: 3px;
-          background: linear-gradient(90deg, #f11 0%, #f66 100%);
-          border-radius: 3px;
-          animation: expandWidth 0.6s ease-out forwards 0.3s;
-          transform-origin: left;
-          transition: all 0.3s ease;
-        }
-        .section-title:hover::after {
-          width: 100%;
-          background: linear-gradient(90deg, #ff3333, #ff9999);
-        }
-        @keyframes fadeInTitle {
-          0% { opacity: 0; transform: translateY(10px); }
-          100% { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes expandWidth {
-          0% { width: 0; }
-          100% { width: 40px; }
         }
         
         /* Styles pour no-scroll (copié de MovieDetails) */
@@ -3588,20 +3529,22 @@ const TVDetails: React.FC = () => {
                 )}
 
                 {/* Bouton Commentaires (scroll vers la section) */}
-                <motion.button
-                  onClick={() => {
-                    // Scroll vers les commentaires
-                    commentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                  className="px-6 py-3 font-medium text-sm flex-shrink-0 text-gray-400 hover:text-white"
-                  whileHover={{ backgroundColor: "rgba(255,255,255,0.05)" }}
-                  whileTap={{ backgroundColor: "rgba(255,255,255,0.1)" }}
-                >
-                  <div className="flex items-center gap-2">
-                    <MessageSquare className="w-4 h-4" />
-                    {t('details.commentsTab')}
-                  </div>
-                </motion.button>
+                {ageLimit === 0 && (
+                  <motion.button
+                    onClick={() => {
+                      // Scroll vers les commentaires
+                      commentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="px-6 py-3 font-medium text-sm flex-shrink-0 text-gray-400 hover:text-white"
+                    whileHover={{ backgroundColor: "rgba(255,255,255,0.05)" }}
+                    whileTap={{ backgroundColor: "rgba(255,255,255,0.1)" }}
+                  >
+                    <div className="flex items-center gap-2">
+                      <MessageSquare className="w-4 h-4" />
+                      {t('details.commentsTab')}
+                    </div>
+                  </motion.button>
+                )}
               </div>
               {isTabsScrollable && (
                 <div className="absolute right-0 top-0 h-full w-12 bg-gradient-to-l from-black to-transparent pointer-events-none flex items-center justify-end pr-2">
@@ -3674,15 +3617,19 @@ const TVDetails: React.FC = () => {
                     transition={{ delay: 0.2 }}
                   >
                     {/* Nombre de saisons */}
-                    <div>
-                      <h3 className="text-lg font-semibold mb-2">{t('details.seasonsLabel')}</h3>
-                      <p className="text-gray-300">{tvShow.number_of_seasons || 0}</p>
-                    </div>
+                    {seasonTotal > 0 && (
+                      <div>
+                        <h3 className="text-lg font-semibold mb-2">{t('details.seasonsLabel')}</h3>
+                        <p className="text-gray-300">{seasonTotal}</p>
+                      </div>
+                    )}
                     {/* Nombre d'épisodes */}
-                    <div>
-                      <h3 className="text-lg font-semibold mb-2">{t('details.episodesLabel')}</h3>
-                      <p className="text-gray-300">{tvShow.number_of_episodes || 0}</p>
-                    </div>
+                    {episodeTotal > 0 && (
+                      <div>
+                        <h3 className="text-lg font-semibold mb-2">{t('details.episodesLabel')}</h3>
+                        <p className="text-gray-300">{episodeTotal}</p>
+                      </div>
+                    )}
                     {/* Notes */}
                     <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
@@ -3702,7 +3649,7 @@ const TVDetails: React.FC = () => {
                               onClick={() => setShowMovixRatingInfo(true)}
                               aria-label={t('details.movixRatingInfoButtonLabel')}
                               title={t('details.movixRatingInfoButtonLabel')}
-                              className="rounded-full text-gray-400 transition-colors hover:text-white focus:outline-none focus:ring-2 focus:ring-red-500/70"
+                              className="rounded-full text-gray-400 transition-colors hover:text-white focus:outline-none focus:ring-2 focus:ring-white"
                             >
                               <Info className="h-4 w-4" />
                             </button>
@@ -3727,7 +3674,7 @@ const TVDetails: React.FC = () => {
                           >
                             <Link
                               to={genreSearchHref('tv', genre.id)}
-                              className="flex items-center gap-1 px-3 py-2 bg-gray-800 rounded-lg text-sm hover:bg-gray-700 transition-colors inline-block border border-gray-700 hover:border-gray-600"
+                              className="flex items-center gap-1 px-3 py-2 bg-white/10 hover:bg-white/20 rounded-[14px] text-sm transition-colors inline-block border border-white/10 hover:border-gray-600"
                             >
                               <span className="w-2 h-2 rounded-full bg-red-500"></span>
                               {genre.name}
@@ -3742,13 +3689,9 @@ const TVDetails: React.FC = () => {
                     <div>
                       <h3 className="text-lg font-semibold mb-2">{t('details.classificationLabel')}</h3>
                       <div className="flex items-center gap-2">
-                        {certifications['FR'] ? (
+                        {contentCert ? (
                           <span className="bg-red-600/70 text-white px-3 py-1 rounded-md font-bold">
-                            {getClassificationLabel(certifications['FR'], t)}
-                          </span>
-                        ) : certifications['US'] ? (
-                          <span className="bg-red-600/70 text-white px-3 py-1 rounded-md font-bold">
-                            {getClassificationLabel(certifications['US'], t)}
+                            {getClassificationLabel(contentCert, t)}
                           </span>
                         ) : (
                           <span className="text-gray-400">{t('details.notClassified')}</span>
@@ -3905,7 +3848,11 @@ const TVDetails: React.FC = () => {
                           {shouldHide('episodeNames') ? getMaskedContent(getSeasonDisplayName(season, t, details?.name), 'episodeNames') : getSeasonDisplayName(season, t, details?.name)}
                                     </h3>
                                     <div className="flex items-center gap-2 mt-1">
-                                      <span className="text-xs text-gray-300">{details?.air_date ? new Date(details.air_date).getFullYear() : ''}</span>
+                                      <span className="whitespace-nowrap text-xs text-gray-300">
+                                        {season > 0 && tvShow && !seasonStarted(seasonMeta, tvShow)
+                                          ? t('details.airing.upcoming')
+                                          : details?.air_date ? new Date(details.air_date).getFullYear() : ''}
+                                      </span>
                                       <span className="text-xs text-gray-400 ml-auto">{details?.episodes?.length ?? details?.episode_count ?? 0} {t('details.episodes')}</span>
                                     </div>
                                   </div>
@@ -3950,7 +3897,7 @@ const TVDetails: React.FC = () => {
                                     <div className="flex justify-start mb-4"> {/* Alignement à gauche */}
                                       <button
                                         ref={dropdownToggleButtonRef}
-                                        className="px-4 py-2 rounded-lg font-medium bg-gray-800 hover:bg-gray-700 text-white dropdown-toggle-button"
+                                        className="px-4 py-2 rounded-[14px] font-medium bg-white/10 hover:bg-white/20 text-white dropdown-toggle-button"
                                         onClick={() => {
                                           const currentSeason = animeData.seasons.find((s: any) => (s.number || (animeData.seasons.indexOf(s) + 1)) === selectedSeason);
                                           const currentDefault = getDefaultDropdownMode(currentSeason?.episodes?.length || 0);
@@ -3985,7 +3932,7 @@ const TVDetails: React.FC = () => {
                                   <div className="flex flex-wrap items-center justify-start gap-3 mb-4"> {/* Alignement à gauche */}
                                     <button
                                       ref={dropdownToggleButtonRef}
-                                      className="px-4 py-2 rounded-lg font-medium bg-gray-800 hover:bg-gray-700 text-white dropdown-toggle-button"
+                                      className="px-4 py-2 rounded-[14px] font-medium bg-white/10 hover:bg-white/20 text-white dropdown-toggle-button"
                                       onClick={() => {
                                         const currentDefault = getDefaultDropdownMode(seasonsDetails[selectedSeason]?.episodes?.length || 0);
                                         setDropdownMode((prev) => prev !== null ? !prev : !currentDefault);
@@ -4323,20 +4270,22 @@ const TVDetails: React.FC = () => {
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {/* Nombre de saisons */}
-                      <motion.div
-                        className="bg-gray-800 p-3 rounded-lg border border-gray-700"
-                        whileHover={{
-                          backgroundColor: "rgba(75,85,99, 0.8)",
-                          y: -2,
-                          borderColor: "rgba(107,114,128, 0.8)",
-                          transition: { duration: 0.2 }
-                        }}
-                      >
-                        <h4 className="text-gray-400 text-sm mb-1">{t('details.numberOfSeasons')}</h4>
-                        <p className="text-gray-200 font-semibold">
-                          {tvShow.number_of_seasons || t('details.notAvailableData')}
-                        </p>
-                      </motion.div>
+                      {seasonTotal > 0 && (
+                        <motion.div
+                          className="bg-gray-800 p-3 rounded-lg border border-gray-700"
+                          whileHover={{
+                            backgroundColor: "rgba(75,85,99, 0.8)",
+                            y: -2,
+                            borderColor: "rgba(107,114,128, 0.8)",
+                            transition: { duration: 0.2 }
+                          }}
+                        >
+                          <h4 className="text-gray-400 text-sm mb-1">{t('details.numberOfSeasons')}</h4>
+                          <p className="text-gray-200 font-semibold">
+                            {seasonTotal}
+                          </p>
+                        </motion.div>
+                      )}
 
                       {/* Nombre d'épisodes */}
                       <motion.div
@@ -4350,7 +4299,7 @@ const TVDetails: React.FC = () => {
                       >
                         <h4 className="text-gray-400 text-sm mb-1">{t('details.numberOfEpisodes')}</h4>
                         <p className="text-gray-200 font-semibold">
-                          {tvShow.number_of_episodes || t('details.notAvailableData')}
+                          {episodeTotal || t('details.notAvailableData')}
                         </p>
                       </motion.div>
 
@@ -4427,7 +4376,7 @@ const TVDetails: React.FC = () => {
                         >
                           <h4 className="text-gray-400 text-sm mb-1">{t(lastBroadcastAiring.kind === 'aired' ? 'details.lastEpisodeAired' : 'details.airing.lastAnnouncedEpisode')}</h4>
                           <p className="text-gray-200 font-semibold">
-                            {shouldHide('episodeNames') ? (
+                            {shouldHide('episodeNames', watchStatus?.episodeWatched?.[`s${lastBroadcastEpisode.season_number}e${lastBroadcastEpisode.episode_number}`]) ? (
                               getMaskedContent(t('details.maskedInfo'), 'episodeNames')
                             ) : (
                               <>
@@ -4575,18 +4524,18 @@ const TVDetails: React.FC = () => {
                             <div className="bg-gray-900 p-2 rounded-lg">
                               <div className="flex justify-between items-center">
                                 <span className="text-sm text-gray-300">{t('details.profitabilityStatus')}</span>
-                                <span className={`text-sm font-semibold ${tvShow.number_of_seasons && tvShow.vote_average &&
+                                <span className={`text-sm font-semibold ${seasonTotal && tvShow.vote_average &&
                                   (
-                                    (tvShow.vote_average >= 7.5 && tvShow.number_of_seasons >= 1) ||
-                                    (tvShow.vote_average >= 6.5 && tvShow.number_of_seasons >= 2) ||
-                                    (tvShow.number_of_seasons >= 3)
+                                    (tvShow.vote_average >= 7.5 && seasonTotal >= 1) ||
+                                    (tvShow.vote_average >= 6.5 && seasonTotal >= 2) ||
+                                    (seasonTotal >= 3)
                                   ) ? 'text-green-400' : 'text-yellow-400'
                                   }`}>
-                                  {tvShow.number_of_seasons && tvShow.vote_average &&
+                                  {seasonTotal && tvShow.vote_average &&
                                     (
-                                      (tvShow.vote_average >= 7.5 && tvShow.number_of_seasons >= 1) ||
-                                      (tvShow.vote_average >= 6.5 && tvShow.number_of_seasons >= 2) ||
-                                      (tvShow.number_of_seasons >= 3)
+                                      (tvShow.vote_average >= 7.5 && seasonTotal >= 1) ||
+                                      (tvShow.vote_average >= 6.5 && seasonTotal >= 2) ||
+                                      (seasonTotal >= 3)
                                     ) ? t('details.probablyProfitable') : t('details.uncertainProfitability')}
                                 </span>
                               </div>
@@ -4647,18 +4596,18 @@ const TVDetails: React.FC = () => {
 
                                   <div className="flex justify-between items-center">
                                     <span className="text-xs text-gray-400">{t('details.currentProfitabilityStatus')}</span>
-                                    <span className={`text-xs font-semibold ${tvShow.number_of_seasons && tvShow.vote_average &&
+                                    <span className={`text-xs font-semibold ${seasonTotal && tvShow.vote_average &&
                                       (
-                                        (tvShow.vote_average >= 7.5 && tvShow.number_of_seasons >= 1) ||
-                                        (tvShow.vote_average >= 6.5 && tvShow.number_of_seasons >= 2) ||
-                                        (tvShow.number_of_seasons >= 3)
+                                        (tvShow.vote_average >= 7.5 && seasonTotal >= 1) ||
+                                        (tvShow.vote_average >= 6.5 && seasonTotal >= 2) ||
+                                        (seasonTotal >= 3)
                                       ) ? 'text-green-400' : 'text-yellow-400'
                                       }`}>
-                                      {tvShow.number_of_seasons && tvShow.vote_average &&
+                                      {seasonTotal && tvShow.vote_average &&
                                         (
-                                          (tvShow.vote_average >= 7.5 && tvShow.number_of_seasons >= 1) ||
-                                          (tvShow.vote_average >= 6.5 && tvShow.number_of_seasons >= 2) ||
-                                          (tvShow.number_of_seasons >= 3)
+                                          (tvShow.vote_average >= 7.5 && seasonTotal >= 1) ||
+                                          (tvShow.vote_average >= 6.5 && seasonTotal >= 2) ||
+                                          (seasonTotal >= 3)
                                         ) ? t('details.probablyProfitable') : t('details.uncertainProfitability')}
                                     </span>
                                   </div>
@@ -4746,7 +4695,7 @@ const TVDetails: React.FC = () => {
                             <div>{t('details.estimatedBudgetLabel')}</div>
                           </div>
                           <div className="space-y-2 max-h-60 overflow-y-auto">
-                            {Array.from({ length: tvShow.number_of_seasons || 0 }, (_, i) => i + 1).map(season => (
+                            {numberedSeasons.map(({ season_number: season }) => (
                               <div key={season} className="grid grid-cols-3 gap-2 text-sm">
                                 <div className="text-gray-200">{getSeasonDisplayName(season, t, `${t('details.season')} ${season}`)}</div>
                                 <div className="text-gray-200">
@@ -4970,8 +4919,8 @@ const TVDetails: React.FC = () => {
                         }
                         setShowMultiLangView(!showMultiLangView);
                       }}
-                      className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium shadow-lg border transition-all duration-300 ${showMultiLangView
-                        ? 'bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 border-red-500/20'
+                      className={`flex items-center gap-2 px-4 py-2 rounded-[14px] text-sm font-medium shadow-lg border transition-all duration-300 ${showMultiLangView
+                        ? 'bg-red-600 hover:bg-red-700 border-red-500/20'
                         : 'bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 border-purple-500/20'
                         }`}
                     >
@@ -5315,8 +5264,8 @@ const TVDetails: React.FC = () => {
                                 [seasonNum]: !prev[seasonNum]
                               }));
                             }}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium shadow-lg border transition-all duration-300 ${showSeasonMultiLangView[seasonNum]
-                              ? 'bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 border-red-500/20'
+                            className={`flex items-center gap-2 px-4 py-2 rounded-[14px] text-sm font-medium shadow-lg border transition-all duration-300 ${showSeasonMultiLangView[seasonNum]
+                              ? 'bg-red-600 hover:bg-red-700 border-red-500/20'
                               : 'bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 border-purple-500/20'
                               }`}
                           >
@@ -5666,23 +5615,25 @@ const TVDetails: React.FC = () => {
       {/* Section Commentaires - Lazy loaded when approaching viewport.
           Le ref est ancré sur le wrapper (toujours rendu) pour que le bouton
           "Commentaires" puisse scroller même avant le chargement lazy. */}
-      <div ref={commentsRef} id="comments-section">
-        <LazySection
-          index={1}
-          immediateLoadCount={0}
-          rootMargin="200px"
-          minHeight="400px"
-          className="mt-20 mb-20"
-        >
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
+      {ageLimit === 0 && (
+        <div ref={commentsRef} id="comments-section">
+          <LazySection
+            index={1}
+            immediateLoadCount={0}
+            rootMargin="200px"
+            minHeight="400px"
+            className="mt-20 mb-20"
           >
-            <CommentsSection contentType="tv" contentId={id!} />
-          </motion.div>
-        </LazySection>
-      </div>
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+            >
+              <CommentsSection contentType="tv" contentId={id!} />
+            </motion.div>
+          </LazySection>
+        </div>
+      )}
 
       {showSimilarModal && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
@@ -5778,7 +5729,7 @@ const TVDetails: React.FC = () => {
             </DialogDescription>
             <div className="flex flex-wrap justify-center gap-4 mt-2">
               <button
-                className="px-6 py-3 bg-gray-700 text-white rounded-lg font-medium hover:bg-gray-600 transition-colors"
+                className="px-6 py-3 bg-white/10 hover:bg-white/20 text-white rounded-[14px] font-medium transition-colors"
                 onClick={() => {
                   setEpisodeWarningOpen(false);
                 }}
@@ -5786,7 +5737,7 @@ const TVDetails: React.FC = () => {
                 {t('details.cancel')}
               </button>
               <button
-                className="px-6 py-3 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 transition-colors"
+                className="px-6 py-3 bg-red-600 text-white rounded-[14px] font-medium hover:bg-red-700 transition-colors"
                 onClick={() => {
                   setEpisodeWarningOpen(false);
                   if (pendingEpisode && id) {

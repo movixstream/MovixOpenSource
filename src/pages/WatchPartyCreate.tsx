@@ -2,10 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { motion } from 'framer-motion';
-import { SyncMode, storeRoomToken } from '../utils/watchparty';
+import { SyncMode, partyProblem, storeRoomToken } from '../utils/watchparty';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select } from '@/components/ui/select';
 import { Users, Lock, Globe, Film, Tv, Play, Info } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { WATCHPARTY_API } from '../config/runtime';
@@ -236,11 +237,11 @@ const WatchPartyCreate: React.FC = () => {
           }
         });
       } else {
-        setError(response.data.message || 'Failed to create watch party');
+        setError(t(partyProblem(null)));
       }
     } catch (err) {
       console.error('Error creating watch party:', err);
-      setError('An error occurred while creating watch party');
+      setError(t(partyProblem(err)));
     } finally {
       setIsCreating(false);
     }
@@ -387,7 +388,7 @@ const WatchPartyCreate: React.FC = () => {
 
                     {mediaInfo.mediaType === 'tv' && (
                       <Badge variant="default" className="border border-white/20 text-white/80 bg-white/5 hover:bg-white/10">
-                        S{mediaInfo.seasonNumber || 1} E{mediaInfo.episodeNumber || 1}
+                        {t('watch.seasonEpisodeShort', { season: mediaInfo.seasonNumber || 1, episode: mediaInfo.episodeNumber || 1 })}
                       </Badge>
                     )}
 
@@ -396,7 +397,7 @@ const WatchPartyCreate: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-lg flex gap-3 items-start">
+                <div className="p-4 bg-white/10 border border-white/10 rounded-lg flex gap-3 items-start">
                   <Info className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
                   <p className="text-red-200/80 text-sm">
                     {t('watchParty.syncInfo')}
@@ -408,12 +409,12 @@ const WatchPartyCreate: React.FC = () => {
                     <label htmlFor="nickname" className="block text-sm font-medium mb-2 text-white/80">
                       {t('watchParty.yourNickname')}
                     </label>
-                    <input
+                    <Input
                       type="text"
                       id="nickname"
                       value={nickname}
                       onChange={(e) => setNickname(e.target.value)}
-                      className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white placeholder-white/30 transition-all font-medium"
+                      className="h-12 px-4 font-medium"
                       placeholder={t('watchParty.nicknamePlaceholder')}
                       maxLength={32}
                       required
@@ -491,7 +492,7 @@ const WatchPartyCreate: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setShowSyncInfoModal(true)}
-                        className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white/75 transition-colors hover:bg-white/10 hover:text-white group/icon"
+                        className="inline-flex items-center gap-2 rounded-[10px] border border-white/10 bg-white/5 px-3 py-2 text-xs text-white/75 transition-colors hover:bg-white/10 hover:text-white group/icon"
                       >
                         <Info className="h-3.5 w-3.5 text-white opacity-75 group-hover/icon:opacity-100 transition-[color,opacity]" />
                         {t('watchParty.helpLabel')}
@@ -503,23 +504,23 @@ const WatchPartyCreate: React.FC = () => {
                         type="button"
                         onClick={() => setSyncMode('pro')}
                         className={`rounded-xl border p-4 text-left transition-all ${syncMode === 'pro'
-                          ? 'border-red-500/40 bg-red-500/10 shadow-lg shadow-red-500/10'
+                          ? 'border-red-600 bg-red-600'
                           : 'border-white/10 bg-white/[0.03] hover:bg-white/10'
                           }`}
                       >
                         <p className="mb-1 text-sm font-semibold text-white">{t('watchParty.syncModePro')}</p>
-                        <p className="text-xs leading-5 text-white/60">{t('watchParty.syncModeProDesc')}</p>
+                        <p className="text-xs leading-5 text-white/80">{t('watchParty.syncModeProDesc')}</p>
                       </button>
                       <button
                         type="button"
                         onClick={() => setSyncMode('lossless')}
                         className={`rounded-xl border p-4 text-left transition-all ${syncMode === 'lossless'
-                          ? 'border-red-500/40 bg-red-500/10 shadow-lg shadow-red-500/10'
+                          ? 'border-red-600 bg-red-600'
                           : 'border-white/10 bg-white/[0.03] hover:bg-white/10'
                           }`}
                       >
                         <p className="mb-1 text-sm font-semibold text-white">{t('watchParty.syncModeLossless')}</p>
-                        <p className="text-xs leading-5 text-white/60">{t('watchParty.syncModeLosslessDesc')}</p>
+                        <p className="text-xs leading-5 text-white/80">{t('watchParty.syncModeLosslessDesc')}</p>
                       </button>
                     </div>
                   </div>
@@ -531,14 +532,14 @@ const WatchPartyCreate: React.FC = () => {
                         <p className="mt-1 text-xs text-white/45">{t('watchParty.defaultSourceDesc')}</p>
                       </div>
 
-                      <div className="mb-4 rounded-xl border border-red-500/20 bg-red-500/10 p-3">
+                      <div className="mb-4 rounded-xl border border-white/10 bg-white/10 p-3">
                         <p className="text-[11px] uppercase tracking-wider text-white/40">{t('watchParty.defaultSourceCurrent')}</p>
                         <div className="mt-2 flex items-start justify-between gap-3">
                           <div>
                             <p className="text-sm font-medium text-white">{activeSourceLabel}</p>
                             <p className="mt-1 text-xs text-white/55">{activeSourceGroup?.label || mediaInfo.title}</p>
                           </div>
-                          <Badge variant="default" className="border border-red-500/30 bg-red-500/15 text-red-200 hover:bg-red-500/20">
+                          <Badge variant="default" className="border border-white/10 bg-white/10 text-red-400 hover:bg-white/20">
                             {t('watchParty.defaultSourceActive')}
                           </Badge>
                         </div>
@@ -549,7 +550,7 @@ const WatchPartyCreate: React.FC = () => {
                           <div
                             key={group.id}
                             className={`rounded-xl border p-4 transition-all ${activeSourceGroup?.id === group.id
-                              ? 'border-red-500/30 bg-red-500/8'
+                              ? 'border-red-600 bg-white/5'
                               : 'border-white/10 bg-white/[0.03]'
                               }`}
                           >
@@ -570,24 +571,10 @@ const WatchPartyCreate: React.FC = () => {
                             </label>
                             <Select
                               value={group.selectedValue}
-                              onValueChange={(value) => handleDefaultSourceChange(group.id, value)}
-                            >
-                              <SelectTrigger className="h-auto min-h-12 rounded-lg border-white/10 bg-white/5 px-3 py-3 text-sm text-white hover:bg-white/10 focus:ring-red-500/30">
-                                <SelectValue
-                                  placeholder={
-                                    group.options.find((option) => option.value === group.selectedValue)?.label
-                                    || group.options[0]?.label
-                                  }
-                                />
-                              </SelectTrigger>
-                              <SelectContent className="max-h-72">
-                                {group.options.map((option) => (
-                                  <SelectItem key={option.value} value={option.value}>
-                                    {option.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              onChange={(value) => handleDefaultSourceChange(group.id, value)}
+                              placeholder={group.options.find((option) => option.value === group.selectedValue)?.label || group.options[0]?.label}
+                              options={group.options.map((option) => ({ value: option.value, label: option.label }))}
+                            />
                           </div>
                         ))}
                       </div>
@@ -601,7 +588,7 @@ const WatchPartyCreate: React.FC = () => {
                   </p>
 
                   {error && (
-                    <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-center">
+                    <div className="p-3 bg-white/10 border border-white/10 rounded-lg text-center">
                       <p className="text-red-400 text-sm">{error}</p>
                     </div>
                   )}

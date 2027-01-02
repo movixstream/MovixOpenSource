@@ -20,7 +20,7 @@ import { Button } from './ui/button';
 import ConfirmDialog from './ui/confirm-dialog';
 import { Input } from './ui/input';
 import ReusableModal from './ui/reusable-modal';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Select } from './ui/select';
 import { copyText } from '../utils/clipboard';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -361,7 +361,7 @@ const AdminTeam: React.FC = () => {
                   name="authType"
                   checked={addAuthType === 'oauth'}
                   onChange={() => setAddAuthType('oauth')}
-                  className="accent-yellow-300"
+                  className="accent-red-600"
                   disabled={addBusy}
                 />
                 {t('admin.team.authTypeOAuth', 'Discord / Google (OAuth)')}
@@ -372,7 +372,7 @@ const AdminTeam: React.FC = () => {
                   name="authType"
                   checked={addAuthType === 'bip39'}
                   onChange={() => setAddAuthType('bip39')}
-                  className="accent-yellow-300"
+                  className="accent-red-600"
                   disabled={addBusy}
                 />
                 {t('admin.team.authTypeBip39', 'BIP-39')}
@@ -466,19 +466,15 @@ const RoleSelect: React.FC<RoleSelectProps> = ({ value, onChange, disabled }) =>
   return (
     <Select
       value={value}
-      onValueChange={(next) => {
+      onChange={(next) => {
         if (ROLE_OPTIONS.includes(next as TeamRole)) onChange(next as TeamRole);
       }}
-    >
-      <SelectTrigger className="w-[140px]" disabled={disabled} aria-label={t('adminTeamRoles.roleLabel', 'Rôle')}>
-        <SelectValue placeholder={labels[value]} />
-      </SelectTrigger>
-      <SelectContent>
-        {ROLE_OPTIONS.map((role) => (
-          <SelectItem key={role} value={role}>{labels[role]}</SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      className="w-[140px]"
+      disabled={disabled}
+      aria-label={t('adminTeamRoles.roleLabel', 'Rôle')}
+      placeholder={labels[value]}
+      options={ROLE_OPTIONS.map((role) => ({ value: role, label: labels[role] }))}
+    />
   );
 };
 
@@ -705,7 +701,7 @@ const HistoryRow: React.FC<HistoryRowProps> = ({ entry }) => {
           className={`mt-0.5 shrink-0 rounded-full p-1.5 ${
             isAdded
               ? 'bg-green-500/15 text-green-400 ring-1 ring-green-500/30'
-              : 'bg-red-500/15 text-red-400 ring-1 ring-red-500/30'
+              : 'bg-white/10 text-red-400 ring-1 ring-white/10'
           }`}
         >
           {isAdded ? <Plus className="h-3.5 w-3.5" /> : <Minus className="h-3.5 w-3.5" />}

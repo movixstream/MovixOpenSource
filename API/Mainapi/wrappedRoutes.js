@@ -19,6 +19,7 @@ const { runBudgetedBatches } = require('./utils/wrappedEnrichment');
 const { takeWrappedTime } = require('./utils/wrappedTimeBudget');
 const { normalizeViewing, normalizePage, resolveTrackPeriod } = require('./utils/wrappedTrackInput');
 const { getWrappedPercentile } = require('./utils/wrappedPercentile');
+const { genreName } = require('./utils/genreNames');
 const { createGate } = require('./utils/concurrencyGate');
 const { creditRefereeWatch } = require('./utils/referralProgress');
 const { normalizeHeatTarget, normalizeHeatBuckets, recordWatchHeat } = require('./utils/watchHeat');
@@ -199,7 +200,7 @@ function extractWrappedFields(data) {
         title: data.title || data.name,
         poster_path: data.poster_path,
         backdrop_path: data.backdrop_path || null,
-        genres: (data.genres || []).map(g => typeof g === 'string' ? g : g.name),
+        genres: (data.genres || []).map(genreName),
         vote_average: data.vote_average || null,
         runtime: data.runtime || data.episode_run_time?.[0] || null,
         release_year: releaseDate ? parseInt(String(releaseDate).slice(0, 4)) || null : null
@@ -1547,7 +1548,7 @@ const GENRE_PERSONAS = [
     { keys: ['documentaire', 'documentary'], persona: { id: 'documentary', title: 'L\'Éternel Curieux', emoji: '🔬', subtitle: 'Tu apprends un truc par épisode', description: 'Le réel te passionne plus que la fiction.', color: '#00897B' } },
     { keys: ['action', 'aventure', 'adventure'], persona: { id: 'action', title: 'L\'Accro à l\'Adrénaline', emoji: '💥', subtitle: 'Plus ça explose, plus t\'es content', description: 'Tu carbures aux poursuites et aux gros boums.', color: '#F4511E' } },
     { keys: ['drame', 'drama'], persona: { id: 'drama', title: 'L\'Âme Sensible', emoji: '🎭', subtitle: 'Tu chiales et t\'assumes', description: 'Les belles histoires, ça te remue.', color: '#5C6BC0' } },
-    { keys: ['animation', 'familial', 'family'], persona: { id: 'animation', title: 'Le Grand Enfant', emoji: '🎨', subtitle: 'L\'animation, c\'est pas que pour les petits', description: 'Ton âme d\'enfant se porte très bien.', color: '#26A69A' } },
+    { keys: ['animation', 'famille', 'familial', 'family'], persona: { id: 'animation', title: 'Le Grand Enfant', emoji: '🎨', subtitle: 'L\'animation, c\'est pas que pour les petits', description: 'Ton âme d\'enfant se porte très bien.', color: '#26A69A' } },
 ];
 
 function matchGenrePersona(topGenres) {

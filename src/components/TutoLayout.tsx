@@ -118,7 +118,7 @@ const TutoLayout: React.FC<TutoLayoutProps> = ({
             <ol className="space-y-3">
               {s.stepKeys.map((key, idx) => (
                 <li key={idx} className="flex gap-3">
-                  <span className="shrink-0 w-7 h-7 rounded-full bg-red-500/20 border border-red-500/40 text-red-300 text-sm font-semibold flex items-center justify-center">
+                  <span className="shrink-0 w-7 h-7 rounded-full bg-white/10 border border-white/10 text-red-400 text-sm font-semibold flex items-center justify-center">
                     {idx + 1}
                   </span>
                   <span className="flex-1 text-zinc-300 leading-relaxed pt-0.5">
@@ -183,7 +183,7 @@ const TutoLayout: React.FC<TutoLayoutProps> = ({
                   className="rounded-lg border border-white/10 bg-white/5 p-4"
                 >
                   <div className="flex items-center gap-3 mb-2">
-                    <span className="shrink-0 w-8 h-8 rounded-full bg-red-500/20 border border-red-500/40 text-red-300 text-sm font-semibold flex items-center justify-center">
+                    <span className="shrink-0 w-8 h-8 rounded-full bg-white/10 border border-white/10 text-red-400 text-sm font-semibold flex items-center justify-center">
                       {idx + 1}
                     </span>
                     <span className="shrink-0 text-red-400 flex items-center justify-center">
