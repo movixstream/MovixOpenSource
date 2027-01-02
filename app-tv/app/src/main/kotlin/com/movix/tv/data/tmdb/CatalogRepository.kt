@@ -1,5 +1,8 @@
 package com.movix.tv.data.tmdb
 
+import java.time.Instant
+import com.movix.tv.data.local.WatchMarks
+import com.movix.tv.data.local.AiredEpisode
 import androidx.compose.runtime.Immutable
 import com.movix.tv.data.age.AgeLimitUnknownException
 import com.movix.tv.data.age.AgeLimits
@@ -21,7 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withTimeoutOrNull
 
 @Immutable
-data class CatalogRow(val spec: RowSpec, val items: List<MediaItem>)
+data class CatalogRow(val spec: RowSpec, val items: List<MediaItem>, val sagas: List<com.movix.tv.data.explore.Saga> = emptyList(), val providers: List<TmdbProvider> = emptyList())
 
 /** Une recherche : la grille, et les titres assez connus pour être proposés au-dessus. [hidden] : titres masqués par la restriction d'âge. */
 @Immutable
@@ -179,7 +182,7 @@ class CatalogRepository(
             KidCatalog.queries(spec.path, spec.params(), limit).map { query ->
                 async { titles(api.list(query.path, query.params, page), query, spec) }
             }.awaitAll(),
-        ) { it.key }
+        ) { it.key }.filter { !spec.described || it.overview.isNotBlank() }
         val kept = allowedItems(found, limit)
         CatalogPage(kept, hidden = found.size - kept.size)
     }
@@ -192,9 +195,10 @@ class CatalogRepository(
     }
 
     private suspend fun rawDetails(type: MediaType, id: Int): Details {
-        val key = "${type.path}:$id"
+        val language = api.language()
+        val key = "$language:${type.path}:$id"
         synchronized(detailsCache) { detailsCache[key] }?.let { return it }
-        return api.details(type, id).toDetails(type).also {
+        return api.details(type, id).toDetails(type, language.take(2)).also {
             synchronized(detailsCache) { detailsCache[key] = it }
             // La fiche porte déjà les classifications : âge gardé pour les listes, sans requête.
             ages?.learn(type, id, it.age)
@@ -215,10 +219,6 @@ class CatalogRepository(
      */
     suspend fun info(type: MediaType, id: Int): Details = rawDetails(type, id).copy(similar = emptyList())
 
-    suspend fun prefetchDetails(type: MediaType, id: Int) {
-        runCatching { rawDetails(type, id) }
-    }
-
     /**
      * Fiche ou lecture de [type] [id] permise au profil qui regarde ? Âge lu
      * dans la fiche (déjà en cache le plus souvent).
@@ -236,10 +236,19 @@ class CatalogRepository(
     suspend fun episodes(tvId: Int, season: Int): List<Episode> =
         api.season(tvId, season).episodes.map { it.toEpisode() }
 
+    /** Épisodes déjà diffusés d'une série, pour « Vu ». @throws Exception TMDB ne les donne pas tous : ne rien marquer. */
+    suspend fun airedEpisodes(tvId: Int): List<AiredEpisode> = coroutineScope {
+        val show = rawDetails(MediaType.TV, tvId)
+        val today = Instant.now().toString().take(10)
+        show.seasonNumbers.filter { show.episodeCounts[it] != 0 }
+            .map { n -> async { WatchMarks.aired(n, api.season(tvId, n).episodes.map { it.episodeNumber to it.airDate }, show.ended, today) } }
+            .awaitAll().flatten()
+    }
+
     // Acteurs récents en mémoire : revenir d'une fiche ouverte depuis la
     // filmographie ne recharge rien, et le focus retrouve aussitôt son titre.
-    private val personCache = object : LinkedHashMap<Int, PersonPage>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, PersonPage>?) = size > 12
+    private val personCache = object : LinkedHashMap<String, PersonPage>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PersonPage>?) = size > 12
     }
 
     /** Écran « personne » : biographie et filmographie déjà triée (voir [toPersonPage]), filtrée pour le profil. */
@@ -251,17 +260,19 @@ class CatalogRepository(
         // en a des centaines, un âge à vérifier chacun), en une seule passe.
         val movies = page.movies.take(PERSON_CHECKED)
         val series = page.series.take(PERSON_CHECKED)
-        val kept = allowed(movies + series, limit) { TitleRef(it.item.type, it.item.id, it.item.adult) }
+        val made = page.made.take(PERSON_CHECKED)
+        val kept = allowed((movies + series + made).distinctBy { it.item.key }, limit) { TitleRef(it.item.type, it.item.id, it.item.adult) }
             .mapTo(HashSet()) { it.item.key }
-        return page.copy(movies = movies.filter { it.item.key in kept }, series = series.filter { it.item.key in kept })
+        return page.copy(movies = movies.filter { it.item.key in kept }, series = series.filter { it.item.key in kept }, made = made.filter { it.item.key in kept })
     }
 
     private suspend fun rawPerson(id: Int): PersonPage {
-        synchronized(personCache) { personCache[id] }?.let { return it }
+        val key = "${api.language()}:$id"
+        synchronized(personCache) { personCache[key] }?.let { return it }
         // Hors du fil principal : réponse lourde pour un acteur prolifique
         // (centaines de rôles et biographies traduites), lue puis triée ici.
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { api.person(id).toPersonPage() }
-            .also { synchronized(personCache) { personCache[id] = it } }
+            .also { synchronized(personCache) { personCache[key] = it } }
     }
 
     /**
@@ -329,17 +340,20 @@ class CatalogRepository(
     }
 
     private suspend fun fromImdb(imdbId: String): TmdbItem? {
-        synchronized(imdbCache) { if (imdbCache.containsKey(imdbId)) return imdbCache[imdbId] }
+        val key = "${api.language()}:$imdbId"
+        synchronized(imdbCache) { if (imdbCache.containsKey(key)) return imdbCache[key] }
         val found = api.findImdb(imdbId)
         val item = (found.movies.map { it.copy(mediaType = "movie") } + found.tv.map { it.copy(mediaType = "tv") })
             .firstOrNull { !it.adult && it.posterPath != null }
-        synchronized(imdbCache) { imdbCache[imdbId] = item }
+        synchronized(imdbCache) { imdbCache[key] = item }
         return item
     }
 
     companion object {
         const val MIN_ROW_ITEMS = 8
         const val HIDE_BELOW = 6
+        /** Un groupe recommandé peut être court : le serveur en donne trois titres au moins. */
+        const val HIDE_PERSONAL_BELOW = 3
         /** Rôles vérifiés par rangée (films, séries) sur l'écran d'un acteur, pour un profil limité. */
         const val PERSON_CHECKED = 40
         // IMDb hors de son cache (≈ 0,6 s) puis /find : plus d'une seconde sur une télé lente.
@@ -375,7 +389,7 @@ class CatalogRepository(
         }
 
         /** « Spider-Man » et « spider man », « L'Été » et « l'ete » : même forme. */
-        private fun fold(text: String): String =
+        internal fun fold(text: String): String =
             Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
                 .replace(MARKS, "").replace(NON_WORD, " ").trim()
 
@@ -390,13 +404,19 @@ class CatalogRepository(
          *   moins [MIN_ROW_ITEMS] titres (on réintègre les doublons) ;
          * - une rangée exemptée (`dedupe = false`, un classement) garde ses rangs,
          *   et ses titres comptent quand même comme vus ;
-         * - une rangée de moins de [HIDE_BELOW] titres, ou en erreur, disparaît.
+         * - une rangée de moins de [HIDE_BELOW] titres, ou en erreur, disparaît ;
+         * - [special] : rangées déjà faites, à la place de celle du registre.
          */
-        fun assemble(specs: List<RowSpec>, fetched: Map<String, Result<List<MediaItem>>>): List<CatalogRow> {
+        fun assemble(specs: List<RowSpec>, fetched: Map<String, Result<List<MediaItem>>>, special: Map<String, List<CatalogRow>> = emptyMap()): List<CatalogRow> {
             val seen = HashSet<String>()
             val rows = ArrayList<CatalogRow>(specs.size)
-            for (spec in specs) {
-                val all = fetched[spec.id]?.getOrNull() ?: continue
+            val found = specs.flatMap { spec -> special[spec.id] ?: listOfNotNull(fetched[spec.id]?.getOrNull()?.let { CatalogRow(spec, it) }) }
+            for (row in found) {
+                if (row.sagas.isNotEmpty() || row.providers.isNotEmpty()) {
+                    rows += row
+                    continue
+                }
+                val (spec, all) = row
                 val withPoster = all.filter { it.posterPath != null }.distinctBy { it.key }
                 val items = if (!spec.dedupe) {
                     withPoster
@@ -410,7 +430,7 @@ class CatalogRepository(
                     }
                 }.let { list -> spec.limit?.let { list.take(it) } ?: list }
                 items.forEach { seen += it.key }
-                if (items.size >= HIDE_BELOW) rows += CatalogRow(spec, items)
+                if (items.size >= if (spec.kind != null) HIDE_PERSONAL_BELOW else HIDE_BELOW) rows += CatalogRow(spec, items)
             }
             return rows
         }

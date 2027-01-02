@@ -1,10 +1,13 @@
+import { EmptyState, Spinner } from '@/components/profile/ui';
+import { LoadFailure } from '@/components/LoadFailure';
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Loader2, Film, Tv2, Play, Crown, ArrowLeft, X } from 'lucide-react';
+import { Search, Film, Tv2, Play, Crown, ArrowLeft, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { isUserVip } from '../../utils/authUtils';
 import { MAIN_API } from '../../config/runtime';
+import { Input } from '@/components/ui/input';
 
 // ─── Types ──────────────────────────────────────────────────────────────────────
 
@@ -148,7 +151,7 @@ const FranceTVBrowse: React.FC = () => {
   const totalResults = results ? results.programs.length + results.videos.length : 0;
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] pt-24 pb-16 px-4">
+    <div className="min-h-screen bg-black pt-24 pb-16 px-4">
       <div className="max-w-6xl mx-auto">
 
         {/* Header */}
@@ -159,7 +162,7 @@ const FranceTVBrowse: React.FC = () => {
         >
           <button
             onClick={() => navigate(-1)}
-            className="p-2 rounded-xl bg-zinc-800/50 hover:bg-zinc-700/50 transition-colors cursor-pointer"
+            className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-5 h-5 text-zinc-300" />
           </button>
@@ -190,15 +193,13 @@ const FranceTVBrowse: React.FC = () => {
         >
           <div className="relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
-            <input
+            <Input
               ref={searchInputRef}
               type="text"
               value={query}
               onChange={handleInputChange}
               placeholder={t('francetv.searchPlaceholder')}
-              className="w-full pl-12 pr-12 py-4 bg-zinc-900/80 border border-zinc-700/50 rounded-2xl 
-                text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500/50 
-                focus:ring-2 focus:ring-blue-500/20 text-lg transition-all"
+              className="h-12 pl-12 pr-12"
             />
             {query && (
               <button
@@ -219,9 +220,8 @@ const FranceTVBrowse: React.FC = () => {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="flex items-center justify-center py-20"
-            >
-              <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+              >
+              <Spinner />
             </motion.div>
           )}
         </AnimatePresence>
@@ -231,9 +231,8 @@ const FranceTVBrowse: React.FC = () => {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="text-center py-10"
-          >
-            <p className="text-red-400 text-lg">{error}</p>
+            >
+            <LoadFailure title={t('errors.serverSilent')} onRetry={() => doSearch(query)} />
           </motion.div>
         )}
 
@@ -249,7 +248,7 @@ const FranceTVBrowse: React.FC = () => {
             {results.programs.length > 0 && (
               <div className="mb-12">
                 <div className="flex items-center gap-2 mb-5">
-                  <Tv2 className="w-5 h-5 text-blue-400" />
+                  <Tv2 className="w-5 h-5 text-red-400" />
                   <h3 className="text-xl font-semibold text-white">{t('francetv.programs')}</h3>
                   <span className="text-zinc-500 text-sm">({results.programs.length})</span>
                 </div>
@@ -289,7 +288,7 @@ const FranceTVBrowse: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <h4 className="text-white text-sm font-medium line-clamp-2 group-hover:text-blue-400 transition-colors">
+                        <h4 className="text-white text-sm font-medium line-clamp-2 group-hover:text-red-300 transition-colors">
                           {prog.title}
                         </h4>
                         {prog.category && (
@@ -352,7 +351,7 @@ const FranceTVBrowse: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <h4 className="text-white text-sm font-medium line-clamp-2 group-hover:text-blue-400 transition-colors">
+                        <h4 className="text-white text-sm font-medium line-clamp-2 group-hover:text-red-300 transition-colors">
                           {video.title}
                         </h4>
                         {video.titleLeading && (
@@ -367,11 +366,7 @@ const FranceTVBrowse: React.FC = () => {
 
             {/* No results */}
             {totalResults === 0 && !loading && (
-              <div className="text-center py-20">
-                <Search className="w-12 h-12 text-zinc-600 mx-auto mb-4" />
-                <p className="text-zinc-400 text-lg">{t('francetv.noResults')}</p>
-                <p className="text-zinc-600 text-sm mt-1">{t('francetv.tryOtherTerms')}</p>
-              </div>
+              <EmptyState icon={<Search />} title={t('francetv.noResults')} description={t('francetv.tryOtherTerms')} />
             )}
           </motion.div>
         )}
@@ -382,10 +377,8 @@ const FranceTVBrowse: React.FC = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.2 }}
-            className="text-center py-20"
-          >
-            <Search className="w-16 h-16 text-zinc-700 mx-auto mb-4" />
-            <p className="text-zinc-500 text-lg">{t('francetv.searchToStart')}</p>
+            >
+            <EmptyState icon={<Search />} title={t('francetv.searchToStart')} />
           </motion.div>
         )}
       </div>

@@ -11,11 +11,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.movix.tv.data.local.UiPrefs
 import com.movix.tv.ui.MovixRoot
 import com.movix.tv.ui.home.Screensaver
 import com.movix.tv.ui.home.ScreensaverHost
+import com.movix.tv.ui.theme.AppLanguage
 import com.movix.tv.ui.theme.MovixTheme
 import kotlinx.coroutines.launch
 
@@ -32,7 +36,8 @@ class MainActivity : ComponentActivity() {
         // ouvre directement le lecteur web (souris + bloqueur) sur cette page.
         val debugEmbed = intent?.getStringExtra("debug_embed")?.takeIf { BuildConfig.BUILD_TYPE != "release" && it.startsWith("https://") }
         setContent {
-            MovixTheme(lowRam = (application as MovixApp).lowRam) {
+            val values by container.store.values.collectAsStateWithLifecycle()
+            AppLanguage(UiPrefs.language(values)) { MovixTheme(lowRam = (application as MovixApp).lowRam) {
                 Box(Modifier.fillMaxSize()) {
                     if (debugEmbed != null) com.movix.tv.ui.embed.EmbedView(debugEmbed, container.embedFilter, onClose = ::finish)
                     else MovixRoot(onExit = ::finish)
@@ -40,7 +45,7 @@ class MainActivity : ComponentActivity() {
                     // passent par dispatchKeyEvent.
                     ScreensaverHost()
                 }
-            }
+            } }
         }
     }
 

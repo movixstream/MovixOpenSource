@@ -121,8 +121,8 @@
 .screensaver-dot.active {
   width: 24px;
   border-radius: 3px;
-  background: #e50914;
-  box-shadow: 0 0 10px rgba(229, 9, 20, 0.5);
+  background: rgb(var(--movix-red-600));
+  box-shadow: 0 0 10px rgb(var(--movix-red-600) / 0.5);
 }
 
 /* ─── Mosaic Mode ────────────────────────────────────────────────────────── */

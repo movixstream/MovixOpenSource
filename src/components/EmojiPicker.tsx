@@ -109,7 +109,7 @@ const EmojiPicker: React.FC<EmojiPickerProps> = ({ onEmojiSelect, buttonClassNam
           {PickerComponent && emojiData ? (
             <PickerComponent {...pickerConfig} />
           ) : (
-            <div className="bg-gray-800 text-gray-300 text-sm rounded-lg p-3">
+            <div className="bg-white/5 text-gray-300 text-sm rounded-lg p-3">
               {t('common.loading') || 'Loading…'}
             </div>
           )}

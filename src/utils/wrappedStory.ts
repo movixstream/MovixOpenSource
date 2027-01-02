@@ -1,24 +1,10 @@
 import type { WrappedData } from '../services/wrappedService';
 import type { WrappedScene } from '../types/wrapped';
 
+export { WRAPPED_GENRE_IDS, wrappedGenreKey } from './wrappedGenres.ts';
+
 export type WrappedStoryMode = 'community' | 'explorer' | 'regular' | 'devoted' | 'balanced';
 const positive = (value: number | undefined) => Number.isFinite(value) ? Math.max(0, value || 0) : 0;
-
-const GENRES: Record<string, string> = {
-    action: 'action', aventure: 'adventure', adventure: 'adventure', animation: 'animation',
-    comedie: 'comedy', comedy: 'comedy', crime: 'crime', documentaire: 'documentary', documentary: 'documentary',
-    drame: 'drama', drama: 'drama', familial: 'family', family: 'family', fantastique: 'fantasy', fantasy: 'fantasy',
-    histoire: 'history', history: 'history', horreur: 'horror', horror: 'horror', musique: 'music', music: 'music',
-    mystere: 'mystery', mystery: 'mystery', romance: 'romance', sciencefiction: 'scifi',
-    telefilm: 'tvmovie', tvmovie: 'tvmovie', thriller: 'thriller', guerre: 'war', war: 'war', western: 'western',
-    actionadventure: 'actionAdventure', actionaventure: 'actionAdventure', scififantasy: 'scifiFantasy', sciencefictionfantastique: 'scifiFantasy',
-    kids: 'kids', news: 'news', reality: 'reality', soap: 'soap', talk: 'talk', warpolitics: 'warPolitics', guerrepolitique: 'warPolitics',
-};
-
-/** Clé stable d'un genre reçu en français ou en anglais (« Science-fiction » → scifi). */
-export function wrappedGenreKey(name: string): string | null {
-    return GENRES[name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z]/g, '')] || null;
-}
 
 export function hasWrappedCommunity(data: WrappedData): boolean {
     return Boolean(data.community && positive(data.community.commentsPosted) + positive(data.community.repliesPosted) > 0);

@@ -67,8 +67,10 @@ import com.movix.tv.R
 import com.movix.tv.data.account.AvatarCatalog
 import com.movix.tv.data.account.AvatarCategory
 import com.movix.tv.ui.components.TabPill
+import com.movix.tv.ui.home.ContentStart
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
+import com.movix.tv.ui.theme.titleLine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -80,6 +82,8 @@ import kotlinx.coroutines.withContext
 private val TileSize = 76.dp
 private val ImageInset = 5.dp
 private val TileGap = 12.dp
+/** Place du zoom à gauche des rangées ; celle du bord d'un onglet, dont le texte part de la marge. */
+private val RowStart = 12.dp
 
 /** Zoom d'une case au focus, et son enfoncement tant que OK est tenu. */
 private const val FOCUS_ZOOM = 1.15f
@@ -175,10 +179,10 @@ internal fun AvatarPicker(current: String?, siteHost: String?, onPick: (String) 
         shown = group
     }
 
-    Column(modifier.fillMaxSize().padding(start = 56.dp, top = 36.dp)) {
-        Text(stringResource(R.string.profiles_avatar_title), style = MovixType.Title)
-        Spacer(Modifier.height(6.dp))
-        Text(stringResource(R.string.profiles_avatar_body), style = MovixType.Body)
+    Column(modifier.fillMaxSize().padding(start = ContentStart - RowStart, top = 40.dp)) {
+        Text(stringResource(R.string.profiles_avatar_title), style = MovixType.Title, modifier = Modifier.padding(start = RowStart).titleLine())
+        Spacer(Modifier.height(14.dp))
+        Text(stringResource(R.string.profiles_avatar_body), style = MovixType.Body, modifier = Modifier.padding(start = RowStart))
         Spacer(Modifier.height(14.dp))
         // En remontant des rangées, le focus retrouve la plateforme ouverte. La plateforme suit le focus.
         Row(
@@ -211,7 +215,7 @@ internal fun AvatarPicker(current: String?, siteHost: String?, onPick: (String) 
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(22.dp))
         // Une composition par plateforme : ses rangées repartent du haut.
         key(shown) {
             val categories = groups[shown].categories
@@ -285,7 +289,7 @@ private fun AvatarRow(
     onPick: (String) -> Unit,
 ) {
     Column {
-        Text(category.name, style = MovixType.Row, modifier = Modifier.padding(start = 10.dp, bottom = 4.dp))
+        Text(category.name, style = MovixType.Row, modifier = Modifier.padding(start = RowStart, bottom = 4.dp))
         val rowState = rememberLazyListState(
             // L'avatar choisi arrive à l'écran sans défiler depuis le début de la série.
             initialFirstVisibleItemIndex = (targetIndex - 3).coerceAtLeast(0),
@@ -296,7 +300,7 @@ private fun AvatarRow(
             // En revenant dans la rangée, le focus retrouve la case quittée.
             Modifier.fillMaxWidth().focusRestorer(),
             state = rowState,
-            contentPadding = PaddingValues(start = 10.dp, end = 48.dp, top = 6.dp, bottom = 6.dp),
+            contentPadding = PaddingValues(start = RowStart, end = 48.dp, top = 6.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(TileGap),
         ) {
             itemsIndexed(category.avatars, contentType = { _, _ -> "avatar" }) { i, path ->

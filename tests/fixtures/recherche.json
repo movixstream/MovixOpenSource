@@ -1,0 +1,31 @@
+{
+  "people": [
+    {"name": "Nom entier", "query": "florence pugh", "found": [{"id": 1, "name": "Florence Pugh", "profile_path": "/a.jpg", "known_for": [{"id": 9}]}], "ids": [1]},
+    {"name": "Débuts de mots, dans n'importe quel ordre", "query": "pu flo", "found": [{"id": 1, "name": "Florence Pugh", "profile_path": "/a.jpg", "known_for": [{"id": 9}]}], "ids": [1]},
+    {"name": "Accents et majuscules ignorés", "query": "LEA Seydoux", "found": [{"id": 2, "name": "Léa Seydoux", "profile_path": "/a.jpg", "known_for": [{"id": 9}]}], "ids": [2]},
+    {"name": "Trait d'union : chaque partie compte", "query": "paul belmondo", "found": [{"id": 3, "name": "Jean-Paul Belmondo", "profile_path": "/a.jpg", "known_for": [{"id": 9}]}], "ids": [3]},
+    {"name": "Un mot absent du nom : personne", "query": "harry potter", "found": [{"id": 4, "name": "Harry Styles", "profile_path": "/a.jpg", "known_for": [{"id": 9}]}], "ids": []},
+    {"name": "Le milieu d'un mot ne compte pas", "query": "man", "found": [{"id": 5, "name": "Natalie Portman", "profile_path": "/a.jpg", "known_for": [{"id": 9}]}], "ids": []},
+    {"name": "Sans photo ou sans titre connu : écartée", "query": "tom", "found": [{"id": 6, "name": "Tom Un", "profile_path": null, "known_for": [{"id": 9}]}, {"id": 7, "name": "Tom Deux", "profile_path": "/a.jpg", "known_for": []}, {"id": 8, "name": "Tom Trois", "profile_path": "/a.jpg"}, {"id": 9, "name": "Tom Hanks", "profile_path": "/a.jpg", "known_for": [{"id": 9}]}], "ids": [9]},
+    {"name": "Six au plus, dans l'ordre reçu", "query": "tom", "found": [{"id": 17, "name": "Tom A", "profile_path": "/a.jpg", "known_for": [{"id": 9}]}, {"id": 16, "name": "Tom B", "profile_path": "/a.jpg", "known_for": [{"id": 9}]}, {"id": 15, "name": "Tom C", "profile_path": "/a.jpg", "known_for": [{"id": 9}]}, {"id": 14, "name": "Tom D", "profile_path": "/a.jpg", "known_for": [{"id": 9}]}, {"id": 13, "name": "Tom E", "profile_path": "/a.jpg", "known_for": [{"id": 9}]}, {"id": 12, "name": "Tom F", "profile_path": "/a.jpg", "known_for": [{"id": 9}]}, {"id": 11, "name": "Tom G", "profile_path": "/a.jpg", "known_for": [{"id": 9}]}], "ids": [17, 16, 15, 14, 13, 12]},
+    {"name": "Que des signes : personne", "query": "??", "found": [{"id": 1, "name": "Florence Pugh", "profile_path": "/a.jpg", "known_for": [{"id": 9}]}], "ids": []}
+  ],
+  "job": [
+    {"name": "Actrice", "person": {"known_for_department": "Acting", "gender": 1}, "job": "actress"},
+    {"name": "Acteur", "person": {"known_for_department": "Acting", "gender": 2}, "job": "actor"},
+    {"name": "Réalisation", "person": {"known_for_department": "Directing", "gender": 1}, "job": "directing"},
+    {"name": "Autre métier : rien", "person": {"known_for_department": "Sound", "gender": 2}, "job": null}
+  ],
+  "sagaIds": [
+    {"name": "Avec affiche, quatre au plus, dans l'ordre reçu", "found": [{"id": 1, "poster_path": "/a.jpg"}, {"id": 2, "poster_path": null}, {"id": 3, "poster_path": "/a.jpg"}, {"id": 4, "poster_path": "/a.jpg"}, {"id": 5, "poster_path": "/a.jpg"}, {"id": 6, "poster_path": "/a.jpg"}], "ids": [1, 3, 4, 5]}
+  ],
+  "sagaAdult": [
+    {"name": "Un seul film pour adultes suffit : jamais montrée", "films": [{"adult": false}, {"adult": true}], "adult": true},
+    {"name": "Aucun film pour adultes", "films": [{"adult": false}, {}], "adult": false}
+  ],
+  "sagaShown": [
+    {"name": "Deux films avec affiche", "posters": ["/a.jpg", null, "/b.jpg"], "shown": true},
+    {"name": "Un seul film avec affiche", "posters": ["/a.jpg", null], "shown": false},
+    {"name": "Aucun film permis au profil", "posters": [], "shown": false}
+  ]
+}

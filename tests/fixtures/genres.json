@@ -1,0 +1,31 @@
+{
+  "genres": [
+    {"name": "Genre 28", "id": 28, "fr": "Action", "en": "Action"},
+    {"name": "Genre 12", "id": 12, "fr": "Aventure", "en": "Adventure"},
+    {"name": "Genre 35", "id": 35, "fr": "Comédie", "en": "Comedy"},
+    {"name": "Genre 18", "id": 18, "fr": "Drame", "en": "Drama"},
+    {"name": "Genre 27", "id": 27, "fr": "Horreur", "en": "Horror"},
+    {"name": "Genre 53", "id": 53, "fr": "Thriller", "en": "Thriller"},
+    {"name": "Genre 878", "id": 878, "fr": "Science-fiction", "en": "Science fiction"},
+    {"name": "Genre 10749", "id": 10749, "fr": "Romance", "en": "Romance"},
+    {"name": "Genre 16", "id": 16, "fr": "Animation", "en": "Animation"},
+    {"name": "Genre 80", "id": 80, "fr": "Policier", "en": "Crime"},
+    {"name": "Genre 14", "id": 14, "fr": "Fantastique", "en": "Fantasy"},
+    {"name": "Genre 10751", "id": 10751, "fr": "Famille", "en": "Family"},
+    {"name": "Genre 9648", "id": 9648, "fr": "Mystère", "en": "Mystery"},
+    {"name": "Genre 99", "id": 99, "fr": "Documentaire", "en": "Documentary"},
+    {"name": "Genre 10752", "id": 10752, "fr": "Guerre", "en": "War"},
+    {"name": "Genre 36", "id": 36, "fr": "Histoire", "en": "History"},
+    {"name": "Genre 10402", "id": 10402, "fr": "Musique", "en": "Music"},
+    {"name": "Genre 37", "id": 37, "fr": "Western", "en": "Western"},
+    {"name": "Genre 10759", "id": 10759, "fr": "Action et aventure", "en": "Action & adventure"},
+    {"name": "Genre 10765", "id": 10765, "fr": "SF et fantastique", "en": "Sci-fi & fantasy"},
+    {"name": "Genre 10762", "id": 10762, "fr": "Jeunesse", "en": "Kids"},
+    {"name": "Genre 10764", "id": 10764, "fr": "Téléréalité", "en": "Reality"},
+    {"name": "Genre 10766", "id": 10766, "fr": "Feuilleton", "en": "Soap"},
+    {"name": "Genre 10768", "id": 10768, "fr": "Guerre et politique", "en": "War & politics"},
+    {"name": "Genre 10763", "id": 10763, "fr": "Actualités", "en": "News"},
+    {"name": "Genre 10767", "id": 10767, "fr": "Talk-show", "en": "Talk show"},
+    {"name": "Genre 10770", "id": 10770, "fr": "Téléfilm", "en": "TV movie"}
+  ]
+}

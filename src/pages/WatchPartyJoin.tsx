@@ -5,10 +5,11 @@ import { motion } from 'framer-motion';
 import axios from 'axios';
 import { ArrowLeft, Users, Play, Film, Tv, Hash, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from 'react-i18next';
 import { WATCHPARTY_API } from '../config/runtime';
-import { storeRoomToken } from '../utils/watchparty';
+import { getRoomSeat, partyProblem, storeRoomToken } from '../utils/watchparty';
 
 const MAIN_API = WATCHPARTY_API;
 
@@ -84,7 +85,9 @@ const WatchPartyJoin: React.FC = () => {
 
       const response = await axios.post(`${MAIN_API}/api/watchparty/join`, {
         roomCode,
-        nickname
+        nickname,
+        // De retour après une fermeture : le salon lui rend sa place s'il l'a gardée.
+        token: getRoomSeat()?.token
       });
 
       if (response.data.success) {
@@ -100,11 +103,11 @@ const WatchPartyJoin: React.FC = () => {
           }
         });
       } else {
-        setError(response.data.message || t('watchParty.cannotJoin'));
+        setError(t(partyProblem(null)));
       }
     } catch (err: any) {
       console.error('Error joining watch party:', err);
-      setError(err.response?.data?.message || t('watchParty.errorOccurred'));
+      setError(t(partyProblem(err)));
     } finally {
       setIsJoining(false);
     }
@@ -147,7 +150,7 @@ const WatchPartyJoin: React.FC = () => {
                 className="mb-8 p-4 bg-white/5 border border-white/10 rounded-lg"
               >
                 <div className="flex items-start gap-4">
-                  <div className="p-3 bg-red-500/10 rounded-lg shrink-0 text-red-400">
+                  <div className="p-3 bg-white/10 rounded-lg shrink-0 text-red-400">
                     {roomInfo.mediaType === 'movie' ? <Film size={24} /> : <Tv size={24} />}
                   </div>
                   <div>
@@ -165,14 +168,14 @@ const WatchPartyJoin: React.FC = () => {
                 <label htmlFor="roomCode" className="block text-sm font-medium mb-2 text-white/80 flex items-center gap-2">
                   <Hash className="h-4 w-4 text-red-500" /> {t('watchParty.watchPartyCode')}
                 </label>
-                <input
+                <Input
                   type="text"
                   id="roomCode"
                   value={roomCode}
                   onChange={handleCodeChange}
                   maxLength={6}
                   placeholder={t('watchParty.code')}
-                  className="w-full px-4 py-4 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 tracking-[0.5em] uppercase font-mono text-center text-xl text-white placeholder-white/20 transition-all"
+                  className="h-12 px-4 tracking-[0.5em] uppercase font-mono text-center text-xl md:text-xl"
                   autoComplete="off"
                 />
               </div>
@@ -181,19 +184,19 @@ const WatchPartyJoin: React.FC = () => {
                 <label htmlFor="nickname" className="block text-sm font-medium mb-2 text-white/80 flex items-center gap-2">
                   <User className="h-4 w-4 text-red-500" /> {t('watchParty.yourPseudo')}
                 </label>
-                <input
+                <Input
                   type="text"
                   id="nickname"
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   placeholder={t('watchParty.enterPseudo')}
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white placeholder-white/30 transition-all"
+                  className="h-12 px-4"
                   maxLength={32}
                 />
               </div>
 
               {error && (
-                <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-center">
+                <div className="p-3 bg-white/10 border border-white/10 rounded-lg text-center">
                   <p className="text-red-400 text-sm">{error}</p>
                 </div>
               )}
@@ -202,7 +205,7 @@ const WatchPartyJoin: React.FC = () => {
                 type="submit"
                 disabled={isJoining || !roomCode || !nickname}
                 className={`
-                  w-full h-12 text-base rounded-lg transition-all shadow-lg hover:shadow-red-600/20 hover:scale-[1.02]
+                  w-full h-12 text-base transition-all shadow-lg hover:shadow-red-600/20 hover:scale-[1.02]
                   ${isJoining || !roomCode || !nickname ? 'bg-white/10 text-white/50 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700 text-white border-0'}
                 `}
               >

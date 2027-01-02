@@ -8,7 +8,8 @@ import { useMediaColor } from '@/hooks/useMediaColor';
 import { getTmdbImageProps } from '@/utils/tmdbImages';
 import { DetailsHeroBackdrop } from '@/components/details/DetailsHeroBackdrop';
 import { SagaProgressBar } from './SagaProgressBar';
-import { formatRating, formatRuntime, stripSagaSuffix } from './sagaFormat';
+import { stripSagaSuffix } from '@/utils/sagaInfo';
+import { formatRating, formatRuntime } from './sagaFormat';
 
 export interface SagaHeroCta {
   href: string;
@@ -57,7 +58,7 @@ const HeroAction: React.FC<HeroActionProps> = ({ Icon, label, pressed, onClick }
     aria-pressed={pressed}
     onClick={onClick}
     className={cn(
-      'flex min-h-[60px] flex-col items-center gap-1.5 rounded-[10px] px-1 py-2 text-center text-[12px] font-medium leading-tight text-white transition-[background-color,transform] duration-200 hover:bg-white/10 active:scale-[0.98] motion-reduce:transition-none md:h-11 md:min-h-0 md:flex-row md:gap-2 md:px-3 md:py-0 md:text-[14px]',
+      'flex min-h-[60px] flex-col items-center gap-1.5 rounded-[10px] px-1 py-2 text-center text-[12px] font-medium leading-tight text-white transition-[background-color,transform] duration-200 hover:bg-white/10 active:scale-95 motion-reduce:transition-none md:h-11 md:min-h-0 md:flex-row md:gap-2 md:px-3 md:py-0 md:text-[14px]',
       FOCUS_RING,
     )}
   >
@@ -115,7 +116,7 @@ export const SagaHero: React.FC<SagaHeroProps> = ({
   // Couleur de l'image pour la coulure du téléphone, mêmes réglages que les
   // fiches (Apparence → couleurs du hero).
   const palette = useMediaColor('hero', backdrop?.src ?? null, Boolean(backdrop), true);
-  const runtime = formatRuntime(totalRuntime, t);
+  const runtime = formatRuntime(totalRuntime, i18n.language);
   const rating = averageRating !== null && Number.isFinite(averageRating) && averageRating > 0
     ? formatRating(averageRating, i18n.language)
     : null;
@@ -198,7 +199,7 @@ export const SagaHero: React.FC<SagaHeroProps> = ({
               <Link
                 to={cta.href}
                 className={cn(
-                  'order-2 mt-1.5 inline-flex h-14 items-center justify-center gap-[9px] rounded-[14px] bg-red-600 px-3 text-[16px] font-semibold text-white transition-[background-color,transform] duration-200 hover:bg-red-700 active:scale-[0.98] motion-reduce:transition-none md:order-none md:h-[54px] md:justify-start md:gap-2.5 md:self-start md:px-[22px]',
+                  'order-2 mt-1.5 inline-flex h-14 items-center justify-center gap-[9px] rounded-[14px] bg-red-600 px-3 text-[16px] font-semibold text-white transition-[background-color,transform] duration-200 hover:bg-red-700 active:scale-95 motion-reduce:transition-none md:order-none md:h-[54px] md:justify-start md:gap-2.5 md:self-start md:px-[22px]',
                   FOCUS_RING,
                 )}
               >

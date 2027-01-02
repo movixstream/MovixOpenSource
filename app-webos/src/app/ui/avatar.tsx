@@ -1,5 +1,6 @@
 import groups from 'virtual:avatars';
 import { useState } from 'preact/hooks';
+import { colorIndex } from '../lib/account';
 import { siteNow } from '../lib/service';
 import { Age, bgImage } from './parts';
 
@@ -30,15 +31,13 @@ export function locate(avatar: string | null): [number, number] {
   return [0, 0];
 }
 
-const tint = (id: string) => COLORS[Math.abs(id.split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 0)) % COLORS.length];
-/** Visage rond : l'image, ou les initiales sur une couleur tirée de l'identifiant. */
+/** Visage rond : l'image, ou l'initiale sur une couleur tirée de l'identifiant. */
 export function Face({ id, name, avatar, children }: { id: string; name: string; avatar: string | null; children?: any }) {
   const [broken, setBroken] = useState('');
   const src = source(avatar);
-  const initials = name.split(' ').map((w) => w.charAt(0).toUpperCase()).slice(0, 2).join('') || '?';
   return (
-    <div class="face" style={{ background: tint(id) }}>
-      {initials}
+    <div class="face" style={{ background: COLORS[colorIndex(id, COLORS.length)] }}>
+      {name.trim().charAt(0).toUpperCase() || '?'}
       {src && src !== broken && <img src={src} onError={() => setBroken(src)} />}
       {children}
     </div>

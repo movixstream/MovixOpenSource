@@ -21,10 +21,10 @@
     color 200ms ease 60ms;
 }
 .liquid-button:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.95);
 }
 .liquid-button:focus-visible {
-  outline: 2px solid rgb(255 255 255 / 0.4);
+  outline: 2px solid #fff;
   outline-offset: 2px;
 }
 .liquid-button:disabled {

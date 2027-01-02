@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { DetailsSelect } from '../DetailsSelect';
+import { Select } from '@/components/ui/select';
 import type { TvSeasonOption } from './types';
 
 export interface TvSeasonPillsProps {
@@ -32,7 +32,7 @@ export function TvSeasonPills({ seasons, selected, onSelect, ariaLabel, classNam
   const { t } = useTranslation();
   if (seasons.length === 0) return null;
   return (
-    <DetailsSelect
+    <Select
       fit
       value={selected === null ? '' : String(selected)}
       options={seasons.map((season) => ({

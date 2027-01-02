@@ -22,7 +22,6 @@ export interface TvFullDetailsSource {
   type?: string;
   status?: string;
   in_production?: boolean;
-  number_of_seasons?: number;
   number_of_episodes?: number;
   networks?: TvOrganisation[];
   production_companies?: TvOrganisation[];
@@ -47,6 +46,8 @@ export interface TvFullDetailsProps {
   statusLabel?: string | null;
   lastEpisode?: TvFullDetailsEpisode | null;
   nextEpisode?: TvFullDetailsEpisode | null;
+  /** Épisodes sortis. */
+  episodeCount: number;
   /** Saisons du tableau « Par saison » ; `episodeCount` vaut `null` si la saison n'est pas chargée. */
   seasons: Array<{ number: number; name: string; episodeCount: number | null }>;
   financialStatsMode: 'simple' | 'advanced';
@@ -102,7 +103,7 @@ function Stat({ label, children, className }: { label: string; children: ReactNo
  * avancé, avec les tableaux par saison et par épisode) et diffuseurs.
  */
 export function TvFullDetails({
-  show, firstAirDate, averageRuntime, statusLabel, lastEpisode, nextEpisode, seasons,
+  show, firstAirDate, averageRuntime, statusLabel, lastEpisode, nextEpisode, episodeCount, seasons,
   financialStatsMode, onFinancialStatsModeChange, className,
 }: TvFullDetailsProps) {
   const { t, i18n } = useTranslation();
@@ -116,7 +117,7 @@ export function TvFullDetails({
   const premium = onNetwork(PREMIUM_NETWORKS);
   // Budget estimé par épisode, en millions de dollars, selon le type de série.
   const millionsPerEpisode = show.type === 'Scripted' ? (premium ? 10 : 3) : show.type === 'Reality' ? 0.3 : null;
-  const seasonCount = show.number_of_seasons ?? 0;
+  const seasonCount = seasons.length;
   const likelyProfitable = Boolean(seasonCount && show.vote_average) && (
     (show.vote_average >= 7.5 && seasonCount >= 1)
     || (show.vote_average >= 6.5 && seasonCount >= 2)
@@ -180,8 +181,8 @@ export function TvFullDetails({
 
       <Block icon={BarChart3} title={t('details.statisticsTitle')}>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <Stat label={t('details.numberOfSeasons')}>{show.number_of_seasons || t('details.notAvailableData')}</Stat>
-          <Stat label={t('details.numberOfEpisodes')}>{show.number_of_episodes || t('details.notAvailableData')}</Stat>
+          {seasonCount > 0 && <Stat label={t('details.numberOfSeasons')}>{seasonCount}</Stat>}
+          {episodeCount > 0 && <Stat label={t('details.numberOfEpisodes')}>{episodeCount}</Stat>}
           {Boolean(show.popularity) && <Stat label={t('details.popularityLabel')}>{count(Math.round(show.popularity ?? 0))}</Stat>}
           {averageRuntime && <Stat label={t('details.averageDuration')}>{averageRuntime}</Stat>}
           {statusLabel && <Stat label={t('details.statusLabel')} className="md:col-span-2">{statusLabel}</Stat>}

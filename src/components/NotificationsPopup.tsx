@@ -47,9 +47,9 @@ interface NotificationsPopupProps {
 // Petites actions d'une ligne et de l'en-tête : couleur pleine sur le bouton,
 // opacité sur l'icône seule (une couleur translucide éclaircirait les
 // croisements de ses tracés).
-const ACTION_CLASS = 'group/action flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white outline-none transition-colors duration-150 hover:bg-white/[0.08] focus-visible:ring-1 focus-visible:ring-white/30';
+const ACTION_CLASS = 'group/action flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white outline-none transition-colors duration-150 hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-white';
 const ACTION_ICON_CLASS = 'opacity-45 transition-opacity duration-150 group-hover/action:opacity-100';
-const TEXT_BUTTON_CLASS = 'rounded-lg px-2 py-1.5 text-xs outline-none transition-colors duration-150 hover:bg-white/[0.06] focus-visible:ring-1 focus-visible:ring-white/30';
+const TEXT_BUTTON_CLASS = 'rounded-lg px-2 py-1.5 text-xs outline-none transition-colors duration-150 hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-white';
 
 const NotificationAvatar: React.FC<{ src?: string | null; name?: string }> = ({ src, name }) => {
   const [failed, setFailed] = useState(false);
@@ -332,7 +332,7 @@ const NotificationsPopup: React.FC<NotificationsPopupProps> = ({ onClose, onNoti
       <button
         type="button"
         onClick={() => handleNavigateToContent(notification)}
-        className="min-w-0 flex-1 rounded-md text-left outline-none focus-visible:ring-1 focus-visible:ring-white/25"
+        className="min-w-0 flex-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-white"
       >
         <span className={cn('block text-[13.5px] leading-snug', notification.read ? 'text-white/60' : 'text-white/90')}>
           {getNotificationMessage(notification)}
@@ -359,7 +359,7 @@ const NotificationsPopup: React.FC<NotificationsPopupProps> = ({ onClose, onNoti
         <button
           type="button"
           onClick={(e) => handleDeleteNotification(notification, e)}
-          className={cn(ACTION_CLASS, 'hover:bg-red-500/10 hover:text-red-400')}
+          className={cn(ACTION_CLASS, 'hover:bg-white/10 hover:text-red-400')}
           aria-label={t('notifications.deleteNotification')}
           title={t('notifications.deleteNotification')}
         >
@@ -470,7 +470,7 @@ const NotificationsPopup: React.FC<NotificationsPopupProps> = ({ onClose, onNoti
                   type="button"
                   onClick={() => loadMoreNotifications()}
                   disabled={loadingMore}
-                  className="w-full rounded-xl py-2.5 text-sm font-medium text-white/60 outline-none transition-colors duration-150 hover:bg-white/[0.05] hover:text-white focus-visible:ring-1 focus-visible:ring-white/25 disabled:cursor-default disabled:opacity-60"
+                  className="w-full rounded-xl py-2.5 text-sm font-medium text-white/60 outline-none transition-colors duration-150 hover:bg-white/[0.05] hover:text-white focus-visible:ring-2 focus-visible:ring-white disabled:cursor-default disabled:opacity-60"
                 >
                   {loadingMore ? t('common.loading') : t('notifications.loadMore')}
                 </button>

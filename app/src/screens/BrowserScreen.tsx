@@ -205,7 +205,7 @@ export default function BrowserScreen() {
   if (isLoading || !config) {
     return (
       <View style={[styles.container, styles.centered, { paddingTop: insets.top }]}>
-        <ActivityIndicator size="large" color="#8b5cf6" />
+        <ActivityIndicator size="large" color="#dc2626" />
       </View>
     );
   }
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 14,
-    backgroundColor: '#111111',
+    backgroundColor: '#0a0a0a',
     borderBottomWidth: 1,
     borderBottomColor: '#1f1f1f',
   },
@@ -353,7 +353,7 @@ const styles = StyleSheet.create({
     width: 100,
   },
   closeText: {
-    color: Platform.OS === 'ios' ? PlatformColor('systemPurpleColor') : '#8b5cf6',
+    color: Platform.OS === 'ios' ? PlatformColor('systemRedColor') : '#f87171',
     fontSize: 15,
     fontWeight: '500',
   },

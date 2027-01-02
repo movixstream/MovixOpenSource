@@ -341,7 +341,7 @@ const writeRateLimit = rateLimit({
   passOnStoreError: true,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "Trop de requêtes. Réessayez dans une minute." },
+  message: { error: "Trop de requêtes. Réessaie dans une minute." },
   keyGenerator: (req) => {
     if (req.user) return `u:${req.user.userType}:${req.user.userId}`;
     return (
@@ -716,14 +716,14 @@ async function createNotification(
 
     // Envoyer une notification push
     const pushMessages = {
-      reply: `${fromUsername} a répondu à votre commentaire`,
-      like: `${fromUsername} a aimé votre commentaire`,
-      reaction: `${fromUsername} a réagi à votre commentaire`,
-      mention: `${fromUsername} vous a mentionné`,
+      reply: `${fromUsername} a répondu à ton commentaire`,
+      like: `${fromUsername} a aimé ton commentaire`,
+      reaction: `${fromUsername} a réagi à ton commentaire`,
+      mention: `${fromUsername} t'a mentionné`,
       new_comment: `${fromUsername} a publié un nouveau commentaire`,
-      report_resolved: `Votre signalement a été traité`,
-      report_resolved_deleted: `Votre signalement a été traité (contenu supprimé)`,
-      report_dismissed: `Votre signalement a été rejeté`,
+      report_resolved: `Ton signalement a été traité`,
+      report_resolved_deleted: `Ton signalement a été traité (contenu supprimé)`,
+      report_dismissed: `Ton signalement a été rejeté`,
     };
     sendPushToUser(toUserId, toUserType, {
       title: "Movix",
@@ -1972,7 +1972,7 @@ router.post("/:commentId/replies", requireAuth, writeRateLimit, async (req, res)
       );
       if (banStatus.banned) {
         return res.status(403).json({
-          error: "Vous êtes banni des commentaires.",
+          error: "Tu es banni des commentaires.",
           reason: banStatus.reason,
           expires_at: banStatus.expires_at,
         });
@@ -2206,7 +2206,7 @@ router.put("/replies/:id", requireAuth, writeRateLimit, async (req, res) => {
     const banStatus = await checkBan(req.user.userId, req.user.userType, getClientIp(req));
     if (banStatus.banned) {
       return res.status(403).json({
-        error: "Vous êtes banni des commentaires.",
+        error: "Tu es banni des commentaires.",
         reason: banStatus.reason,
         expires_at: banStatus.expires_at,
       });
@@ -3322,7 +3322,7 @@ const reportRateLimit = rateLimit({
   passOnStoreError: true,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "Trop de signalements. Réessayez dans 15 minutes." },
+  message: { error: "Trop de signalements. Réessaie dans 15 minutes." },
   keyGenerator: (req) =>
     req.headers["cf-connecting-ip"] ||
     req.headers["x-forwarded-for"]?.split(",")[0].trim() ||
@@ -3414,7 +3414,7 @@ router.post("/report", requireAuth, reportRateLimit, async (req, res) => {
     if (allowedProfiles.length > 0 && !allowedProfiles.includes(profileId)) {
       return res
         .status(403)
-        .json({ error: "Ce profil ne vous appartient pas" });
+        .json({ error: "Ce profil ne t'appartient pas" });
     }
 
     if (targetType === "comment") {
@@ -3431,7 +3431,7 @@ router.post("/report", requireAuth, reportRateLimit, async (req, res) => {
         return res
           .status(400)
           .json({
-            error: "Vous ne pouvez pas signaler votre propre commentaire",
+            error: "Tu ne peux pas signaler ton propre commentaire",
           });
       }
     } else if (targetType === "reply") {
@@ -3446,7 +3446,7 @@ router.post("/report", requireAuth, reportRateLimit, async (req, res) => {
       ) {
         return res
           .status(400)
-          .json({ error: "Vous ne pouvez pas signaler votre propre réponse" });
+          .json({ error: "Tu ne peux pas signaler ta propre réponse" });
       }
     } else if (targetType === "shared_list") {
       const pool = getCachedPool();
@@ -3459,7 +3459,7 @@ router.post("/report", requireAuth, reportRateLimit, async (req, res) => {
       if (String(rows[0].user_id) === String(userId)) {
         return res
           .status(400)
-          .json({ error: "Vous ne pouvez pas signaler votre propre liste" });
+          .json({ error: "Tu ne peux pas signaler ta propre liste" });
       }
     } else if (targetType === "segment") {
       // Identifiant strictement numerique : la colonne est un BIGINT, et une
@@ -3485,7 +3485,7 @@ router.post("/report", requireAuth, reportRateLimit, async (req, res) => {
         String(submission.author_user_type) === String(userType)
       ) {
         return res.status(400).json({
-          error: "Vous ne pouvez pas signaler votre propre proposition",
+          error: "Tu ne peux pas signaler ta propre proposition",
         });
       }
     }
@@ -3509,7 +3509,7 @@ router.post("/report", requireAuth, reportRateLimit, async (req, res) => {
       if (err.code === "ER_DUP_ENTRY") {
         return res
           .status(409)
-          .json({ error: "Vous avez déjà signalé ce contenu" });
+          .json({ error: "Tu as déjà signalé ce contenu" });
       }
       throw err;
     }
@@ -3980,7 +3980,7 @@ router.post("/", requireAuth, writeRateLimit, async (req, res) => {
     if (!lockAcquired) {
       return res
         .status(429)
-        .json({ error: "Une création est déjà en cours, réessayez." });
+        .json({ error: "Une création est déjà en cours, réessaie." });
     }
     lockHeld = true;
 
@@ -4031,7 +4031,7 @@ router.post("/", requireAuth, writeRateLimit, async (req, res) => {
       );
       if (banStatus.banned) {
         return res.status(403).json({
-          error: "Vous êtes banni des commentaires.",
+          error: "Tu es banni des commentaires.",
           reason: banStatus.reason,
           expires_at: banStatus.expires_at,
         });
@@ -4202,7 +4202,7 @@ router.put("/:id", requireAuth, writeRateLimit, async (req, res) => {
     const banStatus = await checkBan(req.user.userId, req.user.userType, getClientIp(req));
     if (banStatus.banned) {
       return res.status(403).json({
-        error: "Vous êtes banni des commentaires.",
+        error: "Tu es banni des commentaires.",
         reason: banStatus.reason,
         expires_at: banStatus.expires_at,
       });

@@ -1,5 +1,6 @@
 package com.movix.tv.ui.search
 
+import com.movix.tv.data.local.TvKeys
 import java.text.Normalizer
 import java.util.Locale
 import kotlinx.serialization.json.Json
@@ -88,6 +89,9 @@ object SearchInput {
     }
 
     private fun words(folded: String): List<String> = folded.split(WORD_BREAK).filter { it.isNotEmpty() }
+
+    /** Une liste par profil ([scope] : voir `UiPrefs.playbackScope`) : un profil enfant ne voit pas les recherches des autres. */
+    fun recentKey(scope: String?): String = if (scope == null) TvKeys.SEARCH_RECENT else "${TvKeys.SEARCH_RECENT}_$scope"
 
     fun decodeRecent(raw: String?): List<String> =
         raw?.let { runCatching { Json.decodeFromString<List<String>>(it) }.getOrNull() }.orEmpty()

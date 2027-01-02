@@ -2,10 +2,14 @@
 <!-- Profils enfant : restriction d'âge (comme sur le site). -->
 <resources>
     <!-- Fiche ou lecture d'un titre interdit au profil. -->
-    <string name="age_blocked_title">Ce contenu n\'est pas disponible pour ce profil</string>
-    <string name="age_blocked_rated">Il est classé %1$d+ et ce profil est limité aux titres %2$d+.</string>
-    <string name="age_blocked_unrated">Sa classification d\'âge n\'a pas pu être vérifiée : il est masqué pour ce profil (%1$d+).</string>
+    <string name="age_blocked_title">Contenu restreint</string>
+    <string name="age_blocked_rated">Ce contenu est classé %1$d+ et n\'est pas disponible pour le profil actuel (%2$d+).</string>
+    <string name="age_blocked_unrated">Ce contenu n\'a pas de classification d\'âge et n\'est pas disponible pour le profil actuel (%1$d+).</string>
     <string name="age_blocked_back">Retour</string>
+
+    <!-- Restriction du profil impossible à lire (serveur injoignable). -->
+    <string name="age_unknown_title">Restriction d\'âge inconnue</string>
+    <string name="age_unknown_body">Le serveur Movix ne répond pas : la restriction d\'âge de ce profil ne peut pas être vérifiée, rien n\'est affiché.</string>
 
     <!-- Listes vides parce que le profil masque tout. -->
     <string name="age_grid_empty">Rien pour ce profil ici.</string>
@@ -41,10 +45,25 @@
     <string name="profiles_new_default_name">Enfant</string>
     <string name="profiles_new_name">Nom</string>
     <string name="profiles_new_age">Limite d\'âge</string>
-    <string name="profiles_new_none">Aucune</string>
+    <string name="profiles_new_none">Aucune restriction</string>
     <string name="profiles_new_create">Créer le profil</string>
     <string name="profiles_new_cancel">Annuler</string>
     <string name="profiles_new_creating">Création du profil…</string>
     <string name="profiles_new_name_empty">Donne un nom au profil.</string>
     <string name="profiles_new_refused">Le serveur a refusé ce profil : nom non accepté, ou cinq profils déjà.</string>
+
+    <!-- Code parental, de la télé ou du compte relié (lu aussi par l'appli LG). -->
+    <string name="parental_title">Code parental</string>
+    <string name="parental_create">Créer un code</string>
+    <string name="parental_change">Changer le code</string>
+    <string name="parental_remove">Retirer le code</string>
+    <string name="parental_off">Sans code, un enfant peut lever la limite ou changer de profil.</string>
+    <string name="parental_on">Sous une limite d\'âge, le code est demandé pour la lever, passer sur un profil moins limité, gérer les profils, relier un compte ou se déconnecter. Code oublié : réinstalle l\'appli.</string>
+    <string name="parental_on_account">Le code est demandé pour lever une limite d\'âge, ajouter ou supprimer un profil. Sous une limite, il l\'est aussi pour passer sur un profil moins limité, gérer les profils, relier un compte ou se déconnecter. Il vaut pour tous les appareils du compte.</string>
+    <string name="parental_forgot">Code oublié ? Choisis-en un nouveau sur le site Movix, dans « Gérer les profils ».</string>
+    <string name="parental_choose">Choisis un code à 4 chiffres</string>
+    <string name="parental_confirm">Confirme le code</string>
+    <string name="parental_wrong">Ce n\'est pas le bon code.</string>
+    <string name="parental_wait">Trop d\'essais : attends une minute.</string>
+    <string name="parental_differ">Les deux codes sont différents. Recommence.</string>
 </resources>

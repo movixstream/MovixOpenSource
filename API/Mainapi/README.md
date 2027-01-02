@@ -87,8 +87,9 @@ Démarrer ou redémarrer Main API après l’installation des fichiers. Sans ces
 ## Points d'entrée utiles
 
 - auth et profils : `routes/authRoutes.js`, `routes/sessions.js`, `routes/profiles.js`
+- code parental du compte (`/api/profiles/parental`, nécessite Redis) : `utils/parentalCode.js`
 - persistance frontend : `routes/sync.js`, historique et progression : `routes/history.js`
-- recherche et catalogues : `routes/search.js`, `routes/tmdb.js`
+- recherche et catalogues : `routes/search.js`, `routes/tmdb.js`, et `routes/titleSuggestions.js` (titres dès le début d'un mot)
 - scraping / lecture : `routes/cpasmal.js`, `routes/fstream.js`, `routes/wiflix.js`, `liveTvRoutes.js`
 - Ibdov (films, spectacles, documentaires ; domaine changeable par `IBDOV_BASE_URL`) : `routes/ibdov.js`, `GET /api/ibdov/movie/<id TMDB>`
 - communautaire : `commentsRoutes.js`, `likesRoutes.js`, `sharedListsRoutes.js`, `wishboardRoutes.js`, `linkSubmissionsRoutes.js`
@@ -108,7 +109,7 @@ Routes sous `/api/history`, pour les comptes connectés (OAuth ou BIP39) :
 
 | Route | Rôle |
 | --- | --- |
-| `GET /continue` | rangée « Reprendre » ; avec le réglage « Faire revenir les séries terminées », aussi les séries finies dont l'épisode suivant est diffusé (leur « Vu » de série, s'il date d'avant cette diffusion, est alors retiré) |
+| `GET /continue` | rangée « Reprendre » ; avec le réglage « Faire revenir les séries terminées » (activé par défaut), aussi les séries finies dont l'épisode suivant est diffusé (leur « Vu » de série, s'il date d'avant cette diffusion, est alors retiré) |
 | `GET /list` | onglet Historique (filtre `status`, pagination) |
 | `GET /title` | avancement d'un film ou d'une série |
 | `GET /titles` | avancement de plusieurs films en un appel (`type=movie`, `ids=1,2,3`) |

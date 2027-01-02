@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
 import { lazyWithRetry } from './lazyWithRetry';
-import { isPathTvExcluded } from './tvScope';
+import { isPathTvExcluded, matchesRoute } from './tvScope';
 import { isTvPlatform } from '../utils/tvPlatform';
 import DetailsRouteSkeleton from '../components/skeletons/DetailsRouteSkeleton';
 import PersonRouteSkeleton from '../components/skeletons/PersonRouteSkeleton';
@@ -10,7 +10,12 @@ export type RouteEntry = {
   path: string;
   loader: (opts?: { silent?: boolean; routeKey?: string }) => Promise<{ default: ComponentType<unknown> }>;
   fallback?: ReactNode;
-  guard?: 'private';
+  /** `private` : compte exigé. `ageUnrestricted` : fermée aux profils avec limite d'âge, faute de filtre dans ses données. */
+  guard?: 'private' | 'ageUnrestricted';
+  /** Avec `ageUnrestricted` : texte `ageBlocked.<raison>` affiché à la place de la page. */
+  ageReason?: 'watchParty' | 'liveTV' | 'franceTV' | 'cinegraph' | 'sharedLists' | 'requests' | 'wrapped';
+  /** Lecteur : l'âge du titre est vérifié avant de le monter, et quand la limite change. */
+  ageCheck?: 'movie' | 'tv';
   getComponentKey?: (pathname: string) => string;
   /**
    * Hors périmètre V1 sur TV : la route n'est pas montée quand
@@ -37,11 +42,11 @@ export const ROUTES: RouteEntry[] = [
   { path: '/anime/catalogue',         loader: lz(() => import('../pages/AnimeCatalogPage')) },
   { path: '/tv-shows',                loader: lz(() => import('../pages/TVShows')),                 fallback: <CatalogSkeleton variant="tv" /> },
   { path: '/collections',             loader: lz(() => import('../pages/Collections')) },
-  { path: '/list-catalog',            loader: lz(() => import('../pages/SharedListsCatalogPage')) },
-  { path: '/watchparty/list',         loader: lz(() => import('../pages/WatchPartyList')), tvExcluded: true },
-  { path: '/wishboard',               loader: lz(() => import('../pages/Greenlight/WishboardPage')) },
+  { path: '/list-catalog',            loader: lz(() => import('../pages/SharedListsCatalogPage')), guard: 'ageUnrestricted', ageReason: 'sharedLists' },
+  { path: '/watchparty/list',         loader: lz(() => import('../pages/WatchPartyList')), tvExcluded: true, guard: 'ageUnrestricted', ageReason: 'watchParty' },
+  { path: '/wishboard',               loader: lz(() => import('../pages/Greenlight/WishboardPage')), guard: 'ageUnrestricted', ageReason: 'requests' },
   { path: '/vip/invoices',            loader: lz(() => import('../pages/VipInvoicesPage')), tvExcluded: true },
-  { path: '/ftv',                     loader: lz(() => import('../pages/FranceTV/FranceTVBrowse')) },
+  { path: '/ftv',                     loader: lz(() => import('../pages/FranceTV/FranceTVBrowse')), guard: 'ageUnrestricted', ageReason: 'franceTV' },
   { path: '/top10',                   loader: lz(() => import('../pages/Top10Page')) },
   { path: '/calendar',                loader: lz(() => import('../pages/CalendarPage')) },
   { path: '/4k',                      loader: lz(() => import('../pages/UhdPage')), tvExcluded: true },
@@ -59,7 +64,7 @@ export const ROUTES: RouteEntry[] = [
   { path: '/tv/:id',                  loader: lz(() => import('../pages/TVDetailsPage')),           fallback: <DetailsRouteSkeleton mediaType="tv" /> },
   { path: '/collection/:id',          loader: lz(() => import('../pages/CollectionDetails')) },
   { path: '/person/:id',              loader: lz(() => import('../pages/PersonDetailsPage')),       fallback: <PersonRouteSkeleton /> },
-  { path: '/list/:shareCode',         loader: lz(() => import('../pages/SharedListPage')) },
+  { path: '/list/:shareCode',         loader: lz(() => import('../pages/SharedListPage')), guard: 'ageUnrestricted', ageReason: 'sharedLists' },
 
   // Genre
   { path: '/genre/:mediaType/:genreId', loader: lz(() => import('../pages/GenreRedirect')) },
@@ -68,20 +73,20 @@ export const ROUTES: RouteEntry[] = [
   { path: '/search',                  loader: lz(() => import('../pages/Search')) },
 
   // Watch routes (no skeleton — RouteProgressBar fallback)
-  { path: '/watch/movie/:tmdbid',                         loader: lz(() => import('../pages/Watch/WatchMovie')) },
+  { path: '/watch/movie/:tmdbid',                         loader: lz(() => import('../pages/Watch/WatchMovie')), ageCheck: 'movie' },
   // Version alternative (ex. Encore) : chemin distinct pour remonter le lecteur.
-  { path: '/watch/movie/:tmdbid/version/:version',        loader: lz(() => import('../pages/Watch/WatchMovie')) },
-  { path: '/watch/tv/:tmdbid/s/:season/e/:episode',       loader: lz(() => import('../pages/Watch/WatchTv')) },
-  { path: '/watch/anime/:id/season/:season/episode/:episode', loader: lz(() => import('../pages/Watch/WatchAnime')) },
-  { path: '/live-tv',                 loader: lz(() => import('../pages/LiveTV')) },
-  { path: '/ftv/info/:encoded',       loader: lz(() => import('../pages/FranceTV/FranceTVInfo')) },
-  { path: '/ftv/watch/:encoded',      loader: lz(() => import('../pages/FranceTV/FranceTVPlayer')) },
+  { path: '/watch/movie/:tmdbid/version/:version',        loader: lz(() => import('../pages/Watch/WatchMovie')), ageCheck: 'movie' },
+  { path: '/watch/tv/:tmdbid/s/:season/e/:episode',       loader: lz(() => import('../pages/Watch/WatchTv')), ageCheck: 'tv' },
+  { path: '/watch/anime/:id/season/:season/episode/:episode', loader: lz(() => import('../pages/Watch/WatchAnime')), ageCheck: 'tv' },
+  { path: '/live-tv',                 loader: lz(() => import('../pages/LiveTV')), guard: 'ageUnrestricted', ageReason: 'liveTV' },
+  { path: '/ftv/info/:encoded',       loader: lz(() => import('../pages/FranceTV/FranceTVInfo')), guard: 'ageUnrestricted', ageReason: 'franceTV' },
+  { path: '/ftv/watch/:encoded',      loader: lz(() => import('../pages/FranceTV/FranceTVPlayer')), guard: 'ageUnrestricted', ageReason: 'franceTV' },
 
   // Watch party
-  { path: '/watchparty/create',       loader: lz(() => import('../pages/WatchPartyCreate')), tvExcluded: true },
-  { path: '/watchparty/room/:roomId', loader: lz(() => import('../pages/WatchPartyRoom')), tvExcluded: true },
-  { path: '/watchparty/join',         loader: lz(() => import('../pages/WatchPartyJoin')), tvExcluded: true },
-  { path: '/watchparty/join/:code',   loader: lz(() => import('../pages/WatchPartyJoin')), tvExcluded: true },
+  { path: '/watchparty/create',       loader: lz(() => import('../pages/WatchPartyCreate')), tvExcluded: true, guard: 'ageUnrestricted', ageReason: 'watchParty' },
+  { path: '/watchparty/room/:roomId', loader: lz(() => import('../pages/WatchPartyRoom')), tvExcluded: true, guard: 'ageUnrestricted', ageReason: 'watchParty' },
+  { path: '/watchparty/join',         loader: lz(() => import('../pages/WatchPartyJoin')), tvExcluded: true, guard: 'ageUnrestricted', ageReason: 'watchParty' },
+  { path: '/watchparty/join/:code',   loader: lz(() => import('../pages/WatchPartyJoin')), tvExcluded: true, guard: 'ageUnrestricted', ageReason: 'watchParty' },
 
   // Auth & profile
   { path: '/auth',                    loader: lz(() => import('../components/DiscordAuth')) },
@@ -97,9 +102,9 @@ export const ROUTES: RouteEntry[] = [
   { path: '/alerts',                  loader: lz(() => import('../pages/AlertsPage')) },
 
   // Greenlight
-  { path: '/wishboard/new',           loader: lz(() => import('../pages/Greenlight/WishboardNewRequest')) },
-  { path: '/wishboard/my-requests',   loader: lz(() => import('../pages/Greenlight/WishboardUserRequests')) },
-  { path: '/wishboard/submit-link',   loader: lz(() => import('../pages/Greenlight/SubmitLinkPage')) },
+  { path: '/wishboard/new',           loader: lz(() => import('../pages/Greenlight/WishboardNewRequest')), guard: 'ageUnrestricted', ageReason: 'requests' },
+  { path: '/wishboard/my-requests',   loader: lz(() => import('../pages/Greenlight/WishboardUserRequests')), guard: 'ageUnrestricted', ageReason: 'requests' },
+  { path: '/wishboard/submit-link',   loader: lz(() => import('../pages/Greenlight/SubmitLinkPage')), guard: 'ageUnrestricted', ageReason: 'requests' },
 
   // VIP
   { path: '/vip',                     loader: lz(() => import('../pages/VipPage')), tvExcluded: true },
@@ -112,10 +117,10 @@ export const ROUTES: RouteEntry[] = [
   { path: '/help/*',                  loader: lz(() => import('../pages/help/HelpRouter')) },
   { path: '/privacy',                 loader: lz(() => import('../pages/Privacy')) },
   { path: '/terms-of-service',        loader: lz(() => import('../pages/TermsOfService')) },
-  { path: '/cinegraph',               loader: lz(() => import('../pages/CineGraph')), tvExcluded: true },
+  { path: '/cinegraph',               loader: lz(() => import('../pages/CineGraph')), tvExcluded: true, guard: 'ageUnrestricted', ageReason: 'cinegraph' },
   { path: '/settings',                loader: lz(() => import('../pages/SettingsPage')) },
-  { path: '/wrapped',                 loader: lz(() => import('../pages/WrappedPage')), tvExcluded: true },
-  { path: '/wrapped/:year',           loader: lz(() => import('../pages/WrappedPage')), tvExcluded: true },
+  { path: '/wrapped',                 loader: lz(() => import('../pages/WrappedPage')), tvExcluded: true, guard: 'ageUnrestricted', ageReason: 'wrapped' },
+  { path: '/wrapped/:year',           loader: lz(() => import('../pages/WrappedPage')), tvExcluded: true, guard: 'ageUnrestricted', ageReason: 'wrapped' },
   { path: '/frais',                   loader: lz(() => import('../pages/CostsPage')) },
   { path: '/admin',                   loader: lz(() => import('../pages/AdminPage')), tvExcluded: true },
   { path: '/download/:type/:id',      loader: lz(() => import('../pages/DownloadPage')) },
@@ -133,4 +138,9 @@ export const ROUTES: RouteEntry[] = [
  */
 export function isHiddenOnTv(href: string): boolean {
   return isTvPlatform() && isPathTvExcluded(ROUTES, href);
+}
+
+/** Vrai si `href` mène à une page fermée aux profils avec limite d'âge : ses liens se masquent. */
+export function isClosedToAgeLimit(href: string): boolean {
+  return matchesRoute(ROUTES, href, (route) => route.guard === 'ageUnrestricted');
 }

@@ -19,6 +19,7 @@ const transpile = (file) => ts.transpileModule(readFileSync(join(repo, file), 'u
 writeFileSync(join(dir, 'watchpartySync.mjs'), transpile('src/utils/watchpartySync.ts'));
 writeFileSync(join(dir, 'watchpartySyncEngine.mjs'), transpile('src/utils/watchpartySyncEngine.ts')
   .replace("'./watchpartySync'", "'./watchpartySync.mjs'"));
+const { medianRttMs } = await import(pathToFileURL(join(dir, 'watchpartySync.mjs')).href);
 const js = await import(pathToFileURL(join(dir, 'watchpartySyncEngine.mjs')).href);
 rmSync(dir, { recursive: true, force: true });
 
@@ -45,6 +46,10 @@ const verdictThroughEngine = (engine, c) => {
   const outputs = engine.tick({ now, currentTime: -c.drift, isPlaying: c.localPlaying, playbackRate: 1 });
   return outputs.find((output) => output.type === 'drift');
 };
+
+test('Aller-retour typique donné au serveur', () => {
+  for (const c of fixture.clock) assert.equal(medianRttMs(c.samples.slice(-8).map((s) => s.rttMs)), c.typicalRttMs, c.name);
+});
 
 for (const [name, create] of Object.entries(engines)) {
   test(`Moteur ${name} : mêmes règles, par son interface`, () => {

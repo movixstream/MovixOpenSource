@@ -11,7 +11,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -29,6 +31,7 @@ import com.movix.tv.ui.home.Message
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.launch
 
 /**
  * Restriction d'âge du profil qui regarde, suivie en direct : 0 = aucune,
@@ -36,6 +39,16 @@ import kotlin.coroutines.cancellation.CancellationException
  */
 @Composable
 fun rememberAgeLimit(): Int? = LocalContext.current.container.catalog.ageLimit.collectAsStateWithLifecycle().value
+
+/** Restriction du profil impossible à lire : dit pourquoi rien n'est montré ; « Réessayer » la redemande. */
+@Composable
+fun UnknownAgeLimit() {
+    val catalog = LocalContext.current.container.catalog
+    val scope = rememberCoroutineScope()
+    Message(stringResource(R.string.age_unknown_title), stringResource(R.string.age_unknown_body), stringResource(R.string.action_retry)) {
+        scope.launch { catalog.resolveAgeLimit() }
+    }
+}
 
 /** Clé d'écran tirée de la restriction : changer de restriction repart d'un état neuf (aucune carte de l'ancien profil). */
 fun ageKey(limit: Int?): String = limit?.toString() ?: "?"
@@ -82,7 +95,7 @@ fun AgeBadge(limit: Int, modifier: Modifier = Modifier) {
 
 /**
  * Fiche ou lecteur de [type] [id] : affiché seulement si le profil peut voir
- * le titre. Sinon, « Ce contenu n'est pas disponible pour ce profil » et un
+ * le titre. Sinon, « Contenu restreint » et un
  * bouton Retour ; rien du titre (ni image ni lecteur) n'est montré avant la
  * vérification. Sans restriction : [content] tout de suite, sans requête.
  */
@@ -110,8 +123,8 @@ fun AgeGate(type: MediaType, id: Int, onBack: () -> Unit, content: @Composable (
     Box(Modifier.fillMaxSize().background(MovixColors.Ink)) {
         val access = result?.getOrNull()
         when {
-            // Vérification en cours : écran vide, rien du titre.
-            result == null -> Unit
+            // Vérification en cours : l'attente seule, rien du titre.
+            result == null -> Spinner(Modifier.align(Alignment.Center))
             access == null -> Message(
                 title = stringResource(R.string.error_title),
                 body = stringResource(R.string.error_body),

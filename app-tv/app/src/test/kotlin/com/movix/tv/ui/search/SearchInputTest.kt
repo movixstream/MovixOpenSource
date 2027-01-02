@@ -1,5 +1,6 @@
 package com.movix.tv.ui.search
 
+import com.movix.tv.data.local.TvKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -72,6 +73,14 @@ class SearchInputTest {
         assertNull(SearchInput.encodeRecent(emptyList()))
         assertEquals(emptyList<String>(), SearchInput.decodeRecent("{pas du json"))
         assertEquals(emptyList<String>(), SearchInput.decodeRecent(null))
+    }
+
+    @Test
+    fun `une liste de recherches par profil`() {
+        val keys = listOf(null, "u_p1", "u_enfant").map(SearchInput::recentKey)
+        assertEquals(3, keys.toSet().size)
+        // Sans compte relié : la liste déjà gardée par la télé.
+        assertEquals(TvKeys.SEARCH_RECENT, keys.first())
     }
 
     @Test

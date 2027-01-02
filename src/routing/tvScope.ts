@@ -31,7 +31,12 @@ export function matchesRoutePattern(pattern: string, pathname: string): boolean 
  * externes ne sont jamais concernés ; query string et fragment sont ignorés.
  */
 export function isPathTvExcluded(routes: readonly ScopedRoute[], href: string): boolean {
+  return matchesRoute(routes, href, (route) => route.tvExcluded === true);
+}
+
+/** Vrai si le lien interne `href` mène à une route qui répond à `test`. */
+export function matchesRoute<T extends { path: string }>(routes: readonly T[], href: string, test: (route: T) => boolean): boolean {
   if (!href.startsWith('/')) return false;
   const pathname = href.split(/[?#]/)[0];
-  return routes.some((route) => route.tvExcluded === true && matchesRoutePattern(route.path, pathname));
+  return routes.some((route) => test(route) && matchesRoutePattern(route.path, pathname));
 }

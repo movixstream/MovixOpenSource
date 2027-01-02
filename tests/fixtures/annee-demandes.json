@@ -1,0 +1,443 @@
+{
+  "topPercent": [
+    {"name": "82 % ont moins regardé : top 18 %", "percentile": 82, "top": 18},
+    {"name": "Jamais top 0 %", "percentile": 100, "top": 1},
+    {"name": "Tout juste dans la meilleure moitié", "percentile": 50, "top": 50},
+    {"name": "Dans l'autre moitié : rien", "percentile": 49, "top": null},
+    {"name": "Classement absent", "percentile": null, "top": null}
+  ],
+ "defaultYear": [
+  {
+   "name": "en janvier : l'année qui vient de finir",
+   "now": "2027-01-15T12:00:00",
+   "year": 2026
+  },
+  {
+   "name": "dès février : l'année en cours",
+   "now": "2027-02-01T12:00:00",
+   "year": 2027
+  },
+  {
+   "name": "jamais avant 2024",
+   "now": "2024-01-15T12:00:00",
+   "year": 2024
+  }
+ ],
+ "amount": [
+  {
+   "name": "moins d'une heure : en minutes",
+   "minutes": 59,
+   "value": 59,
+   "unit": "min"
+  },
+  {
+   "name": "une heure ou plus : en heures arrondies",
+   "minutes": 4370,
+   "value": 73,
+   "unit": "h"
+  }
+ ],
+ "axis": [
+  {
+   "name": "trois traits au plus au-dessus de zéro",
+   "minutes": [
+    0,
+    940,
+    310
+   ],
+   "ticks": [
+    0,
+    10,
+    20
+   ]
+  },
+  {
+   "name": "année presque vide : une heure",
+   "minutes": [
+    0,
+    12
+   ],
+   "ticks": [
+    0,
+    1
+   ]
+  },
+  {
+   "name": "grosse année",
+   "minutes": [
+    9000
+   ],
+   "ticks": [
+    0,
+    50,
+    100,
+    150
+   ]
+  }
+ ],
+ "review": [
+  {
+   "name": "bilan : champs lus, TV en direct sans fiche, animé rangé en série, lignes abîmées écartées, genres reconnus à leur nom",
+   "answer": {
+    "success": true,
+    "wrapped": {
+     "year": 2026,
+     "stats": {
+      "totalMinutes": 4370,
+      "uniqueTitles": 64,
+      "totalActiveDays": 121,
+      "longestStreak": 9,
+      "percentile": 82
+     },
+     "persona": {
+      "title": "Le Voyageur",
+      "emoji": "🚀",
+      "subtitle": "Tu vis mieux dans d'autres mondes",
+      "id": "scifi"
+     },
+     "topContent": [
+      {
+       "tmdbId": 209867,
+       "title": "Frieren",
+       "type": "anime",
+       "minutes": 420,
+       "poster_path": "/f.jpg"
+      },
+      {
+       "title": "Chaîne",
+       "type": "live-tv",
+       "minutes": 300
+      },
+      {
+       "tmdbId": 5
+      }
+     ],
+     "topGenres": [
+      {
+       "name": "Drame",
+       "percent": 27
+      },
+      {
+       "name": "Crime",
+       "percent": 20
+      },
+      {
+       "name": "Science-Fiction & Fantastique",
+       "percent": 12
+      },
+      {
+       "name": "Inconnu",
+       "percent": 3
+      },
+      {
+       "name": "Sans part"
+      }
+     ],
+     "monthlyGraph": [
+      {
+       "month": 1,
+       "minutes": 310
+      },
+      "abîmé"
+     ]
+    }
+   },
+   "review": {
+    "minutes": 4370,
+    "titles": 64,
+    "days": 121,
+    "streak": 9,
+    "rank": 82,
+    "persona": {
+     "id": "scifi",
+     "title": "Le Voyageur",
+     "emoji": "🚀",
+     "subtitle": "Tu vis mieux dans d'autres mondes"
+    },
+    "top": [
+     {
+      "id": 209867,
+      "type": "tv",
+      "title": "Frieren",
+      "poster": "/f.jpg",
+      "minutes": 420
+     }
+    ],
+    "genres": [
+     {
+      "id": 18,
+      "name": "Drame",
+      "percent": 27
+     },
+     {
+      "id": 80,
+      "name": "Crime",
+      "percent": 20
+     },
+     {
+      "id": 10765,
+      "name": "Science-Fiction & Fantastique",
+      "percent": 12
+     },
+     {
+      "id": 0,
+      "name": "Inconnu",
+      "percent": 3
+     }
+    ],
+    "months": [
+     310,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "percent": 0,
+   "needs": []
+  },
+  {
+   "name": "bilan sans les chiffres facultatifs",
+   "answer": {
+    "wrapped": {
+     "year": 2025,
+     "stats": {
+      "totalMinutes": 60,
+      "uniqueTitles": 1,
+      "percentile": null
+     }
+    }
+   },
+   "review": {
+    "minutes": 60,
+    "titles": 1,
+    "days": null,
+    "streak": null,
+    "rank": null,
+    "persona": null,
+    "top": [],
+    "genres": [],
+    "months": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "percent": 0,
+   "needs": []
+  },
+  {
+   "name": "année pas assez remplie : avancement, et ce qu'il manque",
+   "answer": {
+    "success": true,
+    "wrapped": null,
+    "progress": {
+     "completionPercent": 35,
+     "current": {
+      "minutes": 45,
+      "uniqueTitles": 2,
+      "sessions": 1,
+      "activeDays": 1
+     },
+     "requirements": {
+      "minutes": 120,
+      "uniqueTitles": 3,
+      "sessions": 5,
+      "activeDays": 2
+     }
+    }
+   },
+   "review": null,
+   "percent": 35,
+   "needs": [
+    {
+     "have": 45,
+     "want": 120
+    },
+    {
+     "have": 2,
+     "want": 3
+    },
+    {
+     "have": 1,
+     "want": 5
+    },
+    {
+     "have": 1,
+     "want": 2
+    }
+   ]
+  },
+  {
+   "name": "avancement sans détail",
+   "answer": {
+    "wrapped": null,
+    "progress": {
+     "completionPercent": 10
+    }
+   },
+   "review": null,
+   "percent": 10,
+   "needs": []
+  }
+ ],
+ "requests": [
+  {
+   "name": "demandes : saison 0 = toute la série, état inconnu = en attente, ligne abîmée écartée",
+   "answer": {
+    "requests": [
+     {
+      "id": 1,
+      "tmdb_id": 95396,
+      "media_type": "tv",
+      "season_number": 2,
+      "status": "added",
+      "vote_count": 12,
+      "has_voted": true,
+      "notes": [
+       {
+        "note": "En ligne."
+       },
+       {
+        "note": ""
+       }
+      ],
+      "statusHistory": [
+       {
+        "status": "pending",
+        "changed_at": "2026-12-01T10:00:00.000Z"
+       },
+       {
+        "status": "added",
+        "reason": "Trouvé",
+        "changed_at": "2026-12-02T10:00:00.000Z"
+       },
+       {
+        "status": "autre"
+       }
+      ]
+     },
+     {
+      "id": 2,
+      "tmdb_id": 1396,
+      "media_type": "tv",
+      "season_number": 0,
+      "status": "nouveau"
+     },
+     {
+      "id": 3,
+      "media_type": "movie"
+     },
+     {
+      "id": 4,
+      "tmdb_id": 7,
+      "media_type": "person"
+     }
+    ],
+    "has_more": true
+   },
+   "items": [
+    {
+     "id": 1,
+     "tmdbId": 95396,
+     "type": "tv",
+     "season": 2,
+     "status": "added",
+     "votes": 12,
+     "voted": true,
+     "notes": [
+      "En ligne."
+     ],
+     "history": [
+      {
+       "status": "pending",
+       "reason": null,
+       "date": "2026-12-01T10:00:00.000Z"
+      },
+      {
+       "status": "added",
+       "reason": "Trouvé",
+       "date": "2026-12-02T10:00:00.000Z"
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "tmdbId": 1396,
+     "type": "tv",
+     "season": null,
+     "status": "pending",
+     "votes": 0,
+     "voted": false,
+     "notes": [],
+     "history": []
+    }
+   ],
+   "more": true
+  }
+ ],
+ "refusal": [
+  {
+   "name": "demande refusée : la dernière raison",
+   "request": {
+    "id": 1,
+    "tmdb_id": 5,
+    "media_type": "movie",
+    "status": "rejected",
+    "statusHistory": [
+     {
+      "status": "rejected",
+      "reason": "Déjà au catalogue"
+     },
+     {
+      "status": "pending"
+     },
+     {
+      "status": "rejected",
+      "reason": "Titre introuvable"
+     }
+    ]
+   },
+   "reason": "Titre introuvable"
+  },
+  {
+   "name": "demande reprise depuis : plus de raison",
+   "request": {
+    "id": 1,
+    "tmdb_id": 5,
+    "media_type": "movie",
+    "status": "searching",
+    "statusHistory": [
+     {
+      "status": "rejected",
+      "reason": "Déjà au catalogue"
+     },
+     {
+      "status": "pending"
+     },
+     {
+      "status": "rejected",
+      "reason": "Titre introuvable"
+     }
+    ]
+   },
+   "reason": null
+  }
+ ]
+}

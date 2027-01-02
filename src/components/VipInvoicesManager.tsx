@@ -35,7 +35,7 @@ import ReusableModal from './ui/reusable-modal';
 import AnimatedBorderCard from './ui/animated-border-card';
 import BlurText from './ui/blur-text';
 import { Button } from './ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger } from './ui/select';
+import { Select } from './ui/select';
 import ShinyText from './ui/shiny-text';
 
 const PAGE_SIZE = 20;
@@ -47,7 +47,7 @@ const statusClassMap: Record<string, string> = {
   paid: 'bg-emerald-500/15 text-emerald-100 border-emerald-300/35',
   delivered: 'bg-emerald-500/15 text-emerald-100 border-emerald-300/35',
   expired: 'bg-white/10 text-white/80 border-white/20',
-  cancelled: 'bg-red-500/15 text-red-100 border-red-400/35'
+  cancelled: 'bg-white/10 text-red-400 border-white/10'
 };
 
 const statusHighlightMap: Record<string, string> = {
@@ -270,7 +270,7 @@ const VipInvoicesManager: React.FC = () => {
           </div>
 
           <div className="grid gap-4 xl:grid-cols-[1fr_auto]">
-            <div className="flex items-center gap-3 rounded-2xl border border-white/8 bg-black/20 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/5 px-4 py-3 focus-within:ring-2 focus-within:ring-white">
           <Search className="h-4 w-4 text-white opacity-[0.35]" />
               <input
                 type="text"
@@ -282,18 +282,12 @@ const VipInvoicesManager: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="h-8 w-[180px] rounded-md border-white/10 bg-transparent px-3 text-xs hover:bg-white/10">
-                  <span className="truncate">{filteredLabel}</span>
-                </SelectTrigger>
-                <SelectContent className="rounded-md border-white/10 bg-[#111111]/95">
-                  {statusOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Select
+                value={statusFilter}
+                onChange={setStatusFilter}
+                className="w-[180px]"
+                options={statusOptions.map((option) => ({ value: option.value, label: option.label }))}
+              />
               <Button size="sm" variant="outline" onClick={handleRefresh} disabled={isLoading}>
                 <RefreshCcw className={`mr-1 h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
                 {t('vipDonations.admin.refreshButton')}

@@ -1,3 +1,5 @@
+import { EmptyState, Spinner } from '@/components/profile/ui';
+import { LoadFailure } from '@/components/LoadFailure';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -5,7 +7,7 @@ import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   RefreshCw, Users, Clock, Film, Tv, ArrowLeft,
-  MonitorPlay, Loader2, Play, HelpCircle, Ticket
+  MonitorPlay, Play, HelpCircle, Ticket
 } from 'lucide-react';
 import WatchPartyTutorialModal from '../components/WatchPartyTutorialModal';
 import JoinPartyModal from '../components/JoinPartyModal';
@@ -54,7 +56,7 @@ const WatchPartyList: React.FC = () => {
       }
     } catch (err) {
       console.error('Error fetching public watch parties:', err);
-      setError(t('watchParty.fetchErrorGeneric'));
+      setError(t('errors.serverSilent'));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -117,7 +119,7 @@ const WatchPartyList: React.FC = () => {
   };
 
   return (
-    <SquareBackground squareSize={48} borderColor="rgba(99, 102, 241, 0.10)" className="min-h-screen bg-black text-white">
+    <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.10)" className="min-h-screen bg-black text-white">
 
 
       {/* Back link */}
@@ -237,29 +239,11 @@ const WatchPartyList: React.FC = () => {
 
         {/* Content */}
         {isLoading ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="h-8 w-8 animate-spin text-red-500" />
-          </div>
+          <Spinner />
         ) : error ? (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="bg-red-500/10 border border-red-500/20 rounded-lg p-6 text-center"
-          >
-            <p className="text-red-400">{error}</p>
-          </motion.div>
+          <LoadFailure title={error} onRetry={fetchPublicParties} />
         ) : publicParties.length === 0 ? (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="bg-neutral-950/90 backdrop-blur-md rounded-xl p-12 text-center border border-white/10"
-          >
-            <Users className="h-12 w-12 text-white opacity-10 mx-auto mb-4" />
-            <p className="text-lg font-medium">{t('watchParty.noPublicParties')}</p>
-            <p className="text-sm text-white/50 mt-1">
-              {t('watchParty.beFirstToLaunch')}
-            </p>
-          </motion.div>
+          <EmptyState icon={<Users />} title={t('watchParty.noPublicParties')} description={t('watchParty.beFirstToLaunch')} />
         ) : (
           <motion.div
             variants={staggerContainer}
@@ -311,7 +295,7 @@ const WatchPartyList: React.FC = () => {
                         </Badge>
                         {(party.seasonNumber && party.episodeNumber) && (
                           <Badge variant="default" className="bg-transparent border border-white/20 text-white opacity-80 hover:bg-white/5">
-                            S{party.seasonNumber} E{party.episodeNumber}
+                            {t('watch.seasonEpisodeShort', { season: party.seasonNumber, episode: party.episodeNumber })}
                           </Badge>
                         )}
                       </div>

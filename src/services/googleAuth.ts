@@ -1,8 +1,8 @@
 import { GOOGLE_CONFIG } from '../config/google';
-import { clearPendingAuthAction, setPendingAuthAuthorize, setPendingAuthLink } from '../utils/accountAuth';
+import { clearPendingAuthAction, setPendingAuthAuthorize, setPendingAuthLink, setPendingParentalReset } from '../utils/accountAuth';
 
 interface GoogleLoginOptions {
-  mode?: 'login' | 'link' | 'authorize';
+  mode?: 'login' | 'link' | 'authorize' | 'parental-reset';
   returnTo?: string;
   clientId?: string;
 }
@@ -11,6 +11,8 @@ export const googleAuth = {
   login: (options: GoogleLoginOptions = {}) => {
     if (options.mode === 'link') {
       setPendingAuthLink('google', options.returnTo);
+    } else if (options.mode === 'parental-reset') {
+      setPendingParentalReset('google', options.returnTo);
     } else if (options.mode === 'authorize') {
       setPendingAuthAuthorize(
         options.returnTo || `${window.location.pathname}${window.location.search}`,

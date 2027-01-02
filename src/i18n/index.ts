@@ -66,8 +66,9 @@ const resolveLoadedLanguage = (lang?: string | null): LoadedLanguage => {
     : DEFAULT_LANGUAGE;
 };
 
+// `language` d'abord : `resolvedLanguage` vaut 'fr' tant que le fichier anglais n'est pas chargé.
 export const getResolvedAppLanguage = (): LoadedLanguage =>
-  resolveLoadedLanguage(i18n.resolvedLanguage || i18n.language || getStoredLanguage());
+  resolveLoadedLanguage(i18n.language || getStoredLanguage());
 
 // Retrieve stored language from localStorage (set by user in settings or loaded from server)
 const getStoredLanguage = (): LoadedLanguage | null => {
@@ -84,6 +85,8 @@ const loadEnglishBundle = (): Promise<void> => {
   if (!englishBundlePromise) {
     englishBundlePromise = import('./locales/en.json').then((mod) => {
       i18n.addResourceBundle('en', 'translation', mod.default, true, true);
+      // i18next ne recalcule `resolvedLanguage` que lors d'un changement de langue.
+      void i18n.changeLanguage(i18n.language);
     });
   }
   return englishBundlePromise;
@@ -137,7 +140,7 @@ i18n
   .then(() => {
     // Couvre le cas où la langue résolue au boot (stockage ou détection
     // navigateur synchrone) est déjà l'anglais.
-    maybeLoadEnglishBundle(i18n.resolvedLanguage || i18n.language);
+    maybeLoadEnglishBundle(getResolvedAppLanguage());
   });
 
 // Registre des namespaces utilisés, posé avant le premier useTranslation.

@@ -226,14 +226,14 @@ export function usePlayerCinemaRoom(room: PlayerCinemaRoom, videoRef: { readonly
                 <button
                     type="button"
                     onClick={event => { event.stopPropagation(); closePicker(asset.meta.eye); }}
-                    className="min-h-11 rounded-full bg-white/10 px-4 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                    className="min-h-11 rounded-[14px] bg-white/10 px-4 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
                 >
                     {t('watch.cinemaRoom.resetSeat')}
                 </button>
                 <button
                     type="button"
                     onClick={event => { event.stopPropagation(); closePicker(null); }}
-                    className="min-h-11 rounded-full bg-white px-4 text-sm font-medium text-black transition-colors hover:bg-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    className="min-h-11 rounded-[14px] bg-red-600 px-4 text-sm font-medium text-white transition-colors hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                     {t('watch.cinemaRoom.keepSeat')}
                 </button>

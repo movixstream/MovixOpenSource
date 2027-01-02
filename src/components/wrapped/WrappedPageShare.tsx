@@ -82,7 +82,7 @@ export default function WrappedPageShare({ card, slug, link, onClose }: {
         else toast.error(t('wrapped.shareError'));
     };
 
-    const action = 'flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-2xl px-2 text-xs font-semibold transition-[background-color,transform] duration-150 active:scale-[0.97] disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:active:scale-100';
+    const action = 'flex min-h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-2xl px-2 text-xs font-semibold transition-[background-color,transform] duration-150 active:scale-95 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:active:scale-100';
 
     return <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-6">
         <motion.div aria-hidden="true" className="absolute inset-0 bg-black/65" onClick={onClose}

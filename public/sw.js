@@ -284,7 +284,7 @@ function render503Page() {
   <div class="wrap">
     <div class="logo">MOVIX</div>
     <h1>Site temporairement indisponible</h1>
-    <p>Tous nos domaines connus sont inaccessibles depuis votre connexion.</p>
+    <p>Tous nos domaines connus sont inaccessibles depuis ta connexion.</p>
     <p>Rejoins notre canal Matrix pour recevoir l'adresse du nouveau domaine.</p>
     <a href="https://matrix.to/#/%23groupe-ix:matrix.org">Ouvrir Matrix</a>
   </div>

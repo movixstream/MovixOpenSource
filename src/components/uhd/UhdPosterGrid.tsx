@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Film } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { useImageQuality } from '@/hooks/useImageQuality';
+import { useAgeRestrictedContent } from '@/hooks/useAgeRestrictedContent';
 import { getTmdbImageProps } from '@/utils/tmdbImages';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { DETAILS_FOCUS, DETAILS_IMAGE_EDGE, DETAILS_PRESS } from '@/components/details/layout';
 import type { UhdAvailable } from '@/services/uhdService';
-import { uhdDetailsPath } from './uhdPaths';
+import { uhdDetailsPath, uhdTitle } from './uhdPaths';
 import { episodesTitle, shortMeta } from './uhdText';
 import { UhdBestBadge } from './UhdBestBadge';
 import { showsBest, useUhdTranslation } from './uhdQuality';
@@ -58,10 +59,13 @@ export function UhdPosterGrid({ items }: { items: UhdAvailable[] }) {
   const { effectiveImageQuality: quality } = useImageQuality();
   const [limit, setLimit] = useState(BATCH);
   const rest = items.length - limit;
+  // Par paquet : vérifier l'âge de tout le catalogue demanderait des milliers de fiches.
+  const batch = useMemo(() => items.slice(0, limit), [items, limit]);
+  const { items: shown } = useAgeRestrictedContent(batch, uhdTitle);
   return (
     <>
       <ul className={UHD_POSTER_GRID}>
-        {items.slice(0, limit).map((item) => (
+        {shown.map((item) => (
           <li key={`${item.kind}:${item.tmdb}`}>
             <Link to={uhdDetailsPath(item)} className={cn('group block rounded-[10px]', DETAILS_FOCUS)}>
               <span className={cn('relative block rounded-[10px]', DETAILS_IMAGE_EDGE)}>

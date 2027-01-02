@@ -120,7 +120,7 @@ const AboutRadar: React.FC = () => {
       : t('whatIsMovix.radar.summaryNone');
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#141414] p-3 text-sm sm:p-4" aria-label={t('whatIsMovix.radar.label')}>
+    <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-sm sm:p-4" aria-label={t('whatIsMovix.radar.label')}>
       <div className="flex items-center gap-2.5 rounded-xl bg-[#1f1f1f] px-3 py-2.5">
         <Search className="h-4 w-4 flex-none text-zinc-400" aria-hidden="true" />
         <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-hidden">
@@ -227,7 +227,7 @@ const AboutRadar: React.FC = () => {
         </div>
         <Link
           to={`/watch/movie/${film.tmdbId}`}
-          className={`inline-flex h-9 flex-none items-center rounded-full bg-red-600 px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 ${EASE_OUT_CLASS} hover:bg-red-700 active:scale-[0.97]`}
+          className={`inline-flex h-9 flex-none items-center rounded-[14px] bg-red-600 px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 ${EASE_OUT_CLASS} hover:bg-red-700 active:scale-95`}
         >
           {t('whatIsMovix.radar.watch')}
         </Link>

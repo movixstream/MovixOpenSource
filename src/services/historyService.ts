@@ -236,6 +236,7 @@ export async function fetchContinueWatching(language: string): Promise<ContinueI
   // Un retrait en cours d'envoi passe avant : sinon la lecture pourrait
   // renvoyer la carte qu'on vient de retirer.
   if (pendingHides.size > 0) await Promise.allSettled([...pendingHides]);
+  const askedAt = new Date().toISOString();
   try {
     const response = await axios.get(`${MAIN_API}/api/history/continue`, {
       params: {
@@ -247,10 +248,31 @@ export async function fetchContinueWatching(language: string): Promise<ContinueI
     });
     const data = response?.data;
     if (!data || data.complete !== true || !Array.isArray(data.items)) return null;
-    return (data.items as ContinueItem[]).filter((item) => !isRecentlyHidden(item));
+    lastRow = { profileId: owner.profileId, language, askedAt, items: data.items };
+    return lastRow.items.filter((item) => !isRecentlyHidden(item));
   } catch {
     return null;
   }
+}
+
+/** Dernière rangée complète reçue : gardée quand le serveur ne répond pas, comme sur les télés. */
+let lastRow: { profileId: string; language: string; askedAt: string; items: ContinueItem[] } | null = null;
+
+/**
+ * Dernière bonne rangée du profil en cours, ou null.
+ * `askedAt` : ce qui a été lu ici après cet instant n'y est peut-être pas.
+ */
+export function lastContinueRow(language: string): { askedAt: string; items: ContinueItem[] } | null {
+  if (!lastRow || isHistoryDisabled()) return null;
+  if (readOwner()?.profileId !== lastRow.profileId || lastRow.language !== language) return null;
+  return { askedAt: lastRow.askedAt, items: lastRow.items.filter((item) => !isRecentlyHidden(item)) };
+}
+
+/** Titres lus ici depuis `askedAt`, puis la dernière bonne rangée sans eux. */
+export function mergeRecentLocal<T extends { id: number; media_type: string; lastAccessed: string }>(row: T[], askedAt: string, local: T[]): T[] {
+  const recent = local.filter((item) => Date.parse(item.lastAccessed) > Date.parse(askedAt));
+  const seen = new Set(recent.map((item) => `${item.media_type}:${item.id}`));
+  return [...recent, ...row.filter((item) => !seen.has(`${item.media_type}:${item.id}`))];
 }
 
 /** true si l'utilisateur a coupé l'historique dans ses réglages. */

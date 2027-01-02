@@ -37,7 +37,7 @@ const watchHeatRateLimit = rateLimit({
   passOnStoreError: true,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { curve: null, error: 'Trop de requêtes. Réessayez dans une minute.' },
+  message: { curve: null, error: 'Trop de requêtes. Réessaie dans une minute.' },
   keyGenerator: (req) =>
     req.headers['cf-connecting-ip'] ||
     req.headers['x-forwarded-for']?.split(',')[0].trim() ||

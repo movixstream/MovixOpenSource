@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Film } from 'lucide-react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -7,7 +7,7 @@ import { useAgeRestrictedContent } from '@/hooks/useAgeRestrictedContent';
 import { useImageQuality } from '@/hooks/useImageQuality';
 import { getTmdbImageProps } from '@/utils/tmdbImages';
 import { SagaActions, type SagaActionHandlers } from './SagaActions';
-import { getSagaYears, stripSagaSuffix } from './sagaFormat';
+import { getSagaYears, stripSagaSuffix } from '@/utils/sagaInfo';
 import type { SagaSummary } from './types';
 
 /**
@@ -47,11 +47,12 @@ interface SagaImageProps {
 /** Image de la collection ; sans image, un fond neutre et une icône. */
 const SagaImage: React.FC<SagaImageProps> = ({ saga, kind, sizes }) => {
   const { effectiveImageQuality } = useImageQuality();
+  const [failedPath, setFailedPath] = useState<string | null>(null);
   const preferred = kind === 'backdrop' ? saga.backdrop_path : saga.poster_path;
   const fallback = kind === 'backdrop' ? saga.poster_path : saga.backdrop_path;
   const path = preferred || fallback;
 
-  if (!path) {
+  if (!path || path === failedPath) {
     return (
       <span className="absolute inset-0 flex items-center justify-center bg-gray-900">
         <Film className="h-8 w-8 text-white opacity-30" aria-hidden="true" />
@@ -73,6 +74,7 @@ const SagaImage: React.FC<SagaImageProps> = ({ saga, kind, sizes }) => {
       loading="lazy"
       decoding="async"
       className="absolute inset-0 h-full w-full object-cover"
+      onError={() => setFailedPath(path)}
     />
   );
 };

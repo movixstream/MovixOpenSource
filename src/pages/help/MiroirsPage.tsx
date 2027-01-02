@@ -38,7 +38,7 @@ const MiroirsPage: React.FC = () => {
             href="https://movix.online"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-indigo-400 hover:text-indigo-300 underline underline-offset-2 decoration-indigo-500/40 hover:decoration-indigo-400"
+            className="font-medium text-red-400 hover:text-red-300 underline underline-offset-2 decoration-red-500/40 hover:decoration-red-400"
           />
         ),
         2: (
@@ -46,7 +46,7 @@ const MiroirsPage: React.FC = () => {
             href="https://rentry.co/movix"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-indigo-400 hover:text-indigo-300 underline underline-offset-2 decoration-indigo-500/40 hover:decoration-indigo-400"
+            className="font-medium text-red-400 hover:text-red-300 underline underline-offset-2 decoration-red-500/40 hover:decoration-red-400"
           />
         ),
       },
@@ -61,7 +61,7 @@ const MiroirsPage: React.FC = () => {
             href={telegramUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-indigo-400 hover:text-indigo-300 underline underline-offset-2 decoration-indigo-500/40 hover:decoration-indigo-400"
+            className="font-medium text-red-400 hover:text-red-300 underline underline-offset-2 decoration-red-500/40 hover:decoration-red-400"
           />
         ),
       },

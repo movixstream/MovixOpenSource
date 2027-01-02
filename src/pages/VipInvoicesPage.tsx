@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/profile/ui';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +8,7 @@ import {
   HandHeart,
   Heart,
   Loader2,
-  RefreshCcw
+  RefreshCcw, WifiOff
 } from 'lucide-react';
 
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
@@ -40,12 +41,12 @@ const STATUS_TONE: Record<VipInvoiceStatus, string> = {
   paid: 'border-emerald-300/35 bg-emerald-500/15 text-emerald-100',
   delivered: 'border-emerald-300/35 bg-emerald-500/15 text-emerald-100',
   expired: 'border-white/20 bg-white/10 text-white/75',
-  cancelled: 'border-red-400/35 bg-red-500/15 text-red-100'
+  cancelled: 'border-white/10 bg-white/10 text-red-400'
 };
 
 const PANEL_CLASS = 'rounded-2xl border border-white/10 bg-[#0a0a0a]/90';
-const GOLD_LINK_CLASS = 'inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-500 px-4 text-sm font-semibold text-black shadow-lg shadow-yellow-500/20 transition-colors hover:bg-yellow-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400/50';
-const OUTLINE_LINK_CLASS = 'inline-flex items-center justify-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-semibold text-white transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30';
+const GOLD_LINK_CLASS = 'inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-500 px-4 text-sm font-semibold text-black shadow-lg shadow-yellow-500/20 transition-colors hover:bg-yellow-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
+const OUTLINE_LINK_CLASS = 'inline-flex items-center justify-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-semibold text-white transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
 
 const sortByCreatedAtDesc = (items: VipInvoice[]) => [...items].sort((left, right) => {
   const leftTime = left.createdAt ? new Date(left.createdAt).getTime() : 0;
@@ -205,7 +206,7 @@ const VipInvoicesPage: React.FC = () => {
     <Button
       variant="ghost"
       size="sm"
-      className="group/icon h-8 gap-1.5 text-white/60 focus-visible:ring-white/30"
+      className="group/icon h-8 gap-1.5 text-white/60 focus-visible:ring-white"
       onClick={handleRefresh}
       disabled={isLoading || isRefreshing}
     >
@@ -263,19 +264,12 @@ const VipInvoicesPage: React.FC = () => {
                 <p className="mt-4 text-sm text-white/55">{t('vipDonations.myDonations.loading')}</p>
               </div>
             ) : hasError ? (
-              <div className={`${PANEL_CLASS} p-6 text-center`}>
-                <p className="text-white/75">{t('vipDonations.myDonations.loadError')}</p>
-                <Button
-                  variant="outline"
-                  className="mt-4 h-10 border-white/15 focus-visible:ring-white/30"
-                  onClick={handleRefresh}
-                  disabled={isRefreshing}
-                >
-                  {isRefreshing
-                    ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    : <RefreshCcw className="mr-2 h-4 w-4" />}
-                  {t('vipDonations.myDonations.retry')}
-                </Button>
+              <div role="alert">
+                <EmptyState
+                  icon={<WifiOff />}
+                  title={t('vipDonations.myDonations.loadError')}
+                  action={{ label: t('vipDonations.myDonations.retry'), onClick: handleRefresh, pending: isRefreshing }}
+                />
               </div>
             ) : invoices.length === 0 ? (
               <AnimatedBorderCard
