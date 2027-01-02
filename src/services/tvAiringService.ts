@@ -1,3 +1,4 @@
+import { exactAirTime } from '@/utils/episodeDates';
 import type { TvAiringSchedule, TvExternalIds, TvmazeEpisode } from '@/types/tvAiring';
 
 const API_URL = 'https://api.tvmaze.com';
@@ -97,14 +98,9 @@ const fetchSchedule = async (lookups: Array<[string, string]>): Promise<TvAiring
     for (const episode of data) {
       if (!record(episode) || !Number.isSafeInteger(episode.season) || Number(episode.season) < 1
         || !Number.isSafeInteger(episode.number) || Number(episode.number) < 1) continue;
-      // TVmaze peut fournir un airstamp par défaut même lorsque airtime est vide.
-      const hasTime = typeof episode.airtime === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(episode.airtime);
-      const stamp = hasTime && typeof episode.airstamp === 'string'
-        && /T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:\d{2})$/.test(episode.airstamp)
-        && Number.isFinite(Date.parse(episode.airstamp)) ? episode.airstamp : null;
       episodes[`${episode.season}:${episode.number}`] = {
         date: typeof episode.airdate === 'string' ? episode.airdate : null,
-        timestamp: stamp,
+        timestamp: exactAirTime(episode) === null ? null : String(episode.airstamp),
       };
       episodeList.push(parseEpisode(episode, Number(episode.season), Number(episode.number), episode.airdate));
     }

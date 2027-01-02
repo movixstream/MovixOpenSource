@@ -1,3 +1,6 @@
+import { Spinner } from '@/components/profile/ui';
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { useLightMode } from '@/context/LightModeContext';
@@ -10,7 +13,7 @@ import { ChristmasThemeToggleIcon } from './christmas/ChristmasIcons';
 import { MovixWordmark } from './brand/MovixWordmark';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
-import { isHiddenOnTv } from '@/routing/registry';
+import { isClosedToAgeLimit, isHiddenOnTv } from '@/routing/registry';
 import { Film, Search, X, Star, Tv2, Users, Clapperboard, Bell, Tv, Lightbulb, Network, List, Radio, Unlock, ChevronDown, ExternalLink, LayoutGrid, Settings, Dices, Sparkles, HelpCircle, Github, CalendarDays, Puzzle, Smartphone, MonitorPlay, Gift } from 'lucide-react';
 import { defaultWrappedYear } from '@/utils/wrappedExperiment';
 import { wrappedHeaderButtonYear } from '@/utils/wrappedPromo';
@@ -33,9 +36,12 @@ import { useIsDesktopNav } from '../hooks/useIsDesktopNav';
 import { APRIL_FOOLS_ADMIN_PATH, isAprilFoolsAdminEnabled } from '../utils/aprilFools';
 import { getOverlayPortalRoot } from '../utils/overlayPortal';
 import { useAgeRestrictedContent } from '../hooks/useAgeRestrictedContent';
+import { rememberSearch } from '../utils/recentSearches';
+import { useAgeUnrestricted } from '../hooks/useAgeUnrestricted';
 import { readLocalStorage } from '../utils/browserStorage';
 import CommunityMenu from './header/CommunityMenu';
 import { AMBIENT_TOGGLE_EVENT, readAmbientActive } from './ambient/ambientOptions';
+import { Input } from '@/components/ui/input';
 
 // Le moteur des effets d'ambiance ne se télécharge qu'une fois ceux-ci activés.
 const AmbientLayer = lazy(() => import('./ambient/AmbientLayer'));
@@ -155,6 +161,7 @@ const Header: React.FC = () => {
 
   // Groupes du mega menu — rangés par intention plutôt que par type de contenu :
   // ce que je cherche à voir / avec qui / ce qui passe maintenant / le reste.
+  const ageUnrestricted = useAgeUnrestricted();
   const exploreGroups: ExploreGroup[] = useMemo(() => [
     {
       // Trouver quoi regarder, du plus dirigé au plus sérendipitaire.
@@ -164,7 +171,7 @@ const Header: React.FC = () => {
         { name: t('nav.collections'), path: '/collections', icon: <Film size={18} />, desc: t('nav.collectionsDesc') },
         { name: t('nav.top10'), path: '/top10', icon: <Star size={18} />, desc: t('nav.top10Desc') },
         // Pas d'icône « 4K » chez lucide : le sigle, dans un cadre de la taille des autres icônes.
-        { name: t('nav.uhd'), path: '/4k', icon: <span aria-hidden="true" className="flex h-[18px] w-[18px] items-center justify-center rounded-[4px] border-[1.5px] border-current text-[7.5px] font-extrabold leading-none tracking-tight">4K</span>, desc: t('nav.uhdDesc') },
+        { name: t('nav.uhd'), path: '/4k', icon: <span aria-hidden="true" className="flex h-[18px] w-[18px] items-center justify-center rounded-[4px] border-[1.5px] border-current text-[7.5px] font-bold leading-none tracking-tight">4K</span>, desc: t('nav.uhdDesc') },
         { name: t('nav.suggestions'), path: '/suggestion', icon: <Sparkles size={18} />, desc: t('nav.suggestionsDesc') },
         { name: t('nav.roulette'), path: '/roulette', icon: <Dices size={18} />, desc: t('roulette.navDesc') },
         { name: t('nav.cinegraph'), path: '/cinegraph', icon: <Network size={18} />, desc: t('nav.cinegraphDesc') },
@@ -211,9 +218,10 @@ const Header: React.FC = () => {
     },
   ]
     // Sur TV, les entrées hors périmètre V1 (CinéGraph, Watch Party) mèneraient
-    // à <NotFound /> : on les retire, puis on écarte les groupes vidés.
-    .map(g => ({ ...g, items: g.items.filter(item => !isHiddenOnTv(item.path)) }))
-    .filter(g => g.items.length > 0), [t, isVip, wrappedEntry]);
+    // à <NotFound /> ; sous une limite d'âge, les pages fermées non plus ne se
+    // proposent pas. On les retire, puis on écarte les groupes vidés.
+    .map(g => ({ ...g, items: g.items.filter(item => !isHiddenOnTv(item.path)).filter(item => ageUnrestricted || !isClosedToAgeLimit(item.path)) }))
+    .filter(g => g.items.length > 0), [t, isVip, wrappedEntry, ageUnrestricted]);
 
   // Auth
   useEffect(() => {
@@ -427,6 +435,7 @@ const Header: React.FC = () => {
   };
 
   const handleSelectAutocomplete = (item: any) => {
+    rememberSearch(headerQuery);
     clearAutocompleteSuggestions();
     setShowAutocomplete(false);
     setHeaderQuery('');
@@ -498,7 +507,7 @@ const Header: React.FC = () => {
                   <MovixWordmark className="h-[30px] w-auto md:h-9" />
                 </span>
               </Link>
-              {wrappedHeaderYear !== null && (
+              {wrappedHeaderYear !== null && ageUnrestricted && (
                 <WrappedHeaderButton year={wrappedHeaderYear} variant="chip" className="-mt-px md:hidden" />
               )}
               </div>
@@ -512,9 +521,9 @@ const Header: React.FC = () => {
                   <Link
                     key={item.path}
                     to={item.path}
-                    className={`flex items-center gap-1.5 px-2 xl:px-3 py-1.5 rounded-lg text-sm transition-all duration-200 max-xl:[&>svg]:hidden ${
+                    className={`flex items-center gap-1.5 px-2 xl:px-3 py-1.5 rounded-[10px] text-sm transition-all duration-200 max-xl:[&>svg]:hidden ${
                       item.isActive
-                        ? 'text-white bg-white/10 font-medium'
+                        ? 'text-white bg-red-600 font-medium'
                         : 'text-gray-400 hover:text-white hover:bg-white/5'
                     }`}
                   >
@@ -564,7 +573,7 @@ const Header: React.FC = () => {
                 </button>
 
                 {/* Wrapped, pendant la campagne : bien en vue, à côté d'Explorer. */}
-                {wrappedHeaderYear !== null && (
+                {wrappedHeaderYear !== null && ageUnrestricted && (
                   <WrappedHeaderButton year={wrappedHeaderYear} variant="pill" className="ml-1.5" />
                 )}
               </nav>
@@ -577,13 +586,13 @@ const Header: React.FC = () => {
                   lui, la largeur minimale du champ écrasait le profil. */}
               <div className="hidden md:block relative min-w-0 w-[14rem] lg:w-[15rem] xl:w-[20rem] 2xl:w-[22rem]">
                 <form onSubmit={handleSearchSubmit} className="relative" data-header-search>
-                  <input
+                  <Input
                     ref={searchInputRef}
                     type="text"
                     value={headerQuery}
                     onChange={handleQueryChange}
                     placeholder={t('header.searchPlaceholder')}
-                    className="w-full py-2 pl-9 pr-3 bg-white/5 text-white rounded-xl border border-white/10 focus:outline-none focus:border-red-500/50 focus:ring-1 focus:ring-red-500/30 focus:bg-white/10 placeholder-gray-500 text-sm transition-all"
+                    className="pl-9 pr-3"
                   />
                   <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
                   {headerQuery && (
@@ -601,7 +610,7 @@ const Header: React.FC = () => {
               {/* Right section */}
               <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
                 {/* Tablette : le bouton Wrapped passe ici (la ligne n'a pas de menu). */}
-                {wrappedHeaderYear !== null && (
+                {wrappedHeaderYear !== null && ageUnrestricted && (
                   <WrappedHeaderButton year={wrappedHeaderYear} variant="pill" className="mr-1 hidden md:inline-flex lg:hidden" />
                 )}
                 {isAprilFoolsAdminVisible && (
@@ -634,7 +643,7 @@ const Header: React.FC = () => {
                   <motion.button
                     type="button"
                     data-halloween-toggle
-                    className="group flex items-center justify-center p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/70 max-[345px]:hidden"
+                    className="group flex items-center justify-center p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white max-[345px]:hidden"
                     whileTap={{ scale: 0.9 }}
                     onClick={() => setHalloweenTheme(!halloween)}
                     aria-label={t('settings.halloweenTheme')}
@@ -650,7 +659,7 @@ const Header: React.FC = () => {
                   <motion.button
                     type="button"
                     data-christmas-toggle
-                    className="group flex items-center justify-center p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 max-[345px]:hidden"
+                    className="group flex items-center justify-center p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white max-[345px]:hidden"
                     whileTap={{ scale: 0.9 }}
                     onClick={() => setChristmasTheme(!christmas)}
                     aria-label={t('settings.christmasTheme')}
@@ -826,13 +835,13 @@ const Header: React.FC = () => {
           >
             <form onSubmit={handleSearchSubmit} className="flex items-center gap-3">
               <div className="flex-1 relative">
-                <input
+                <Input
                   ref={mobileSearchInputRef}
                   type="text"
                   value={headerQuery}
                   onChange={handleQueryChange}
                   placeholder={t('header.searchPlaceholder')}
-                  className="w-full py-3 pl-10 pr-4 bg-white/10 text-white rounded-xl border border-white/15 focus:outline-none focus:border-red-500/50 placeholder-gray-500 text-sm"
+                  className="h-12 pl-10 pr-4"
                 />
                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
               </div>
@@ -853,7 +862,7 @@ const Header: React.FC = () => {
         {showAutocomplete && ageFilteredAutocomplete.length > 0 && (
           <motion.div
             ref={autocompleteRef}
-            className="bg-black border border-white/15 rounded-xl shadow-2xl z-[12000] overflow-hidden"
+            className="bg-gray-800 border border-white/10 rounded-xl shadow-2xl z-[12000] overflow-hidden"
             style={dropdownStyle}
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
@@ -862,9 +871,7 @@ const Header: React.FC = () => {
           >
             <div className="py-2">
               {loadingAutocomplete ? (
-                <div className="flex justify-center items-center py-4">
-                  <div className="w-5 h-5 border-2 border-gray-600 border-t-red-600 rounded-full animate-spin" />
-                </div>
+                <Spinner className="py-4" />
               ) : (
                 <ul>
                   {ageFilteredAutocomplete.map((item: any) => (
@@ -895,7 +902,7 @@ const Header: React.FC = () => {
                                 <span className="mx-1.5">•</span>
                                 <span className="flex items-center">
                                   <Star size={12} className="text-yellow-500 mr-0.5" />
-                                  {item.vote_average.toFixed(1)}
+                                  {formatRating(item.vote_average, i18n.language)}
                                 </span>
                               </>
                             )}

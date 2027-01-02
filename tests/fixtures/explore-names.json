@@ -1,0 +1,18 @@
+{
+  "names": [
+    { "site": ["nav.roulette", "roulette.title"], "tv": ["surprise_title"], "fr": "Au hasard", "en": "Surprise me" },
+    { "site": ["roulette.spinAgain"], "tv": ["surprise_again"], "fr": "Relancer", "en": "Spin again" },
+    { "site": ["nav.wrappedYear"], "tv": ["year_title"], "fr": "Mon année", "en": "My year" },
+    { "site": ["nav.greenlight", "greenlight.title"], "tv": ["requests_title"], "fr": "Demandes", "en": "Requests" },
+    { "site": ["greenlight.myProjects", "greenlight.myProjectsTab"], "tv": ["requests_made"], "fr": "Mes demandes", "en": "My requests" },
+    { "site": ["greenlight.supportedProjects"], "tv": ["requests_voted"], "fr": "Mes votes", "en": "My votes" },
+    { "site": ["greenlight.allStatuses"], "tv": ["requests_any"], "fr": "Tous les statuts", "en": "All statuses" },
+    { "site": ["nav.cinegraph"], "tv": ["cinegraph_title"], "fr": "CinéGraph", "en": "CineGraph" },
+    { "site": ["details.saga.view"], "tv": ["saga_open"], "fr": "Voir la saga", "en": "View the saga" },
+    { "site": ["filter.provider", "roulette.provider"], "tv": ["filter_provider"], "fr": "Plateforme", "en": "Platform" },
+    { "site": ["nav.tvShows"], "tv": ["nav_series"], "fr": "Séries", "en": "TV Shows" },
+    { "site": ["search.serieLabel"], "tv": ["badge_tv"], "fr": "Série", "en": "TV Show" },
+    { "site": ["calendar.newRelease.movie"], "tv": ["calendar_cinema"], "fr": "Sortie cinéma", "en": "In theaters" },
+    { "site": ["calendar.newRelease.movieDigital"], "tv": ["calendar_digital"], "fr": "Sortie numérique", "en": "Digital release" }
+  ]
+}

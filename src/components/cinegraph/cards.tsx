@@ -1,3 +1,5 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import { memo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronUp, Film, Link2, Star, Tv2, User, ZoomIn } from 'lucide-react';
@@ -5,7 +7,8 @@ import { ChevronUp, Film, Link2, Star, Tv2, User, ZoomIn } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { CineMap, EntityType, MapItem, MapZone } from '@/services/cineGraph/types';
 import { reasonChip } from './reasons';
-import { ZONE_META, zoneDescription, zoneTitle } from './zones';
+import { ZONE_META } from './zoneMeta';
+import { zoneDescription, zoneTitle } from './zones';
 
 export type CardState = 'idle' | 'selected' | 'related' | 'dimmed';
 
@@ -115,7 +118,7 @@ export const RootCard = memo(function RootCard({ map, selected, variant, onSelec
           {!!root.rating && root.rating > 0 && (
             <span className="cg-root-rating">
               <Star size={12} fill="currentColor" aria-hidden="true" />
-              {root.rating.toFixed(1)}
+              {formatRating(root.rating, i18n.language)}
             </span>
           )}
         </span>

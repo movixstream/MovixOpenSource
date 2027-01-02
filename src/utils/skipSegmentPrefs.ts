@@ -80,7 +80,7 @@ export interface SkipSegmentSettings {
   deferLoading: boolean;
 }
 
-const STORAGE_KEY = 'playerSkipSegments';
+export const STORAGE_KEY = 'playerSkipSegments';
 
 export const SKIP_PREFS_CHANGE_EVENT = 'movix-skip-prefs-changed';
 
@@ -235,11 +235,18 @@ function emitChange(): void {
   }
 }
 
+/** Reglages lus dans la valeur enregistree ; absente ou illisible : ceux par defaut. */
+export function parseSkipSettings(raw: string | null): SkipSegmentSettings {
+  try {
+    return sanitize(raw ? JSON.parse(raw) : null);
+  } catch {
+    return sanitize(null);
+  }
+}
+
 export function getSkipSettings(): SkipSegmentSettings {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return sanitize(null);
-    return sanitize(JSON.parse(raw));
+    return parseSkipSettings(localStorage.getItem(STORAGE_KEY));
   } catch {
     return sanitize(null);
   }

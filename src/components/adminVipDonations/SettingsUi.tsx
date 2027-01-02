@@ -7,7 +7,7 @@ import { Switch } from '../ui/switch';
 import { parseIntegerInput } from './vipDonationSettingsForm';
 
 // Anneau de focus doré pour tout le panneau (les champs du site sont en rouge).
-export const settingsInputClass = 'focus-visible:ring-amber-400/50';
+export const settingsInputClass = 'focus-visible:ring-white';
 export const invalidInputClass = 'border-red-400/50 bg-red-500/[0.06] hover:bg-red-500/[0.08] focus:bg-red-500/[0.1]';
 
 interface SettingsSectionProps {
@@ -32,7 +32,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
   <section
     id={id}
     aria-labelledby={`${id}-title`}
-    className={cn('scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5', className)}
+    className={cn('scroll-mt-24 rounded-xl border border-white/10 bg-white/[0.03] p-4 sm:p-5', className)}
   >
     <div className="mb-4 flex items-start gap-3">
       <div className="shrink-0 rounded-xl bg-amber-400/10 p-2.5 ring-1 ring-amber-300/20">
@@ -149,7 +149,7 @@ type NoticeTone = 'info' | 'warning' | 'danger';
 const NOTICE_TONES: Record<NoticeTone, { className: string; icon: LucideIcon; iconClassName?: string }> = {
   info: { className: 'border-white/10 bg-white/[0.04] text-white/65', icon: Info, iconClassName: 'text-white opacity-65' },
   warning: { className: 'border-amber-400/30 bg-amber-500/10 text-amber-100', icon: AlertTriangle },
-  danger: { className: 'border-red-400/35 bg-red-500/10 text-red-100', icon: AlertTriangle }
+  danger: { className: 'border-white/10 bg-white/10 text-red-400', icon: AlertTriangle }
 };
 
 export const SettingsNotice: React.FC<{ tone: NoticeTone; children: React.ReactNode; className?: string }> = ({
@@ -263,7 +263,7 @@ export const TestLink: React.FC<TestLinkProps> = ({ href, label, ariaLabel, show
       aria-label={ariaLabel ?? (showLabel ? undefined : label)}
       className={cn(
         'group inline-flex shrink-0 items-center justify-center rounded-lg border border-white/10 text-white/65 transition-colors',
-        'hover:border-white/25 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50',
+        'hover:border-white/25 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
         sizeClassName
       )}
     >

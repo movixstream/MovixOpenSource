@@ -267,7 +267,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ role }) => {
                   backgroundColor="10 10 10"
                   className={`h-full p-5 transition-all ${
                     isActive
-                      ? 'scale-[1.02] shadow-[0_18px_45px_rgba(0,0,0,0.22)]'
+                      ? 'scale-[1.02] shadow-2xl'
                       : 'opacity-90 hover:opacity-100'
                   }`}
                 >

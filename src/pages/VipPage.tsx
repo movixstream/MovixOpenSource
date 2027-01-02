@@ -121,7 +121,7 @@ const VipPage: React.FC = () => {
       <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-4 sm:px-6 sm:pt-8 lg:px-8">
         <Link
           to="/"
-          className="group inline-flex items-center gap-2 rounded text-sm text-white/55 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400/60"
+          className="group inline-flex items-center gap-2 rounded text-sm text-white/55 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           {/* Couleur pleine + opacité sur l'icône : avec une couleur
               translucide, ses deux traits se superposent à la pointe. */}
@@ -139,10 +139,10 @@ const VipPage: React.FC = () => {
             transition={{ duration: 0.45, ease: EASE_OUT }}
             className="lg:col-start-1 lg:row-start-1 lg:pt-2"
           >
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-yellow-400/10 ring-1 ring-inset ring-yellow-400/25">
+            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-yellow-400/10 ring-1 ring-inset ring-yellow-400/25">
               <Heart className="h-6 w-6 fill-yellow-400/20 text-yellow-400" aria-hidden="true" />
             </span>
-            <h1 className="mt-5 text-4xl font-bold tracking-tight text-white sm:text-5xl">
+            <h1 className="mt-5 text-3xl font-bold tracking-tight text-white md:text-5xl">
               {t('vipDonations.donate.heroTitle')}
             </h1>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-white/70 sm:text-lg">
@@ -159,7 +159,7 @@ const VipPage: React.FC = () => {
               )}
               <Link
                 to="/frais"
-                className="rounded text-sm text-white/55 underline decoration-white/20 underline-offset-4 transition-colors hover:text-white hover:decoration-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400/60"
+                className="rounded text-sm text-white/55 underline decoration-white/20 underline-offset-4 transition-colors hover:text-white hover:decoration-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 {t('vipDonations.donate.costsLink')}
               </Link>

@@ -120,9 +120,9 @@ const AboutRadar: React.FC = () => {
       : t('whatIsMovix.radar.summaryNone');
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#141414] p-3 text-sm sm:p-4" aria-label={t('whatIsMovix.radar.label')}>
+    <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-sm sm:p-4" aria-label={t('whatIsMovix.radar.label')}>
       <div className="flex items-center gap-2.5 rounded-xl bg-[#1f1f1f] px-3 py-2.5">
-        <Search className="h-4 w-4 flex-none text-zinc-400" aria-hidden="true" />
+        <Search className="h-4 w-4 flex-none text-gray-400" aria-hidden="true" />
         <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-hidden">
           <AnimatePresence initial={false}>
             <motion.span
@@ -194,7 +194,7 @@ const AboutRadar: React.FC = () => {
                   />
                 )}
               </span>
-              <span className={`truncate transition-colors duration-200 ${EASE_OUT_CLASS} ${view.tone === 'muted' ? 'text-zinc-500' : 'text-white'}`}>
+              <span className={`truncate transition-colors duration-200 ${EASE_OUT_CLASS} ${view.tone === 'muted' ? 'text-gray-500' : 'text-white'}`}>
                 {site.label}
               </span>
               <span
@@ -205,7 +205,7 @@ const AboutRadar: React.FC = () => {
                 <AnimatePresence initial={false}>
                   <motion.span
                     key={view.text}
-                    className={`col-start-1 row-start-1 max-w-full truncate tabular-nums ${view.tone === 'found' ? 'text-emerald-400' : 'text-zinc-500'}`}
+                    className={`col-start-1 row-start-1 max-w-full truncate tabular-nums ${view.tone === 'found' ? 'text-emerald-400' : 'text-gray-500'}`}
                     {...swapMotion(reduce, '60%', 0.22)}
                   >
                     {view.tone === 'searching' ? <span className="animate-pulse-soft">{view.text}</span> : view.text}
@@ -218,7 +218,7 @@ const AboutRadar: React.FC = () => {
       </ul>
 
       <div className="relative mt-3 flex items-center justify-between gap-3 overflow-hidden rounded-xl bg-[#1f1f1f] p-3">
-        <div aria-live="polite" className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] text-zinc-300">
+        <div aria-live="polite" className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] text-gray-300">
           <AnimatePresence initial={false}>
             <motion.span key={summary} className="col-start-1 row-start-1" {...swapMotion(reduce, '40%', 0.22)}>
               {summary}
@@ -227,7 +227,7 @@ const AboutRadar: React.FC = () => {
         </div>
         <Link
           to={`/watch/movie/${film.tmdbId}`}
-          className={`inline-flex h-9 flex-none items-center rounded-full bg-red-600 px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 ${EASE_OUT_CLASS} hover:bg-red-700 active:scale-[0.97]`}
+          className={`inline-flex h-9 flex-none items-center rounded-[14px] bg-red-600 px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 ${EASE_OUT_CLASS} hover:bg-red-700 active:scale-95`}
         >
           {t('whatIsMovix.radar.watch')}
         </Link>

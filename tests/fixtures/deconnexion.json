@@ -1,0 +1,10 @@
+{
+  "logout": [
+    {"name": "Position d'un film : effacée", "key": "progress_1", "value": {"position": 600, "duration": 6000, "timestamp": "2026-12-10T10:00:00Z"}},
+    {"name": "Position d'un épisode : effacée", "key": "progress_tv_3_s1_e1", "value": {"position": 600, "duration": 3000, "timestamp": "2026-12-10T10:00:00Z"}},
+    {"name": "« Reprendre » : effacé", "key": "continueWatching", "value": {"movies": [{"id": 1, "lastAccessed": "2026-12-10T10:00:00Z"}], "tv": []}},
+    {"name": "Ma liste : effacée", "key": "watchlist_movie", "value": [{"id": 1, "type": "movie"}]},
+    {"name": "Films vus : effacés", "key": "watched_movie", "value": [{"id": 1, "type": "movie"}]},
+    {"name": "Épisodes vus : effacés", "key": "watched_episodes_tv_3", "value": {"S1E1": true}}
+  ]
+}

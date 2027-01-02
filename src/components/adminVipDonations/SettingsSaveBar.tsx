@@ -18,7 +18,7 @@ export interface SaveBarState {
   onDiscard: () => void;
 }
 
-const saveButtonClass = 'bg-amber-400 font-semibold text-black shadow-lg shadow-amber-500/20 hover:bg-amber-300 focus-visible:ring-amber-400/60';
+const saveButtonClass = 'bg-amber-400 font-semibold text-black shadow-lg hover:bg-amber-300 focus-visible:ring-white';
 
 const SaveStatus: React.FC<{ isDirty: boolean; errorCount: number }> = ({ isDirty, errorCount }) => {
   const { t } = useTranslation();
@@ -94,7 +94,7 @@ export const SettingsSaveBar: React.FC<SettingsSaveBarProps> = ({
     <div
       ref={barRef}
       className={cn(
-        'flex flex-col gap-4 rounded-2xl border p-4 transition-colors sm:p-5 lg:flex-row lg:items-center lg:justify-between',
+        'flex flex-col gap-4 rounded-xl border p-4 transition-colors sm:p-5 lg:flex-row lg:items-center lg:justify-between',
         isDirty ? 'border-amber-300/30 bg-amber-300/[0.06]' : 'border-white/10 bg-black/20'
       )}
     >
@@ -161,7 +161,7 @@ export const FloatingSaveBar: React.FC<FloatingSaveBarProps> = ({
           <div
             role="region"
             aria-label={t('vipDonations.settings.saveBar.unsaved')}
-            className="pointer-events-auto flex w-full max-w-2xl flex-col gap-3 rounded-2xl border border-amber-300/30 bg-neutral-950/95 px-4 py-3 shadow-[0_18px_45px_rgba(0,0,0,0.55)] backdrop-blur-md sm:flex-row sm:items-center sm:justify-between"
+            className="pointer-events-auto flex w-full max-w-2xl flex-col gap-3 rounded-2xl border border-amber-300/30 bg-gray-950/95 px-4 py-3 shadow-2xl backdrop-blur-md sm:flex-row sm:items-center sm:justify-between"
           >
             <SaveStatus isDirty={isDirty} errorCount={errorCount} />
             <div className="flex gap-2 sm:shrink-0">

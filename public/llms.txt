@@ -1,6 +1,6 @@
 # Movix
 
-> Movix est une plateforme française de streaming multimédia. Elle propose des films, séries, TV en direct, et des fonctionnalités sociales comme les Watch Parties synchronisées. Interface moderne, compatible multi-appareils, avec support navigateur et extensions.
+> Movix est une plateforme française de streaming multimédia. Elle propose des films, séries, TV en direct, et des fonctionnalités sociales comme les WatchParty synchronisées. Interface moderne, compatible multi-appareils, avec support navigateur et extensions.
 
 ## Pages principales
 
@@ -11,7 +11,7 @@
 - [TV en direct](__MOVIX_SITE_URL__/live-tv) : chaînes en direct
 - [Collections](__MOVIX_SITE_URL__/collections) : collections thématiques
 - [Roulette](__MOVIX_SITE_URL__/roulette) : découverte aléatoire
-- [Watch Parties](__MOVIX_SITE_URL__/watchparty/list) : visionnage synchronisé entre amis
+- [WatchParty](__MOVIX_SITE_URL__/watchparty/list) : visionnage synchronisé entre amis
 
 ## Informations
 

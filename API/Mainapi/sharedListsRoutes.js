@@ -548,7 +548,7 @@ router.post('/share', requireAuth, async (req, res) => {
     // Vérifier que le profil appartient bien à l'utilisateur
     const isOwner = await verifyProfileOwnership(userId, userType, profileId);
     if (!isOwner) {
-      return res.status(403).json({ error: 'Ce profil ne vous appartient pas' });
+      return res.status(403).json({ error: "Ce profil ne t'appartient pas" });
     }
 
     // Vérifier que la liste existe dans les données du profil
@@ -647,7 +647,7 @@ router.delete('/share', requireAuth, async (req, res) => {
     // Vérifier que le profil appartient bien à l'utilisateur
     const isOwner = await verifyProfileOwnership(userId, userType, profileId);
     if (!isOwner) {
-      return res.status(403).json({ error: 'Ce profil ne vous appartient pas' });
+      return res.status(403).json({ error: "Ce profil ne t'appartient pas" });
     }
 
     // Récupérer le share_code pour invalider le cache

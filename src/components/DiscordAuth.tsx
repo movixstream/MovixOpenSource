@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
@@ -8,6 +9,7 @@ import {
   persistResolvedSession,
 } from '../utils/accountAuth';
 import { getSessionCreationHeaders } from '../utils/sessionClientId';
+import { storeResetProof } from '../utils/parentalCode';
 
 const sleep = (ms: number) => new Promise(res => setTimeout(res, ms));
 type DiscordAuthWindow = Window & { __discord_verify_done?: boolean };
@@ -44,6 +46,13 @@ const DiscordAuth: React.FC = () => {
 
     const handleAuth = async () => {
       try {
+        if (pendingAction?.type === 'parental-reset' && pendingAction.provider === 'discord') {
+          storeResetProof({ provider: 'discord', access_token: accessToken });
+          clearPendingAuthAction();
+          window.location.replace(pendingAction.returnTo);
+          return;
+        }
+
         if (isLinkAction) {
           const authToken = localStorage.getItem('auth_token');
           if (!authToken) {
@@ -115,7 +124,7 @@ const DiscordAuth: React.FC = () => {
         className="bg-gray-900/70 border border-gray-800 rounded-2xl p-8 max-w-md w-full text-center backdrop-blur-md shadow-2xl"
       >
         <div className="mb-6 flex flex-col items-center">
-          <div className="w-16 h-16 rounded-2xl bg-[#5865F2]/10 border border-[#5865F2]/30 flex items-center justify-center mb-3">
+          <div className="w-16 h-16 rounded-xl bg-[#5865F2]/10 border border-[#5865F2]/30 flex items-center justify-center mb-3">
             <img
               src="https://assets-global.website-files.com/6257adef93867e50d84d30e2/636e0a6a49cf127bf92de1e2_icon_clyde_blurple_RGB.png"
               alt="Discord"
@@ -128,20 +137,12 @@ const DiscordAuth: React.FC = () => {
         </div>
 
         {error ? (
-          <div className="bg-red-500/10 border border-red-500/30 text-red-300 px-4 py-3 rounded-xl">
+          <div className="bg-white/10 border border-white/10 text-red-400 px-4 py-3 rounded-xl">
             {error}
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="flex items-center justify-center">
-              <div className="relative w-12 h-12">
-                <div className="absolute inset-0 rounded-full border-2 border-[#5865F2]/30"></div>
-                <div className="absolute inset-0 rounded-full border-t-2 border-[#5865F2] animate-spin"></div>
-              </div>
-            </div>
-            <div className="text-center text-gray-300 text-sm">
-              {step}
-            </div>
+            <Spinner label={step} className="py-2" />
           </div>
         )}
       </motion.div>

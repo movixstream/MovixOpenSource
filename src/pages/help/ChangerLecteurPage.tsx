@@ -50,7 +50,7 @@ const ChangerLecteurPage: React.FC = () => {
 
   return (
     <TutoLayout
-      icon={<SlidersHorizontal className="w-10 h-10 text-blue-400" />}
+      icon={<SlidersHorizontal className="w-10 h-10 text-red-400" />}
       title={t('help.changerLecteur.title')}
       heroSub={t('help.changerLecteur.heroSub')}
       sections={sections}

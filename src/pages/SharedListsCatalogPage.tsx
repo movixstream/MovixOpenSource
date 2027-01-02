@@ -1,23 +1,27 @@
+import { DETAILS_GRID } from '@/components/details/layout';
+import { EmptyState, Spinner } from '@/components/profile/ui';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
-import { ArrowDownWideNarrow, ArrowLeft, ArrowUpWideNarrow, ArrowUpDown, CalendarClock, ExternalLink, Film, Globe, Heart, Link2, List, RefreshCw, Search, Type } from 'lucide-react';
+import { ArrowDownWideNarrow, ArrowLeft, ArrowUpWideNarrow, CalendarClock, ExternalLink, Film, Globe, Heart, Link2, List, RefreshCw, Search, Type } from 'lucide-react';
 import { toast } from 'sonner';
 import { SquareBackground } from '../components/ui/square-background';
 import AnimatedBorderCard from '../components/ui/animated-border-card';
 import ShinyText from '../components/ui/shiny-text';
 import BlurText from '../components/ui/blur-text';
+import { LoadFailure } from '@/components/LoadFailure';
 import LikeDislikeButton from '../components/LikeDislikeButton';
 import { FavoriteStarIconButton } from '../components/FavoriteStarButton';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Select } from '../components/ui/select';
 import {
   SHARED_LIST_FAVORITES_STORAGE_KEY,
   readSharedListFavorites,
   writeSharedListFavorites,
   type SharedListFavorite,
 } from '../utils/sharedListFavorites';
+import { Input } from '@/components/ui/input';
 
 const API_URL = import.meta.env.VITE_MAIN_API;
 
@@ -57,6 +61,8 @@ const SharedListsCatalogPage: React.FC = () => {
   const navigate = useNavigate();
   const [lists, setLists] = useState<CatalogList[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [shareCodeInput, setShareCodeInput] = useState('');
   const [favoriteLists, setFavoriteLists] = useState<SharedListFavorite[]>(() => readSharedListFavorites());
   const [searchQuery, setSearchQuery] = useState('');
@@ -64,24 +70,24 @@ const SharedListsCatalogPage: React.FC = () => {
 
   useEffect(() => {
     const fetchCatalog = async () => {
+      setLoading(true);
+      setFailed(false);
       try {
         const response = await fetch(`${API_URL}/api/shared-lists/catalog?limit=60`);
-        if (!response.ok) {
-          setLists([]);
-          return;
-        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
-        setLists(Array.isArray(data?.lists) ? data.lists : []);
+        // Une liste vide n'est pas montrée, comme sur les télés.
+        setLists(Array.isArray(data?.lists) ? data.lists.filter((list: CatalogList) => list.itemCount > 0) : []);
       } catch (error) {
         console.error('Erreur chargement catalogue:', error);
-        setLists([]);
+        setFailed(true);
       } finally {
         setLoading(false);
       }
     };
 
     fetchCatalog();
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
@@ -231,7 +237,7 @@ const SharedListsCatalogPage: React.FC = () => {
         viewport={{ once: true, amount: 0.15 }}
         transition={{ duration: 0.28, delay: Math.min(index, 8) * 0.02 }}
       >
-        <AnimatedBorderCard highlightColor="99 102 241" backgroundColor="10 10 10" className="relative p-5 h-full backdrop-blur-sm">
+        <AnimatedBorderCard highlightColor="220 38 38" backgroundColor="10 10 10" className="relative p-5 h-full backdrop-blur-sm">
           <FavoriteStarIconButton
             active={isFavorite}
             activeLabel={t('lists.removeFromFavorites')}
@@ -254,12 +260,12 @@ const SharedListsCatalogPage: React.FC = () => {
                 <div className="flex items-center gap-1.5">
                   <p className="font-semibold text-white truncate">{list.username}</p>
                   {list.isVip && (
-                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold shrink-0">{t('lists.vipBadge')}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold shrink-0">{t('lists.vipBadge')}</span>
                   )}
                 </div>
               </div>
             </div>
-            <span className="text-[10px] px-2 py-1 rounded-full border border-indigo-500/30 text-indigo-300 bg-indigo-500/10">{t('lists.public', 'Public')}</span>
+            <span className="text-[10px] px-2 py-1 rounded-full border border-white/20 text-white/80 bg-white/10">{t('lists.public', 'Public')}</span>
           </div>
 
           <h3 className="text-lg font-bold text-white mb-1 line-clamp-1">{list.listName}</h3>
@@ -267,7 +273,7 @@ const SharedListsCatalogPage: React.FC = () => {
 
           <div className="grid grid-cols-3 gap-2 mb-5">
             {preview.length > 0 ? preview.map((item, idx) => (
-              <div key={`${item.type}-${item.id}-${idx}`} className="aspect-[2/3] rounded-md overflow-hidden bg-white/5 border border-white/10">
+              <div key={`${item.type}-${item.id}-${idx}`} className="aspect-[2/3] rounded-xl overflow-hidden bg-white/5 border border-white/10">
                 {item.poster_path ? (
                   <img
                     src={`https://image.tmdb.org/t/p/w300${item.poster_path}`}
@@ -289,7 +295,7 @@ const SharedListsCatalogPage: React.FC = () => {
             <LikeDislikeButton contentType="shared-list" contentId={list.shareCode} />
           </div>
 
-          <Link to={`/list/${list.shareCode}`} className="inline-flex w-full items-center justify-center gap-2 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 transition-colors text-white font-medium">
+          <Link to={`/list/${list.shareCode}`} className="inline-flex w-full items-center justify-center gap-2 py-2.5 rounded-[14px] bg-red-600 hover:bg-red-700 transition-colors text-white font-medium">
             {t('lists.viewList')}
             <ExternalLink className="w-4 h-4" />
           </Link>
@@ -299,19 +305,19 @@ const SharedListsCatalogPage: React.FC = () => {
   };
 
   return (
-    <SquareBackground squareSize={48} borderColor="rgba(99, 102, 241, 0.12)" mode="combined" className="min-h-screen bg-black text-white">
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10">
+    <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.12)" mode="combined" className="min-h-screen bg-black text-white">
+      <div className={`${DETAILS_GRID} py-8 sm:py-12 relative z-10`}>
         <Link to="/" className="inline-flex items-center text-white/50 hover:text-white transition-colors mb-8 group/icon">
           <ArrowLeft className="w-5 h-5 mr-2 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
           {t('common.backToHome')}
         </Link>
 
         <div className="max-w-4xl mx-auto text-center mb-14">
-          <div className="inline-flex items-center justify-center p-3 bg-indigo-500/10 rounded-full mb-4 ring-1 ring-indigo-500/50">
-            <Globe className="w-8 h-8 text-indigo-500" />
+          <div className="inline-flex items-center justify-center p-3 bg-white/10 rounded-full mb-4 ring-1 ring-white/20">
+            <Globe className="w-8 h-8 text-red-500" />
           </div>
-          <h1 className="text-4xl md:text-6xl font-black tracking-tight mb-4 pb-4">
-            <ShinyText text={t('lists.sharedListsCatalog')} speed={3} color="#ffffff" shineColor="#6366f1" className="block py-2 leading-tight" />
+          <h1 className="text-3xl font-bold tracking-tight mb-4 pb-4">
+            <ShinyText text={t('lists.sharedListsCatalog')} speed={3} color="#ffffff" shineColor="#ef4444" className="block py-2 leading-tight" />
           </h1>
           <BlurText
             text={t('lists.discoverSharedLists')}
@@ -320,20 +326,20 @@ const SharedListsCatalogPage: React.FC = () => {
           />
 
           <div className="mt-7 max-w-xl mx-auto">
-            <AnimatedBorderCard highlightColor="99 102 241" backgroundColor="10 10 10" className="p-4 backdrop-blur-sm">
+            <AnimatedBorderCard highlightColor="220 38 38" backgroundColor="10 10 10" className="p-4 backdrop-blur-sm">
               <form onSubmit={openByCode} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 <div className="relative flex-1">
                   <Link2 className="w-4 h-4 text-white opacity-40 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
+                  <Input
                     value={shareCodeInput}
                     onChange={(e) => setShareCodeInput(e.target.value)}
                     placeholder={t('lists.enterShareCode')}
-                    className="w-full bg-black/60 border border-white/15 focus:border-indigo-500/60 outline-none text-white rounded-lg py-2.5 pl-9 pr-3 text-sm"
+                    className="pl-9 pr-3"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 transition-colors text-white font-medium"
+                  className="inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-[14px] bg-red-600 hover:bg-red-700 transition-colors text-white font-medium"
                 >
                   {t('lists.viewList')}
                   <ExternalLink className="w-4 h-4" />
@@ -343,45 +349,38 @@ const SharedListsCatalogPage: React.FC = () => {
           </div>
 
           <div className="mt-5 max-w-5xl mx-auto">
-            <AnimatedBorderCard highlightColor="99 102 241" backgroundColor="10 10 10" className="p-4 sm:p-5 backdrop-blur-sm">
+            <AnimatedBorderCard highlightColor="220 38 38" backgroundColor="10 10 10" className="p-4 sm:p-5 backdrop-blur-sm">
               <div className="flex flex-col xl:flex-row gap-4 xl:items-center xl:justify-between">
                 <div className="flex-1">
                   <div className="relative">
           <Search className="w-4 h-4 text-white opacity-[0.35] absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
+                    <Input
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder={t('lists.searchListsPlaceholder')}
-                      className="w-full bg-black/60 border border-white/15 focus:border-indigo-500/60 outline-none text-white rounded-lg py-2.5 pl-9 pr-3 text-sm"
+                      className="pl-9 pr-3"
                     />
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 sm:gap-3">
-                  <Select value={sortBy} onValueChange={(value) => setSortBy(value as SharedListSort)}>
-                    <SelectTrigger className="min-w-[220px] bg-black/60 border-white/15 hover:border-white/20 focus:ring-indigo-500/50">
-                      <div className="flex items-center gap-2 min-w-0">
-          <ArrowUpDown className="w-4 h-4 text-white opacity-[0.35] shrink-0" />
-                        <SelectValue placeholder={sortOptions.find((option) => option.key === sortBy)?.label || t('lists.sortRecent')} />
-                      </div>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {sortOptions.map((option) => (
-                        <SelectItem key={option.key} value={option.key}>
-                          <div className="flex items-center gap-2">
-                            <option.icon className="h-4 w-4 text-indigo-300" />
-                            {option.label}
-                          </div>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Select
+                    value={sortBy}
+                    onChange={(value) => setSortBy(value as SharedListSort)}
+                    className="min-w-[220px]"
+                    placeholder={t('lists.sortRecent')}
+                    options={sortOptions.map((option) => ({
+                      value: option.key,
+                      label: option.label,
+                      icon: <option.icon className="h-4 w-4 flex-none opacity-80" />,
+                    }))}
+                  />
 
                   {(searchQuery || sortBy !== 'recent') && (
                     <button
                       type="button"
                       onClick={clearDiscoveryFilters}
-                      className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white/70 transition-colors hover:border-white/20 hover:text-white"
+                      className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[14px] border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white/70 transition-colors hover:border-white/20 hover:text-white"
                     >
                       {t('common.reset')}
                     </button>
@@ -393,31 +392,17 @@ const SharedListsCatalogPage: React.FC = () => {
         </div>
 
         {loading ? (
-          <div className="flex justify-center py-16">
-            <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-indigo-500" />
-          </div>
+          <Spinner />
+        ) : failed ? (
+          <LoadFailure title={t('lists.unreachable')} onRetry={() => setAttempt((n) => n + 1)} />
         ) : lists.length === 0 ? (
-          <div className="max-w-2xl mx-auto">
-            <AnimatedBorderCard highlightColor="99 102 241" backgroundColor="10 10 10" className="p-10 text-center backdrop-blur-sm">
-              <List className="w-14 h-14 text-indigo-500 opacity-40 mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-white mb-2">{t('lists.noPublicLists')}</h2>
-              <p className="text-white/50">{t('lists.catalogListsAppearHere')}</p>
-            </AnimatedBorderCard>
-          </div>
+          <EmptyState icon={<List />} title={t('lists.noPublicLists')} description={t('lists.catalogListsAppearHere')} />
         ) : filteredAndSortedLists.length === 0 ? (
-          <div className="max-w-2xl mx-auto">
-            <AnimatedBorderCard highlightColor="99 102 241" backgroundColor="10 10 10" className="p-10 text-center backdrop-blur-sm">
-              <Search className="w-14 h-14 text-indigo-500 opacity-40 mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-white mb-2">{t('lists.noFilteredResults')}</h2>
-              <button
-                type="button"
-                onClick={clearDiscoveryFilters}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 font-medium text-white transition-colors hover:bg-indigo-700"
-              >
-                {t('common.reset')}
-              </button>
-            </AnimatedBorderCard>
-          </div>
+          <EmptyState
+            icon={<Search />}
+            title={t('lists.noFilteredResults')}
+            action={{ label: t('common.reset'), onClick: clearDiscoveryFilters }}
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
             {filteredAndSortedLists.map((list, index) => renderListCard(list, index))}

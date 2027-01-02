@@ -50,23 +50,17 @@ function playerFixture({ setTimeout = noop } = {}) {
   const guard = createHlsAutoFallbackGuard(2);
   guard.syncActiveSource(src, owner);
   const window = { dispatchEvent: event => changes.push(event.detail) };
-  const nexusHlsSources = [{ url: src }, { url: nextSrc }];
-  const tryNextNexusHlsSource = sourceFunction('src/components/HLSPlayer.tsx', 'tryNextNexusHlsSource', {
-    useCallback: callback => callback, src, nexusHlsSources, currentNexusHlsIndex: 0,
-    setCurrentNexusHlsIndex: noop, showOsd: noop, t: key => key,
-    window, console: silentConsole,
-  });
   const handleHlsError = sourceFunction('src/components/HLSPlayer.tsx', 'handleHlsError', {
-    src, videoRef: { current: video }, setCurrentTime: noop,
-    darkinoSources: [], currentDarkiIndex: 0, nexusHlsSources, currentNexusHlsIndex: 0,
-    nexusFileSources: [], purstreamSources: [], omegaSources: [], coflixSources: [],
-    tryNextNexusHlsSource, setTimeout: noop, console: silentConsole,
+    src, videoRef: { current: video }, resolvedAutoFallbackGuard: guard,
+    fallbackSources: [{ type: 'nexus_hls', url: src }, { type: 'nexus_hls', url: nextSrc }],
+    nextFallbackSource: (sources, hasFailed) => sources.find(({ url }) => !hasFailed(url)) ?? null,
+    onError: noop, playerNotice: noop, t: key => key,
+    window, CustomEvent, setTimeout: noop, seekVideoSafely: noop,
   });
   const requestHlsFallback = sourceFunction('src/components/HLSPlayer.tsx', 'requestHlsFallback', {
     useCallback: callback => callback, src, resolvedAutoFallbackGuard: guard,
     playerAutoFallbackOwnerRef: { current: owner }, handleHlsErrorRef: { current: handleHlsError },
-    setIsLoading: noop, setIsBuffering: noop, setHasFatalPlaybackError: noop,
-    onShowSourcesRef: { current: noop },
+    openSourcesMenu: noop,
   });
   class Hls extends EventEmitter {
     static Events = new Proxy({}, { get: (_, name) => name });
@@ -125,7 +119,7 @@ test('un init .woff sans réponse change de serveur après trois erreurs non fat
     assert.equal(fixture.changes.length, 0, 'deux tentatives restent disponibles');
     fixture.fail(networkFailure());
     assert.deepEqual(fixture.changes, [{
-      type: 'nexus_hls', id: 'nexus_hls_1', url: nextSrc,
+      type: 'nexus_hls', id: 'nexus_hls_auto', url: nextSrc,
       origin: 'auto-fallback', fromSrc: src,
     }]);
     assert.equal(fixture.hls.starts, 0, 'le lecteur laisse HLS gérer les retries');
@@ -272,7 +266,7 @@ test('les poussées de HLS et leurs événements playing ne font plus tourner la
     assert.equal(fixture.hls.stops, 0);
     assert.equal(fixture.hls.starts, 1);
     assert.deepEqual(fixture.changes, [{
-      type: 'nexus_hls', id: 'nexus_hls_1', url: nextSrc,
+      type: 'nexus_hls', id: 'nexus_hls_auto', url: nextSrc,
       origin: 'auto-fallback', fromSrc: src,
     }]);
     assert.equal(fixture.intervals.size, 0, 'la surveillance s’arrête avec le repli');
@@ -456,7 +450,7 @@ test('pause pendant que hls.js replace le média rattaché : la position 0 de Ch
 });
 
 test('pendant que hls.js rattache le média, le lecteur donne la position où il reprend', () => {
-  const playheadPosition = sourceFunction('src/components/HLSPlayer.tsx', 'playheadPosition', {
+  const playheadPosition = sourceFunction('src/utils/playheadPosition.ts', 'playheadPosition', {
     HTMLMediaElement: { HAVE_CURRENT_DATA: 2 },
   });
   assert.equal(playheadPosition({ currentTime: 0, readyState: 0 }, 40), 40, 'média vide : pas de retour à 0 pour le salon');
@@ -530,4 +524,15 @@ test('une source illisible jusqu’au bout change de serveur au lieu de faire d�
     assert.equal(fixture.video.currentTime, 6172, 'dix sauts au plus');
     assert.equal(fixture.changes.length, 1);
   } finally { fixture.cleanup(); }
+});
+
+test('plus aucune source : le menu des sources s’ouvre quand la page ne gère pas l’erreur', () => {
+  const opened = [];
+  const run = onError => sourceFunction('src/components/HLSPlayer.tsx', 'handleHlsError', {
+    fallbackSources: [], nextFallbackSource: () => null, resolvedAutoFallbackGuard: {},
+    onError, openSourcesMenu: () => opened.push('menu'),
+  })();
+  assert.equal(run(undefined), false);
+  assert.equal(run(() => opened.push('page')), false);
+  assert.deepEqual(opened, ['menu', 'page']);
 });

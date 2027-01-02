@@ -11,9 +11,9 @@ import { Button } from '../../components/ui/button';
 import { getVipHeaders } from '../../utils/vipUtils';
 import BlurText from '../../components/ui/blur-text';
 import ShinyText from '../../components/ui/shiny-text';
-import AnimatedBorderCard from '../../components/ui/animated-border-card';
 import { SquareBackground } from '../../components/ui/square-background';
 import { getTmdbLanguage } from '../../i18n';
+import { Input } from '@/components/ui/input';
 
 interface TmdbResult {
     id: number;
@@ -477,7 +477,7 @@ const SubmitLinkPage: React.FC = () => {
     const statusColors: Record<string, string> = {
         pending: 'bg-yellow-500/20 text-yellow-400',
         approved: 'bg-green-500/20 text-green-400',
-        rejected: 'bg-red-500/20 text-red-400',
+        rejected: 'bg-white/10 text-red-400',
     };
     const statusLabels: Record<string, string> = {
         pending: t('greenlight.pendingStatus'),
@@ -486,7 +486,7 @@ const SubmitLinkPage: React.FC = () => {
     };
 
     return (
-        <SquareBackground squareSize={48} borderColor="rgba(34, 197, 94, 0.10)" className="min-h-screen bg-black text-white">
+        <SquareBackground squareSize={48} borderColor="rgba(220, 38, 38, 0.10)" className="min-h-screen bg-black text-white">
             <div ref={topRef} />
             <div className="max-w-3xl mx-auto px-4 py-8 sm:py-12">
                 {/* Header */}
@@ -494,7 +494,7 @@ const SubmitLinkPage: React.FC = () => {
                     <div className="flex items-center gap-3 mb-4">
                         <Link to="/wishboard">
                             <Button variant="ghost" size="sm" className="text-white/60 hover:text-white group/icon">
-                                <ArrowLeft className="w-4 h-4 mr-1 text-white opacity-60 group-hover/icon:opacity-100 transition-[color,opacity] duration-200" /> Greenlight
+                                <ArrowLeft className="w-4 h-4 mr-1 text-white opacity-60 group-hover/icon:opacity-100 transition-[color,opacity] duration-200" /> {t('greenlight.title')}
                             </Button>
                         </Link>
                     </div>
@@ -503,7 +503,7 @@ const SubmitLinkPage: React.FC = () => {
                         text={t('greenlight.submitLinkTitle')}
                         delay={50}
                         animateBy="words"
-                        className="text-3xl sm:text-4xl font-black tracking-tight text-center"
+                        className="text-3xl font-bold tracking-tight justify-center text-center"
                     />
 
                     <p className="text-center text-white/50 mt-2 max-w-lg mx-auto">
@@ -516,34 +516,34 @@ const SubmitLinkPage: React.FC = () => {
                             href="https://uqload.vc/"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center gap-3 p-3 rounded-xl bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border border-emerald-500/20 hover:border-emerald-500/40 transition-all group"
+                            className="flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/10 hover:border-red-500/40 transition-all group"
                         >
-                            <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-emerald-500/20 flex items-center justify-center">
-                                <Sparkles className="w-5 h-5 text-emerald-400" />
+                            <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center">
+                                <Sparkles className="w-5 h-5 text-red-400" />
                             </div>
                             <div className="flex-1 min-w-0">
-                                <p className="text-sm font-semibold text-emerald-400">
-                                    <ShinyText text={t('greenlight.uqloadTip')} speed={3} color="#34d399" shineColor="#6ee7b7" className="inline-block" />
+                                <p className="text-sm font-semibold text-red-400">
+                                    <ShinyText text={t('greenlight.uqloadTip')} speed={3} color="#ef4444" shineColor="#ffffff" className="inline-block" />
                                 </p>
                                 <p className="text-xs text-white/40 mt-0.5">
                                     {t('greenlight.uqloadDesc')}
                                 </p>
                             </div>
-                            <ExternalLink className="w-4 h-4 text-white opacity-30 group-hover:text-emerald-400 group-hover:opacity-100 transition-all flex-shrink-0" />
+                            <ExternalLink className="w-4 h-4 text-white opacity-30 group-hover:text-red-400 group-hover:opacity-100 transition-all flex-shrink-0" />
                         </a>
                     </div>
 
                     {/* Limits badge */}
                     {limitStatus && (
                         <div className="flex flex-wrap justify-center gap-3 mt-4">
-                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${limitStatus.movies.remaining > 0 ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'}`}>
+                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${limitStatus.movies.remaining > 0 ? 'bg-white/10 text-white/80 border border-white/10' : 'bg-white/10 text-red-400 border border-white/10'}`}>
                                 <Film className="w-3 h-3" />
                                 {limitStatus.movies.remaining > 0
                                     ? t('greenlight.moviesRemaining', { remaining: limitStatus.movies.remaining, limit: limitStatus.movies.limit })
                                     : t('greenlight.moviesLimitReached')
                                 }
                             </span>
-                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${limitStatus.series.remaining > 0 ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'}`}>
+                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${limitStatus.series.remaining > 0 ? 'bg-white/10 text-white/80 border border-white/10' : 'bg-white/10 text-red-400 border border-white/10'}`}>
                                 <Tv className="w-3 h-3" />
                                 {limitStatus.series.remaining > 0
                                     ? t('greenlight.seriesRemaining', { remaining: limitStatus.series.remaining, limit: limitStatus.series.limit })
@@ -603,7 +603,7 @@ const SubmitLinkPage: React.FC = () => {
                                                     <p className="text-xs text-white/70 truncate">
                                                         {sub._title || `TMDB #${sub.tmdb_id}`}
                                                         {sub.media_type === 'tv' && sub.season_number != null && (
-                                                            <span className="text-white/40 ml-1">S{sub.season_number}{sub.episode_number != null ? `E${sub.episode_number}` : ''}</span>
+                                                            <span className="text-white/40 ml-1">{sub.episode_number != null ? t('watch.seasonEpisodeShort', { season: sub.season_number, episode: sub.episode_number }) : `S${sub.season_number}`}</span>
                                                         )}
                                                     </p>
                                                     <p className="text-xs text-white/40 truncate">{sub.url}</p>
@@ -696,8 +696,8 @@ const SubmitLinkPage: React.FC = () => {
                                                                 setEpisodes([]);
                                                                 fetchEpisodes(selectedContent!.id, s.season_number);
                                                             }}
-                                                            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${selectedSeason === s.season_number
-                                                                ? 'bg-green-500 text-white'
+                                                            className={`px-4 py-2 rounded-[14px] text-sm font-medium transition-all ${selectedSeason === s.season_number
+                                                                ? 'bg-red-600 text-white'
                                                                 : 'bg-white/5 text-white/60 hover:bg-white/10 border border-white/10'
                                                                 }`}
                                                         >
@@ -711,7 +711,7 @@ const SubmitLinkPage: React.FC = () => {
                                             {selectedSeason !== null && (
                                                 <div className="mb-6">
                                                     <div className="flex items-center justify-between mb-2">
-                                                        <label className="text-sm text-white/60">{t('greenlight.episodesLabel')} <span className="text-green-400">({t('greenlight.episodesSelected', { count: selectedEpisodes.size })})</span></label>
+                                                        <label className="text-sm text-white/60">{t('greenlight.episodesLabel')} <span className="text-red-400">({t('greenlight.episodesSelected', { count: selectedEpisodes.size })})</span></label>
                                                         {episodes.length > 0 && (
                                                             <button
                                                                 onClick={() => {
@@ -721,7 +721,7 @@ const SubmitLinkPage: React.FC = () => {
                                                                         setSelectedEpisodes(new Set(episodes.map(e => e.episode_number)));
                                                                     }
                                                                 }}
-                                                                className="text-xs text-green-400 hover:text-green-300 transition-colors"
+                                                                className="text-xs text-red-400 hover:text-red-300 transition-colors"
                                                             >
                                                                 {selectedEpisodes.size === episodes.length ? t('greenlight.deselectAll') : t('greenlight.selectAll')}
                                                             </button>
@@ -729,7 +729,7 @@ const SubmitLinkPage: React.FC = () => {
                                                     </div>
                                                     {loadingEpisodes ? (
                                                         <div className="flex justify-center py-4">
-                                                            <Loader2 className="w-5 h-5 animate-spin text-green-400" />
+                                                            <Loader2 className="w-5 h-5 animate-spin text-red-400" />
                                                         </div>
                                                     ) : (
                                                         <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-48 overflow-y-auto" data-lenis-prevent>
@@ -745,8 +745,8 @@ const SubmitLinkPage: React.FC = () => {
                                                                         });
                                                                     }}
                                                                     title={ep.name}
-                                                                    className={`px-3 py-2 rounded-lg text-sm font-medium transition-all ${selectedEpisodes.has(ep.episode_number)
-                                                                        ? 'bg-green-500 text-white'
+                                                                    className={`px-3 py-2 rounded-[14px] text-sm font-medium transition-all ${selectedEpisodes.has(ep.episode_number)
+                                                                        ? 'bg-red-600 text-white'
                                                                         : 'bg-white/5 text-white/60 hover:bg-white/10 border border-white/10'
                                                                         }`}
                                                                 >
@@ -765,7 +765,7 @@ const SubmitLinkPage: React.FC = () => {
                                                 <Button
                                                     disabled={selectedSeason === null || selectedEpisodes.size === 0}
                                                     onClick={() => navigateStep(4)}
-                                                    className="bg-green-600 hover:bg-green-700 disabled:opacity-30"
+                                                    className="bg-red-600 hover:bg-red-700 disabled:opacity-30"
                                                 >
                                                     {t('greenlight.nextEpisodes', { count: selectedEpisodes.size })} <ArrowRight className="w-4 h-4 ml-1" />
                                                 </Button>
@@ -813,14 +813,14 @@ const SubmitLinkPage: React.FC = () => {
                                             <h2 className="text-xl font-bold">{contentTitle}</h2>
                                             <p className="text-white/40 text-sm">
                                                 {contentYear}
-                                                <span className="ml-2 text-green-400 font-medium">• S{selectedSeason} — {selectedEpisodes.size} épisode{selectedEpisodes.size > 1 ? 's' : ''}</span>
+                                                <span className="ml-2 text-red-400 font-medium">• S{selectedSeason} — {selectedEpisodes.size} épisode{selectedEpisodes.size > 1 ? 's' : ''}</span>
                                             </p>
                                         </div>
                                     </div>
 
                                     <div className="flex items-center justify-between mb-4">
                                         <h3 className="text-lg font-semibold flex items-center gap-2">
-                                            <LinkIcon className="w-5 h-5 text-green-400" />
+                                            <LinkIcon className="w-5 h-5 text-red-400" />
                                             {t('greenlight.oneLinkPerEpisode')}
                                         </h3>
                                         <div className="flex items-center bg-white/5 rounded-lg p-0.5 border border-white/10">
@@ -838,11 +838,11 @@ const SubmitLinkPage: React.FC = () => {
                                                 }}
                                                 className={`group/icon flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
                                                     linkInputMode === 'individual'
-                                                        ? 'bg-green-500/20 text-green-400'
+                                                        ? 'bg-red-600 text-white'
                                                         : 'text-white/40 hover:text-white/60'
                                                 }`}
                                             >
-                                                <List className={`w-3.5 h-3.5 transition-[color,opacity] ${(linkInputMode === 'individual' ? "text-green-400 opacity-100" : "text-white opacity-40 group-hover/icon:opacity-60")}`} />
+                                                <List className={`w-3.5 h-3.5 transition-[color,opacity] ${(linkInputMode === 'individual' ? "text-white opacity-100" : "text-white opacity-40 group-hover/icon:opacity-60")}`} />
                                                 {t('greenlight.detailedMode')}
                                             </button>
                                             <button
@@ -855,11 +855,11 @@ const SubmitLinkPage: React.FC = () => {
                                                 }}
                                                 className={`group/icon flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
                                                     linkInputMode === 'textarea'
-                                                        ? 'bg-green-500/20 text-green-400'
+                                                        ? 'bg-red-600 text-white'
                                                         : 'text-white/40 hover:text-white/60'
                                                 }`}
                                             >
-                                                <AlignLeft className={`w-3.5 h-3.5 transition-[color,opacity] ${(linkInputMode === 'textarea' ? "text-green-400 opacity-100" : "text-white opacity-40 group-hover/icon:opacity-60")}`} />
+                                                <AlignLeft className={`w-3.5 h-3.5 transition-[color,opacity] ${(linkInputMode === 'textarea' ? "text-white opacity-100" : "text-white opacity-40 group-hover/icon:opacity-60")}`} />
                                                 {t('greenlight.textMode')}
                                             </button>
                                         </div>
@@ -873,17 +873,16 @@ const SubmitLinkPage: React.FC = () => {
                                                     const epName = episodes.find(e => e.episode_number === epNum)?.name;
                                                     return (
                                                         <div key={epNum} className="flex items-center gap-2">
-                                                            <span className="text-xs font-bold text-green-400 w-10 flex-shrink-0 text-right">E{epNum}</span>
+                                                            <span className="text-xs font-bold text-red-400 w-10 flex-shrink-0 text-right">E{epNum}</span>
                                                             <div className="flex-1 relative">
-                                                                <input
+                                                                <Input
                                                                     type="url"
                                                                     value={episodeUrls[epNum] || ''}
                                                                     onChange={(e) => setEpisodeUrls(prev => ({ ...prev, [epNum]: e.target.value }))}
                                                                     placeholder={epName ? t('greenlight.linkForEpisode', { name: epName }) : t('greenlight.linkEpisodeNum', { num: epNum })}
-                                                                    className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white placeholder:text-white/20 focus:outline-none focus:ring-1 focus:ring-green-500/50 focus:border-green-500/50"
                                                                 />
                                                                 {(episodeUrls[epNum] || '').toLowerCase().includes('uqload.') && (
-                                                                    <Sparkles className="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-emerald-400" />
+                                                                    <Sparkles className="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-green-400" />
                                                                 )}
                                                             </div>
                                                         </div>
@@ -894,11 +893,10 @@ const SubmitLinkPage: React.FC = () => {
                                             {/* Paste same URL for all button */}
                                             <div className="flex items-center gap-2 mb-4">
                                                 <div className="flex-1 relative">
-                                                    <input
+                                                    <Input
                                                         type="url"
                                                         id="bulk-url-input"
                                                         placeholder={t('greenlight.pasteForAll')}
-                                                        className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-xs text-white placeholder:text-white/25 focus:outline-none focus:ring-1 focus:ring-green-500/50"
                                                         onKeyDown={(e) => {
                                                             if (e.key === 'Enter') {
                                                                 const val = (e.target as HTMLInputElement).value.trim();
@@ -937,14 +935,14 @@ const SubmitLinkPage: React.FC = () => {
                                             <p className="text-xs text-white/40 mb-2">
                                                 {t('greenlight.textAreaHint', { first: Array.from(selectedEpisodes).sort((a, b) => a - b)[0], second: Array.from(selectedEpisodes).sort((a, b) => a - b)[1] || '...' })}
                                             </p>
-                                            <div className="relative mb-4 overflow-hidden rounded-lg border border-white/10 bg-white/5 focus-within:ring-1 focus-within:ring-green-500/50 focus-within:border-green-500/50">
+                                            <div className="relative mb-4 overflow-hidden rounded-lg border border-white/10 bg-white/5 focus-within:ring-2 focus-within:ring-white">
                                                 <div
                                                     className="absolute left-0 top-0 w-8 flex flex-col pt-[9px] text-right pr-1 pointer-events-none select-none"
                                                     style={{ lineHeight: '1.625rem', transform: `translateY(-${(() => { const ta = document.getElementById('bulk-textarea'); return ta ? ta.scrollTop : 0; })()}px)` }}
                                                     id="bulk-textarea-labels"
                                                 >
                                                     {Array.from(selectedEpisodes).sort((a, b) => a - b).map((ep) => (
-                                                        <span key={ep} className="text-[10px] font-bold text-green-400/60">E{ep}</span>
+                                                        <span key={ep} className="text-[10px] font-bold text-red-400/60">E{ep}</span>
                                                     ))}
                                                 </div>
                                                 <textarea
@@ -977,12 +975,12 @@ const SubmitLinkPage: React.FC = () => {
                                     {/* Source name (optional) */}
                                     <div className="mb-4">
                                         <label className="text-sm text-white/60 mb-1.5 block">{t('greenlight.sourceNameOptional')}</label>
-                                        <input
+                                        <Input
                                             type="text"
                                             value={sourceName}
                                             onChange={(e) => setSourceName(e.target.value)}
                                             placeholder={t('greenlight.sourceNamePlaceholder')}
-                                            className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-green-500/50 focus:border-green-500/50"
+                                            className="h-12 px-4"
                                         />
                                     </div>
 
@@ -997,7 +995,7 @@ const SubmitLinkPage: React.FC = () => {
                                         <motion.p
                                             initial={{ opacity: 0, y: -5 }}
                                             animate={{ opacity: 1, y: 0 }}
-                                            className="text-xs text-emerald-400 mb-4 flex items-center gap-1"
+                                            className="text-xs text-green-400 mb-4 flex items-center gap-1"
                                         >
                                             <Sparkles className="w-3 h-3" /> {t('greenlight.uqloadDetected')}
                                         </motion.p>
@@ -1008,7 +1006,7 @@ const SubmitLinkPage: React.FC = () => {
                                         <motion.div
                                             initial={{ opacity: 0, y: -5 }}
                                             animate={{ opacity: 1, y: 0 }}
-                                            className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-400 flex items-center gap-2"
+                                            className="mb-4 p-3 rounded-xl bg-white/10 border border-white/10 text-sm text-red-400 flex items-center gap-2"
                                         >
                                             <AlertCircle className="w-4 h-4 flex-shrink-0" />
                                             {error}
@@ -1023,7 +1021,7 @@ const SubmitLinkPage: React.FC = () => {
                                         <Button
                                             disabled={Object.keys(episodeUrls).length < selectedEpisodes.size || Object.values(episodeUrls).some(u => !u.trim()) || submitting}
                                             onClick={handleSubmit}
-                                            className="bg-green-600 hover:bg-green-700 disabled:opacity-30"
+                                            className="bg-red-600 hover:bg-red-700 disabled:opacity-30"
                                         >
                                             {submitting ? (
                                                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -1045,57 +1043,23 @@ const SubmitLinkPage: React.FC = () => {
                             {/* Content type toggle */}
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-xs text-white/40 mr-1">{t('greenlight.typeFilter')}</span>
-                                {/* Films */}
-                                {contentType === 'movie' ? (
-                                    <motion.div layout whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => { setContentType('movie'); setSearchQuery(''); setSearchResults([]); setWishboardRequests([]); setWishboardSearch(''); }} className="cursor-pointer">
-                                        <AnimatedBorderCard highlightColor="34 197 94" backgroundColor="20 20 20" className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-bold text-white rounded-lg">
-                                            <Film className="h-4 w-4" /> {t('greenlight.films')}
-                                        </AnimatedBorderCard>
-                                    </motion.div>
-                                ) : (
-                                    <motion.button layout whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => { setContentType('movie'); setSearchQuery(''); setSearchResults([]); setWishboardRequests([]); setWishboardSearch(''); }} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200 bg-white/10 text-white/70 hover:bg-white/20 hover:text-white group/icon">
-                                        <Film className="h-4 w-4 text-white opacity-70 group-hover/icon:opacity-100 transition-[color,opacity]" /> {t('greenlight.films')}
-                                    </motion.button>
-                                )}
-                                {/* Séries */}
-                                {contentType === 'tv' ? (
-                                    <motion.div layout whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => { setContentType('tv'); setSearchQuery(''); setSearchResults([]); setWishboardRequests([]); setWishboardSearch(''); }} className="cursor-pointer">
-                                        <AnimatedBorderCard highlightColor="34 197 94" backgroundColor="20 20 20" className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-bold text-white rounded-lg">
-                                            <Tv className="h-4 w-4" /> {t('greenlight.tvSeries')}
-                                        </AnimatedBorderCard>
-                                    </motion.div>
-                                ) : (
-                                    <motion.button layout whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => { setContentType('tv'); setSearchQuery(''); setSearchResults([]); setWishboardRequests([]); setWishboardSearch(''); }} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200 bg-white/10 text-white/70 hover:bg-white/20 hover:text-white group/icon">
-                                        <Tv className="h-4 w-4 text-white opacity-70 group-hover/icon:opacity-100 transition-[color,opacity]" /> {t('greenlight.tvSeries')}
-                                    </motion.button>
-                                )}
+                                <Button size="sm" variant={contentType === 'movie' ? 'default' : 'secondary'} aria-pressed={contentType === 'movie'} className="gap-1.5 text-sm" onClick={() => { setContentType('movie'); setSearchQuery(''); setSearchResults([]); setWishboardRequests([]); setWishboardSearch(''); }}>
+                                    <Film className="h-4 w-4" aria-hidden="true" /> {t('greenlight.films')}
+                                </Button>
+                                <Button size="sm" variant={contentType === 'tv' ? 'default' : 'secondary'} aria-pressed={contentType === 'tv'} className="gap-1.5 text-sm" onClick={() => { setContentType('tv'); setSearchQuery(''); setSearchResults([]); setWishboardRequests([]); setWishboardSearch(''); }}>
+                                    <Tv className="h-4 w-4" aria-hidden="true" /> {t('greenlight.tvSeries')}
+                                </Button>
 
                                 <div className="h-6 w-px bg-white/10" />
 
                                 {/* Source mode toggle */}
                                 <span className="text-xs text-white/40 mr-1">{t('greenlight.sourceFilter')}</span>
-                                {sourceMode === 'tmdb' ? (
-                                    <motion.div layout whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => { setSourceMode('tmdb'); }} className="cursor-pointer">
-                                        <AnimatedBorderCard highlightColor="34 197 94" backgroundColor="20 20 20" className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-bold text-white rounded-lg">
-                                            <Search className="h-4 w-4" /> TMDB
-                                        </AnimatedBorderCard>
-                                    </motion.div>
-                                ) : (
-                                    <motion.button layout whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => { setSourceMode('tmdb'); setWishboardRequests([]); setWishboardSearch(''); }} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200 bg-white/10 text-white/70 hover:bg-white/20 hover:text-white group/icon">
-                                        <Search className="h-4 w-4 text-white opacity-70 group-hover/icon:opacity-100 transition-[color,opacity]" /> TMDB
-                                    </motion.button>
-                                )}
-                                {sourceMode === 'wishboard' ? (
-                                    <motion.div layout whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => { setSourceMode('wishboard'); }} className="cursor-pointer">
-                                        <AnimatedBorderCard highlightColor="34 197 94" backgroundColor="20 20 20" className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-bold text-white rounded-lg">
-                                            <Vote className="h-4 w-4" /> {t('greenlight.requests')}
-                                        </AnimatedBorderCard>
-                                    </motion.div>
-                                ) : (
-                                    <motion.button layout whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => { setSourceMode('wishboard'); setSearchQuery(''); setSearchResults([]); fetchWishboardRequests('', 1); }} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200 bg-white/10 text-white/70 hover:bg-white/20 hover:text-white group/icon">
-                                        <Vote className="h-4 w-4 text-white opacity-70 group-hover/icon:opacity-100 transition-[color,opacity]" /> {t('greenlight.requests')}
-                                    </motion.button>
-                                )}
+                                <Button size="sm" variant={sourceMode === 'tmdb' ? 'default' : 'secondary'} aria-pressed={sourceMode === 'tmdb'} className="gap-1.5 text-sm" onClick={() => { if (sourceMode === 'tmdb') return; setSourceMode('tmdb'); setWishboardRequests([]); setWishboardSearch(''); }}>
+                                    <Search className="h-4 w-4" aria-hidden="true" /> TMDB
+                                </Button>
+                                <Button size="sm" variant={sourceMode === 'wishboard' ? 'default' : 'secondary'} aria-pressed={sourceMode === 'wishboard'} className="gap-1.5 text-sm" onClick={() => { if (sourceMode === 'wishboard') return; setSourceMode('wishboard'); setSearchQuery(''); setSearchResults([]); fetchWishboardRequests('', 1); }}>
+                                    <Vote className="h-4 w-4" aria-hidden="true" /> {t('greenlight.requests')}
+                                </Button>
                             </div>
                         </div>
 
@@ -1115,16 +1079,16 @@ const SubmitLinkPage: React.FC = () => {
                             <>
                                 <div className="relative mb-6">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white opacity-30" />
-                                    <input
+                                    <Input
                                         type="text"
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
                                         onKeyDown={(e) => e.key === 'Enter' && searchTmdb()}
                                         placeholder={contentType === 'movie' ? t('greenlight.searchMoviePlaceholder') : t('greenlight.searchSeriesPlaceholder')}
-                                        className="w-full pl-10 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-green-500/50 focus:border-green-500/50"
+                                        className="h-12 pl-10 pr-4"
                                         autoFocus
                                     />
-                                    {loading && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 animate-spin text-green-400" />}
+                                    {loading && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 animate-spin text-red-400" />}
                                 </div>
 
                                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3" data-lenis-prevent>
@@ -1139,7 +1103,7 @@ const SubmitLinkPage: React.FC = () => {
                                                 whileHover={{ scale: 1.03 }}
                                                 whileTap={{ scale: 0.97 }}
                                                 onClick={() => handleSelectContent(item)}
-                                                className="text-left bg-white/5 border border-white/10 rounded-lg overflow-hidden hover:border-green-500/40 transition-all"
+                                                className="text-left bg-white/5 border border-white/10 rounded-lg overflow-hidden hover:border-red-500/40 transition-all"
                                             >
                                                 {item.poster_path ? (
                                                     <img
@@ -1174,15 +1138,15 @@ const SubmitLinkPage: React.FC = () => {
                             <>
                                 <div className="relative mb-6">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white opacity-30" />
-                                    <input
+                                    <Input
                                         type="text"
                                         value={wishboardSearch}
                                         onChange={(e) => setWishboardSearch(e.target.value)}
                                         placeholder={t('greenlight.filterRequests')}
-                                        className="w-full pl-10 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-green-500/50 focus:border-green-500/50"
+                                        className="h-12 pl-10 pr-4"
                                         autoFocus
                                     />
-                                    {loadingWishboard && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 animate-spin text-green-400" />}
+                                    {loadingWishboard && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 animate-spin text-red-400" />}
                                 </div>
 
                                 {!loadingWishboard && wishboardRequests.length === 0 ? (
@@ -1201,7 +1165,7 @@ const SubmitLinkPage: React.FC = () => {
                                                     whileHover={{ scale: 1.03 }}
                                                     whileTap={{ scale: 0.97 }}
                                                     onClick={() => handleSelectWishboard(req)}
-                                                    className="text-left bg-white/5 border border-white/10 rounded-lg overflow-hidden hover:border-green-500/40 transition-all relative"
+                                                    className="text-left bg-white/5 border border-white/10 rounded-lg overflow-hidden hover:border-red-500/40 transition-all relative"
                                                 >
                                                     {req.poster_path ? (
                                                         <img
@@ -1216,7 +1180,7 @@ const SubmitLinkPage: React.FC = () => {
                                                         </div>
                                                     )}
                                                     {/* Vote count badge */}
-                                                    <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/70 backdrop-blur-sm text-[10px] font-medium text-green-400 flex items-center gap-0.5">
+                                                    <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/70 backdrop-blur-sm text-[10px] font-medium text-red-400 flex items-center gap-0.5">
                                                         <Vote className="w-2.5 h-2.5" /> {req.vote_count}
                                                     </div>
                                                     <div className="p-2">
@@ -1292,32 +1256,32 @@ const LinkInputForm: React.FC<LinkInputFormProps> = ({
                     <h2 className="text-xl font-bold">{contentTitle}</h2>
                     <p className="text-white/40 text-sm">
                         {contentYear}
-                        {seasonLabel && <span className="ml-2 text-green-400 font-medium">• {seasonLabel}</span>}
+                        {seasonLabel && <span className="ml-2 text-red-400 font-medium">• {seasonLabel}</span>}
                     </p>
                 </div>
             </div>
 
             <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                <LinkIcon className="w-5 h-5 text-green-400" />
+                <LinkIcon className="w-5 h-5 text-red-400" />
                 {t('greenlight.pasteYourLink')}
             </h3>
 
             {/* Link URL input */}
             <div className="mb-4">
                 <label className="text-sm text-white/60 mb-1.5 block">{t('greenlight.urlStreamingLabel')}</label>
-                <input
+                <Input
                     type="url"
                     value={linkUrl}
                     onChange={(e) => setLinkUrl(e.target.value)}
                     placeholder={t('greenlight.urlStreamingPlaceholder')}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-green-500/50 focus:border-green-500/50"
+                    className="h-12 px-4"
                     autoFocus
                 />
                 {isUqload && (
                     <motion.p
                         initial={{ opacity: 0, y: -5 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="text-xs text-emerald-400 mt-1.5 flex items-center gap-1"
+                        className="text-xs text-green-400 mt-1.5 flex items-center gap-1"
                     >
                         <Sparkles className="w-3 h-3" /> {t('greenlight.uqloadDetected')}
                     </motion.p>
@@ -1327,12 +1291,12 @@ const LinkInputForm: React.FC<LinkInputFormProps> = ({
             {/* Source name (optional) */}
             <div className="mb-6">
                 <label className="text-sm text-white/60 mb-1.5 block">{t('greenlight.sourceNameOptional')}</label>
-                <input
+                <Input
                     type="text"
                     value={sourceName}
                     onChange={(e) => setSourceName(e.target.value)}
                     placeholder={t('greenlight.sourceNamePlaceholder')}
-                    className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-green-500/50 focus:border-green-500/50"
+                    className="h-12 px-4"
                 />
             </div>
 
@@ -1348,7 +1312,7 @@ const LinkInputForm: React.FC<LinkInputFormProps> = ({
                 <motion.div
                     initial={{ opacity: 0, y: -5 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-400 flex items-center gap-2"
+                    className="mb-4 p-3 rounded-xl bg-white/10 border border-white/10 text-sm text-red-400 flex items-center gap-2"
                 >
                     <AlertCircle className="w-4 h-4 flex-shrink-0" />
                     {error}
@@ -1363,7 +1327,7 @@ const LinkInputForm: React.FC<LinkInputFormProps> = ({
                 <Button
                     disabled={!linkUrl.trim() || submitting}
                     onClick={onSubmit}
-                    className="bg-green-600 hover:bg-green-700 disabled:opacity-30"
+                    className="bg-red-600 hover:bg-red-700 disabled:opacity-30"
                 >
                     {submitting ? (
                         <Loader2 className="w-4 h-4 mr-2 animate-spin" />

@@ -1,5 +1,7 @@
 package com.movix.tv.ui.home
 
+import androidx.compose.ui.platform.LocalContext
+import com.movix.tv.ui.components.failureText
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -33,12 +36,15 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.Text
 import com.movix.tv.R
 import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.TmdbImage
+import com.movix.tv.ui.components.Loading
+import com.movix.tv.ui.components.LocalTitleMenu
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.PosterCard
@@ -56,6 +62,15 @@ internal const val SEE_ALL_KEY = "see-all"
 private val PosterWidth = 92.dp
 private val GridGap = 22.dp
 private val GridEnd = 48.dp
+
+/** Colonnes de la largeur d'une affiche : l'écart reste le même partout, la dernière prend la place qui reste. */
+internal object PosterCells : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
+        val poster = PosterWidth.roundToPx()
+        val count = ((availableSize + spacing) / (poster + spacing)).coerceAtLeast(1)
+        return List(count) { if (it < count - 1) poster else availableSize - it * (poster + spacing) }
+    }
+}
 
 /** Affiches par ligne de grille : sept sur une télé (960 dp de large), sans déborder à droite. */
 @Composable
@@ -85,23 +100,28 @@ internal fun LazyListScope.posterGrid(
     onOpen: (MediaItem) -> Unit,
     onRetry: () -> Unit,
     retryRequester: FocusRequester? = null,
+    /** Ajout de l'écran sur chaque affiche. */
+    at: (MediaItem) -> Modifier = { Modifier },
 ) {
     val list = titles.items
     val rows = (list.size + columns - 1) / columns
     // Les titres ne font que s'ajouter à la fin : une ligne garde sa clé et son contenu.
     items(count = rows, key = { "grid:$it" }, contentType = { "grid" }) { r ->
         Row(
-            Modifier.fillMaxWidth().padding(start = ContentStart, top = 8.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(start = ContentStart, top = 14.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(GridGap),
         ) {
             for (i in r * columns until minOf((r + 1) * columns, list.size)) {
                 val item = list[i]
                 key(item.key) {
+                    val menu = LocalTitleMenu.current
                     PosterCard(
                         imageUrl = TmdbImage.poster(item.posterPath),
                         onClick = { onOpen(item) },
                         onFocused = { onFocus(i, item) },
-                        modifier = Modifier
+                        onHold = { menu(item) },
+                        title = item.title,
+                        modifier = at(item)
                             .then(if (i == 0 && firstRequester != null) Modifier.focusRequester(firstRequester) else Modifier)
                             .then(if (item.key == restoreKey) Modifier.focusRequester(restoreRequester) else Modifier),
                     )
@@ -120,7 +140,7 @@ private fun GridFooter(titles: PagedTitles, onRetry: () -> Unit, retryRequester:
     Column(Modifier.padding(start = ContentStart, end = GridEnd, top = if (empty) 24.dp else 4.dp)) {
         when {
             titles.failed -> {
-                Text(stringResource(if (empty) R.string.error_body else R.string.grid_more_failed), style = MovixType.Body)
+                Text(if (empty) failureText(LocalContext.current) else stringResource(R.string.grid_more_failed), style = MovixType.Body)
                 Spacer(Modifier.height(12.dp))
                 PillButton(
                     stringResource(R.string.action_retry),
@@ -128,6 +148,7 @@ private fun GridFooter(titles: PagedTitles, onRetry: () -> Unit, retryRequester:
                     if (retryRequester != null) Modifier.focusRequester(retryRequester) else Modifier,
                 )
             }
+            titles.loading && empty -> Loading()
             titles.loading -> Text(stringResource(R.string.grid_loading), style = MovixType.Meta)
             // Le profil (restriction d'âge) masque tout ce que TMDB a donné ici.
             titles.onlyHidden -> Text(stringResource(R.string.age_grid_empty), style = MovixType.Body)

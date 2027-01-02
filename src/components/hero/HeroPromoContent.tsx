@@ -8,6 +8,7 @@ import type { HeroPromoDisplay } from '@/hooks/useHeroPromos';
 import { getHeroPromoGoUrl, trackHeroPromoClick } from '@/services/heroPromoService';
 import { isMovixAppWebView } from '@/utils/wrappedShareFile';
 import ShinyText from '../ui/shiny-text';
+import { detailsButtonClass } from '../details/detailsButtonClass';
 import { HERO_OVERVIEW_SLOT, HERO_TITLE_SLOT } from '../heroLayout';
 import { getReadableTextColor } from './heroPromoStyle';
 
@@ -161,17 +162,15 @@ export const HeroPromoContent: React.FC<HeroPromoContentProps> = ({ promo, isAct
                 )}
 
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                  <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
-                    <HeroPromoCta
-                      promo={promo}
-                      preview={preview}
-                      className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 md:px-7 py-3 min-h-[48px] rounded-xl sm:rounded-2xl text-sm sm:text-base font-semibold shadow-lg transition-[filter] hover:brightness-110 touch-manipulation"
-                      style={{ backgroundColor: accentColor, color: ctaTextColor }}
-                    >
-                      {texts.ctaLabel || t('heroPromo.slide.defaultCta')}
-                      <CtaIcon className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
-                    </HeroPromoCta>
-                  </motion.div>
+                  <HeroPromoCta
+                    promo={promo}
+                    preview={preview}
+                    className={detailsButtonClass({ size: 'compact' }, 'touch-manipulation border-transparent hover:brightness-110')}
+                    style={{ backgroundColor: accentColor, color: ctaTextColor }}
+                  >
+                    {texts.ctaLabel || t('heroPromo.slide.defaultCta')}
+                    <CtaIcon aria-hidden="true" />
+                  </HeroPromoCta>
                 </div>
               </motion.div>
             )}

@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonPrimary: {
-    backgroundColor: '#8b5cf6',
+    backgroundColor: '#dc2626',
   },
   buttonSecondary: {
     backgroundColor: 'transparent',

@@ -1,0 +1,37 @@
+{
+  "code": [
+    {"name": "Code seul", "text": " aB3_-xyz ", "code": "aB3_-xyz"},
+    {"name": "Adresse complète", "text": "https://movix.example/list/aB3dEf12?x=1", "code": "aB3dEf12"},
+    {"name": "Trop court", "text": "abc", "code": null},
+    {"name": "Des mots ne sont pas un code", "text": "soirée film", "code": null},
+    {"name": "Une autre adresse n'est pas une liste", "text": "https://movix.example/movie/12345", "code": null}
+  ],
+  "read": [
+    {"name": "Films, séries et sagas une seule fois, dans l'ordre, sans entrée abîmée", "list": {"shareCode": "abcd1234", "listName": "Soirée", "username": "Camille", "avatar": null, "likesCount": 3, "items": [{"id": 1, "type": "movie", "title": "Un", "poster_path": "/1.jpg"}, {"id": 1, "type": "movie", "title": "Un"}, {"id": 1, "type": "tv", "name": "Série un"}, {"id": 9, "type": "collection", "title": "Saga"}, null, {"type": "movie"}]}, "items": 4, "titles": ["movie:1", "tv:1", "collection:9"], "likes": 3},
+    {"name": "Textes d'un autre type : lus comme vides", "list": {"shareCode": "abcd1234", "listName": {}, "username": 12, "items": [{"id": 1, "type": "movie", "title": {"a": 1}, "name": ["b"]}]}, "items": 1, "titles": ["movie:1"], "likes": 0, "texts": ["", "", ""]},
+    {"name": "Champs absents", "list": {"shareCode": "abcd1234"}, "items": 0, "titles": [], "likes": 0}
+  ],
+  "images": [
+    {"name": "Affiche TMDB et avatar du catalogue", "poster": "/aB_c-1.jpg", "avatar": "/avatars/pixar/pixar_avatar_1.png", "keptPoster": "/aB_c-1.jpg", "keptAvatar": "/avatars/pixar/pixar_avatar_1.png"},
+    {"name": "Avatar dont le nom a une apostrophe", "poster": null, "avatar": "/avatars/netflix/perdus_dans_l'espace/dans-l'espace_john.png", "keptPoster": null, "keptAvatar": "/avatars/netflix/perdus_dans_l'espace/dans-l'espace_john.png"},
+    {"name": "Une adresse d'un autre site n'est jamais chargée", "poster": "https://exemple.invalid/a.jpg", "avatar": "https://exemple.invalid/a.png", "keptPoster": null, "keptAvatar": null},
+    {"name": "Ni sortie du dossier, ni code dans une adresse", "poster": "/a.jpg\"),url(//exemple.invalid/b.jpg", "avatar": "/avatars/../api/x", "keptPoster": null, "keptAvatar": null},
+    {"name": "Caractère coupé en deux : l'écran ne doit pas se bloquer", "poster": null, "avatar": "/avatars/\ud800.png", "keptPoster": null, "keptAvatar": null},
+    {"name": "Valeurs d'un autre type", "poster": 12, "avatar": {}, "keptPoster": null, "keptAvatar": null}
+  ],
+  "copy": [
+    {"name": "Copie faite", "list": "Soirée", "copied": true},
+    {"name": "Liste sans nom : rien n'est copié, et la page le dit", "list": "  ", "copied": false}
+  ],
+  "search": [
+    {"name": "Par nom, sans les accents", "query": "soiree", "codes": ["codea"]},
+    {"name": "Par membre", "query": "NOÉ", "codes": ["codeb"]},
+    {"name": "Rien de tapé : tout", "query": "  ", "codes": ["codea", "codeb"]},
+    {"name": "Par titre contenu", "query": "matrix", "codes": ["codeb"]},
+    {"name": "Par code", "query": "codea", "codes": ["codea"]},
+    {"name": "Rien trouvé", "query": "zzz", "codes": []}
+  ],
+  "order": [
+    {"name": "La liste publiée en dernier d'abord ; ni liste vide, ni liste en double", "lists": [{"shareCode": "vieux", "sharedAt": 1, "items": [{"id": 1, "type": "movie"}]}, {"shareCode": "vide", "sharedAt": 9, "items": []}, {"shareCode": "neuf", "sharedAt": 5, "items": [{"id": 1, "type": "movie"}]}, {"shareCode": "neuf", "sharedAt": 5, "items": [{"id": 1, "type": "movie"}]}, {"shareCode": "sans", "items": [{"id": 1, "type": "movie"}]}], "codes": ["neuf", "vieux", "sans"]}
+  ]
+}

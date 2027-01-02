@@ -5,6 +5,7 @@
 // Historique (qui a son propre « En cours »), Alertes et Listes. Les réglages du compte vivent dans /settings.
 // La logique est rangée dans src/components/profile/.
 
+import { DETAILS_GRID } from '@/components/details/layout';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -21,7 +22,8 @@ import { useOptimizedFilter } from '@/hooks/useOptimizedFilter';
 import MemberCard from '@/components/profile/MemberCard';
 import ResumePanel from '@/components/profile/ResumePanel';
 import ReferralCard from '@/components/referral/ReferralCard';
-import ProfileTabs, { tabButtonId, tabPanelId, type ProfileTab } from '@/components/profile/ProfileTabs';
+import { Tabs, type Tab } from '@/components/ui/Tabs';
+import { tabId, tabPanelId } from '@/components/ui/tabNavigation';
 import LibraryGrid from '@/components/profile/LibraryGrid';
 import AlertsTab from '@/components/profile/AlertsTab';
 import HistoryTab from '@/components/profile/HistoryTab';
@@ -217,7 +219,7 @@ const Profile: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t, account]);
 
-  const tabs: ProfileTab[] = [
+  const tabs: Tab<ProfileTabId>[] = [
     { id: 'watchlist', label: t('profilePage.tabs.watchlist'), count: library.watchlist.length },
     { id: 'favorites', label: t('profilePage.tabs.favorites'), count: library.favorites.length },
     { id: 'watched', label: t('profilePage.tabs.watched'), count: library.watched.length },
@@ -279,7 +281,7 @@ const Profile: React.FC = () => {
     });
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-4 pb-24 pt-4 sm:px-6 sm:pt-6 lg:px-8">
+    <main className={`${DETAILS_GRID} pb-24 pt-4 sm:pt-6`}>
       {/* grid-cols-1 = minmax(0, 1fr) : sans lui, la bande perforée de la carte
           (largeur min-content ~566 px) élargit la colonne au-delà de l'écran. */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -304,15 +306,15 @@ const Profile: React.FC = () => {
       {/* Parrainage : rien pour un compte à code d'accès seul ou si l'admin l'a coupé. */}
       <ReferralCard className="mt-3" />
 
-      <section className="mt-12 sm:mt-16" aria-labelledby={tabButtonId(activeTab)}>
+      <section className="mt-12 sm:mt-16" aria-labelledby={tabId('profile', activeTab)}>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">{t('profilePage.library.title', 'Ta bibliothèque')}</h2>
         </div>
         <div className="mt-4">
-          <ProfileTabs tabs={tabs} active={activeTab} onChange={changeTab} label={t('profilePage.library.title', 'Ta bibliothèque')} />
+          <Tabs id="profile" className="-mx-4 max-w-none px-4 sm:mx-0 sm:px-0" tabs={tabs} active={activeTab} onChange={changeTab} label={t('profilePage.library.title', 'Ta bibliothèque')} />
         </div>
 
-        <div id={tabPanelId} role="tabpanel" aria-labelledby={tabButtonId(activeTab)} className="mt-6 min-h-[40vh]">
+        <div id={tabPanelId('profile', activeTab)} role="tabpanel" aria-labelledby={tabId('profile', activeTab)} className="mt-6 min-h-[40vh]">
           {activeFilter && activeSource.length > 0 && (
             <FilterSystem
               onFiltersChange={handleFiltersChange}

@@ -44,7 +44,7 @@ const AboutContributors: React.FC = () => {
       <div className={ABOUT_CONTAINER}>
         <div className="mx-auto max-w-[34em] text-center">
           <h2 className="text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-[44px]">{t('whatIsMovix.credits.title')}</h2>
-          <p className="mt-4 text-[17px] text-zinc-400">{t('whatIsMovix.credits.text')}</p>
+          <p className="mt-4 text-[17px] text-gray-400">{t('whatIsMovix.credits.text')}</p>
         </div>
 
         {/* Place réservée pendant le chargement : la fin de page ne saute pas. */}
@@ -57,11 +57,11 @@ const AboutContributors: React.FC = () => {
                 rel="noopener noreferrer"
                 className="group grid grid-cols-2 items-center gap-x-5 rounded-lg py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-white sm:gap-x-8"
               >
-                <span className="text-right text-[15px] tabular-nums text-zinc-400 sm:text-[17px]">
+                <span className="text-right text-[15px] tabular-nums text-gray-400 sm:text-[17px]">
                   {t('whatIsMovix.credits.commits', { count: person.commits, formatted: number.format(person.commits) })}
                 </span>
                 <span className="flex min-w-0 items-center gap-3">
-                  <img src={person.avatar} alt="" width={36} height={36} loading="lazy" decoding="async" className="h-9 w-9 flex-none rounded-full bg-zinc-800" />
+                  <img src={person.avatar} alt="" width={36} height={36} loading="lazy" decoding="async" className="h-9 w-9 flex-none rounded-full bg-gray-800" />
                   <span className="min-w-0 break-words text-lg font-semibold tracking-tight underline decoration-transparent underline-offset-4 transition-colors group-hover:decoration-white sm:text-[22px]">
                     {person.login}
                   </span>
@@ -71,7 +71,7 @@ const AboutContributors: React.FC = () => {
           ))}
         </ul>
 
-        <p className="mt-10 text-center text-[15px] text-zinc-400">
+        <p className="mt-10 text-center text-[15px] text-gray-400">
           {people?.length === 0 && <>{t('whatIsMovix.credits.unavailable')}{' '}</>}
           <a
             href={CONTRIBUTORS_URL}

@@ -1,0 +1,59 @@
+{
+  "save": [
+    {"name": "Tout début : rien", "position": 29, "duration": 6000, "creditsStart": null, "ended": false, "saved": null},
+    {"name": "En cours : la position", "position": 1200, "duration": 6000, "creditsStart": null, "ended": false, "saved": 1200},
+    {"name": "Juste avant le générique : la position", "position": 5519, "duration": 6000, "creditsStart": 5520, "ended": false, "saved": 5519},
+    {"name": "Générique à 92 % : la durée", "position": 5520, "duration": 6000, "creditsStart": 5520, "ended": false, "saved": 6000},
+    {"name": "95 % sans générique connu : la durée", "position": 5700, "duration": 6000, "creditsStart": null, "ended": false, "saved": 6000},
+    {"name": "Dernières secondes sans générique connu : la durée", "position": 5990, "duration": 6000, "creditsStart": null, "ended": false, "saved": 6000},
+    {"name": "Épisode court, moins de 95 % dans les 30 dernières secondes : rien", "position": 275, "duration": 300, "creditsStart": null, "ended": false, "saved": null},
+    {"name": "Épisode court quitté à 96 % : la durée", "position": 288, "duration": 300, "creditsStart": null, "ended": false, "saved": 300},
+    {"name": "Fin réelle : la durée", "position": 300, "duration": 300, "creditsStart": null, "ended": true, "saved": 300},
+    {"name": "Une minute : vrai contenu court", "position": 60, "duration": 60, "creditsStart": null, "ended": true, "saved": 60},
+    {"name": "Vidéo d'erreur de moins d'une minute : rien", "position": 59, "duration": 59, "creditsStart": null, "ended": true, "saved": null}
+  ],
+  "mark": [
+    {"name": "Passage du seuil : marquage", "before": 5000, "after": 6000, "duration": 6000, "historyDisabled": false, "marks": true},
+    {"name": "Première position déjà finie : marquage", "before": null, "after": 6000, "duration": 6000, "historyDisabled": false, "marks": true},
+    {"name": "95 % exactement : marquage", "before": 5000, "after": 5700, "duration": 6000, "historyDisabled": false, "marks": true},
+    {"name": "Sous 95 % : pas de marquage", "before": 5000, "after": 5699, "duration": 6000, "historyDisabled": false, "marks": false},
+    {"name": "Déjà finie : pas de second marquage", "before": 6000, "after": 6000, "duration": 6000, "historyDisabled": false, "marks": false},
+    {"name": "Titre fini puis revu jusqu'au bout : marquage", "before": 1200, "after": 6000, "duration": 6000, "historyDisabled": false, "marks": true},
+    {"name": "Moins d'une minute : pas de marquage", "before": null, "after": 59, "duration": 59, "historyDisabled": false, "marks": false},
+    {"name": "Historique désactivé : pas de marquage", "before": 5000, "after": 6000, "duration": 6000, "historyDisabled": true, "marks": false}
+  ],
+  "badge": [
+    {"name": "« Vu » retiré, progression finie : pas de coche", "marked": false, "position": 6000, "duration": 6000, "shown": false},
+    {"name": "Marqué puis relancé : la coche reste", "marked": true, "position": 1200, "duration": 6000, "shown": true},
+    {"name": "Marqué sur un autre appareil, jamais lu ici : coche", "marked": true, "position": null, "duration": null, "shown": true}
+  ],
+  "marks": [
+    {"name": "Ancienne marque du site, en minuscules : coche", "marks": {"s1e1": true}, "shown": true},
+    {"name": "Marque retirée : pas de coche", "marks": {"S1E1": false}, "shown": false},
+    {"name": "Un autre épisode : pas de coche", "marks": {"S1E11": true}, "shown": false}
+  ],
+  "over": [
+    {"name": "En cours : on reprend l'épisode", "position": 1200, "duration": 6000, "marked": false, "over": false},
+    {"name": "95 % : on passe au suivant", "position": 5700, "duration": 6000, "marked": false, "over": true},
+    {"name": "Épisode court arrêté à 35 s de la fin : on passe au suivant", "position": 265, "duration": 300, "marked": false, "over": true},
+    {"name": "Déjà « Vu » mais relancé : on reprend l'épisode", "position": 1200, "duration": 6000, "marked": true, "over": false},
+    {"name": "« Vu » sans position (lecteur web) : on passe au suivant", "position": null, "duration": null, "marked": true, "over": true},
+    {"name": "Ouvert sans position ni marque : on reste dessus", "position": null, "duration": null, "marked": false, "over": false}
+  ],
+  "nextUnread": [
+    {"name": "Sorti hier : proposé", "today": "2026-12-31", "airDate": "2026-12-30", "offered": true},
+    {"name": "Sorti aujourd'hui : proposé", "today": "2026-12-31", "airDate": "2026-12-31", "offered": true},
+    {"name": "Sort demain : rien", "today": "2026-12-31", "airDate": "2027-01-01", "offered": false},
+    {"name": "Sans date : rien", "today": "2026-12-31", "airDate": null, "offered": false},
+    {"name": "Date vide : rien", "today": "2026-12-31", "airDate": "", "offered": false},
+    {"name": "Dernier de la liste : rien, pas de saut de saison", "today": "2026-12-31", "offered": false}
+  ],
+  "next": [
+    {"name": "Milieu de saison : épisode suivant", "seasons": [{"season": 1, "episodes": 8}], "lastAired": {"season": 1, "episode": 8}, "season": 1, "episode": 3, "next": {"season": 1, "episode": 4}},
+    {"name": "Dernier de la saison 1 : saison 2", "seasons": [{"season": 1, "episodes": 8}, {"season": 2, "episodes": 6}], "lastAired": {"season": 2, "episode": 6}, "season": 1, "episode": 8, "next": {"season": 2, "episode": 1}},
+    {"name": "Saison absente ou vide : la suivante qui a des épisodes", "seasons": [{"season": 1, "episodes": 8}, {"season": 2, "episodes": 0}, {"season": 4, "episodes": 5}], "lastAired": {"season": 4, "episode": 5}, "season": 1, "episode": 8, "next": {"season": 4, "episode": 1}},
+    {"name": "Dernier de la série : rien", "seasons": [{"season": 1, "episodes": 8}], "lastAired": {"season": 1, "episode": 8}, "season": 1, "episode": 8, "next": null},
+    {"name": "Épisode suivant pas encore diffusé : rien", "seasons": [{"season": 1, "episodes": 8}], "lastAired": {"season": 1, "episode": 3}, "season": 1, "episode": 3, "next": null},
+    {"name": "Saison 2 annoncée mais pas diffusée : rien", "seasons": [{"season": 1, "episodes": 8}, {"season": 2, "episodes": 6}], "lastAired": {"season": 1, "episode": 8}, "season": 1, "episode": 8, "next": null}
+  ]
+}

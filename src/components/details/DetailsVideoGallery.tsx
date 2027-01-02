@@ -1,4 +1,5 @@
-import { ArrowLeft, Film, Languages, Loader, Video, type LucideIcon } from 'lucide-react';
+import { Spinner } from '@/components/profile/ui';
+import { ArrowLeft, Film, Languages, Video, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { DetailsMediaRow, DetailsVideoTile } from './DetailsVideoTile';
@@ -88,9 +89,7 @@ export function DetailsVideoGallery({
   let body;
   if (loading) {
     body = (
-      <div className="flex h-40 items-center justify-center">
-        <Loader aria-hidden="true" className="size-8 animate-spin text-red-600 motion-reduce:animate-none" />
-      </div>
+      <Spinner className="h-40 py-0" />
     );
   } else if (showMultiLang) {
     const byLanguage = new Map<string, DetailsVideo[]>();

@@ -1,0 +1,41 @@
+{
+  "missing": [
+    {"name": "Pas de VF, lecture en VOSTFR", "prefer": "VF", "launched": "VOSTFR", "known": ["VOSTFR", "VO"], "expected": true},
+    {"name": "Pas de VOSTFR, lecture en VO", "prefer": "VOSTFR", "launched": "VO", "known": ["VO", "VF"], "expected": true},
+    {"name": "Lancée dans la langue voulue : rien à dire", "prefer": "VF", "launched": "VF", "known": ["VF", "VOSTFR"], "expected": false},
+    {"name": "Une VF existe mais ne se lit pas : on ne dit pas qu'il n'y en a pas", "prefer": "VF", "launched": "VOSTFR", "known": ["VOSTFR", "VF"], "expected": false},
+    {"name": "Une source ne dit pas sa langue : elle est peut-être en VF", "prefer": "VF", "launched": "VOSTFR", "known": ["VOSTFR", "UNKNOWN"], "expected": false},
+    {"name": "Langue de la source inconnue : rien à dire", "prefer": "VF", "launched": "UNKNOWN", "known": ["UNKNOWN"], "expected": false}
+  ],
+  "order": [
+    {"name": "Meilleure, sans limite : la 4K", "quality": "best", "max": 0, "sources": [{"id": "720", "language": "VF", "height": 720}, {"id": "1080", "language": "VF", "height": 1080}, {"id": "4k", "language": "VF", "height": 2160}], "expected": ["4k", "1080", "720"]},
+    {"name": "Plus basse, sans limite", "quality": "lowest", "max": 0, "sources": [{"id": "4k", "language": "VF", "height": 2160}, {"id": "1080", "language": "VF", "height": 1080}, {"id": "720", "language": "VF", "height": 720}], "expected": ["720", "1080", "4k"]},
+    {"name": "Meilleure, 1080p au plus", "quality": "best", "max": 1080, "sources": [{"id": "4k", "language": "VF", "height": 2160}, {"id": "1080", "language": "VF", "height": 1080}, {"id": "720", "language": "VF", "height": 720}], "expected": ["1080", "720", "4k"]},
+    {"name": "Plus basse, 1080p au plus : la 4K reste dernière", "quality": "lowest", "max": 1080, "sources": [{"id": "4k", "language": "VF", "height": 2160}, {"id": "1080", "language": "VF", "height": 1080}, {"id": "720", "language": "VF", "height": 720}], "expected": ["720", "1080", "4k"]},
+    {"name": "Auto, 1080p au plus : seule la 4K recule", "quality": "manual", "max": 1080, "sources": [{"id": "4k", "language": "VF", "height": 2160}, {"id": "1080", "language": "VF", "height": 1080}, {"id": "720", "language": "VF", "height": 720}], "expected": ["1080", "720", "4k"]},
+    {"name": "Au-dessus de la limite, la plus basse d'abord", "quality": "best", "max": 720, "sources": [{"id": "4k", "language": "VF", "height": 2160}, {"id": "1440", "language": "VF", "height": 1440}], "expected": ["1440", "4k"]},
+    {"name": "Hauteur inconnue : après les connues, avant une image trop grande", "quality": "best", "max": 1080, "sources": [{"id": "4k", "language": "VF", "height": 2160}, {"id": "x", "language": "VF", "height": null}, {"id": "480", "language": "VF", "height": 480}], "expected": ["480", "x", "4k"]},
+    {"name": "Un lien muet passe en dernier", "quality": "best", "max": 1080, "sources": [{"id": "muet", "language": "VF", "height": 1080, "dead": true}, {"id": "4k", "language": "VF", "height": 2160}], "expected": ["4k", "muet"]},
+    {"name": "La langue préférée passe avant la qualité", "quality": "best", "max": 0, "sources": [{"id": "vostfr", "language": "VOSTFR", "height": 1080}, {"id": "vf", "language": "VF", "height": 480}], "expected": ["vf", "vostfr"]},
+    {"name": "La langue préférée passe avant la limite", "quality": "best", "max": 1080, "sources": [{"id": "vostfr", "language": "VOSTFR", "height": 1080}, {"id": "vf", "language": "VF", "height": 2160}], "expected": ["vf", "vostfr"]},
+    {"name": "Une langue non annoncée passe après les langues voulues", "quality": "best", "max": 0, "sources": [{"id": "x", "language": "UNKNOWN", "height": 2160}, {"id": "vostfr", "language": "VOSTFR", "height": 480}, {"id": "vf", "language": "VF", "height": 480}], "expected": ["vf", "vostfr", "x"]},
+    {"name": "1088 lignes, c'est encore du 1080p", "quality": "best", "max": 1080, "sources": [{"id": "720", "language": "VF", "height": 720}, {"id": "1088", "language": "VF", "height": 1088}], "expected": ["1088", "720"]}
+  ],
+  "extract": [
+    {"name": "VF seulement à extraire : essayée avant la VOSTFR du serveur", "prefer": "VF", "first": "VOSTFR", "over": false, "device": ["VF", "VOSTFR"], "expected": "VF"},
+    {"name": "VF déjà donnée par le serveur : lancée tout de suite", "prefer": "VF", "first": "VF", "over": false, "device": ["VF"], "expected": null},
+    {"name": "Langue non annoncée au serveur, VF à extraire : la VF", "prefer": "VF", "first": "UNKNOWN", "over": false, "device": ["VF"], "expected": "VF"},
+    {"name": "VOSTFR préférée, seulement à extraire", "prefer": "VOSTFR", "first": "VF", "over": false, "device": ["VOSTFR"], "expected": "VOSTFR"},
+    {"name": "Langue préférée nulle part : le serveur", "prefer": "VF", "first": "VOSTFR", "over": false, "device": ["VOSTFR"], "expected": null},
+    {"name": "Image trop grande : un lecteur de la même langue", "prefer": "VF", "first": "VF", "over": true, "device": ["VF"], "expected": "VF"},
+    {"name": "Image trop grande, langue préférée nulle part : la même langue", "prefer": "VF", "first": "VOSTFR", "over": true, "device": ["VOSTFR"], "expected": "VOSTFR"}
+  ],
+  "hosts": [
+    {"name": "Même langue, même route : hébergeurs les plus sûrs d'abord, inconnu en dernier", "hosts": ["autre", "fsvid", "oneupload", "dropload", "supervideo", "darkibox", "minochinos", "smoothpre", "seekstreaming", "vidara", "lulustream", "doodstream", "veev", "sibnet", "uqload", "vidzy", "vidmoly", "voe"], "expected": ["voe", "vidmoly", "vidzy", "uqload", "sibnet", "veev", "doodstream", "lulustream", "vidara", "seekstreaming", "smoothpre", "minochinos", "darkibox", "supervideo", "dropload", "oneupload", "fsvid", "autre"]}
+  ],
+  "played": [
+    {"name": "Sans limite : la plus haute", "heights": [480, 2160, 1088], "max": 0, "expected": 2160},
+    {"name": "1080p au plus", "heights": [480, 2160, 1088], "max": 1080, "expected": 1088},
+    {"name": "Tout est trop grand : la plus basse", "heights": [2160, 1440], "max": 1080, "expected": 1440}
+  ]
+}

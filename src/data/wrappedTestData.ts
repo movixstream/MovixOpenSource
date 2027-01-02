@@ -1,5 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { WrappedData, WrappedSlide, WrappedTopContent } from '@/services/wrappedService';
+import { genreName as displayedGenre } from '../utils/genreNames.ts';
+import { WRAPPED_GENRE_IDS } from '../utils/wrappedStory.ts';
 
 /** Répartit des minutes entières en conservant exactement le total. */
 function distribute(total: number, weights: number[]): number[] {
@@ -22,7 +24,7 @@ interface TestTitle {
     poster: string;
     backdrop: string;
     vote: number;
-    /** Clés de `wrappedStory.genres`. */
+    /** Clés de `WRAPPED_GENRE_IDS`. */
     genres: string[];
     minutes: number;
     /** Poids de chaque mois dans la course (douze nombres). */
@@ -520,7 +522,7 @@ export function createWrappedTestData(year: number, locale: string, t: TFunction
     const spec = (profileName && Object.prototype.hasOwnProperty.call(PROFILES, profileName) && PROFILES[profileName]) || OMNIVORE;
     const french = locale.startsWith('fr');
     const local = (text: string | { fr: string; en: string }) => (typeof text === 'string' ? text : french ? text.fr : text.en);
-    const genreName = (key: string) => t(`wrappedStory.genres.${key}`);
+    const genreName = (key: string) => displayedGenre(t, WRAPPED_GENRE_IDS[key], key);
     const hm = (minutes: number) => `${Math.floor(minutes / 60)} ${t('wrapped.hoursShort')} ${minutes % 60} ${t('wrapped.minutesShort')}`;
 
     const monthlyGraph = spec.monthly.map((minutes, index) => ({ month: index + 1, minutes }));

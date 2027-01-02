@@ -26,7 +26,7 @@ import { MapCard, MoreTile, RootCard, ZoneHeader, type CardState } from './cards
 import { useMapFocus } from './highlight';
 import { VISIBLE_PER_ZONE, ZONE_ANCHOR_Y, layoutMap, type ZoneBox } from './layout';
 import { useMediaQuery } from './useMediaQuery';
-import { ZONE_META } from './zones';
+import { ZONE_META } from './zoneMeta';
 
 export interface MapViewProps {
   map: CineMap;

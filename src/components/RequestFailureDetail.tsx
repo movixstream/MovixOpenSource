@@ -9,7 +9,7 @@ import { MOVIX_ONLINE_URL } from '@/config/community';
 import { copyText } from '@/utils/clipboard';
 import { failureReport, failureSummary, type RequestFailureInfo } from '@/utils/requestFailure';
 
-const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-black';
+const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black';
 
 interface RequestFailureDetailProps {
   info: RequestFailureInfo;

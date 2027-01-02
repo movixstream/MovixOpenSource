@@ -48,7 +48,7 @@ export function DetailsVideoModal({ open, closing = false, title, videoKey, empt
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.98, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="relative w-full max-w-6xl overflow-hidden rounded-2xl border border-white/10 bg-gray-900"
+            className="relative w-full max-w-6xl overflow-hidden rounded-2xl border border-white/10 bg-black"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 border-b border-white/10 py-2 pl-4 pr-2">
@@ -57,7 +57,7 @@ export function DetailsVideoModal({ open, closing = false, title, videoKey, empt
                 type="button"
                 onClick={onClose}
                 aria-label={t('common.close')}
-                className="group flex size-11 flex-none items-center justify-center rounded-full transition-colors duration-200 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98] motion-reduce:transition-none"
+                className="group flex size-11 flex-none items-center justify-center rounded-full transition-colors duration-200 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 motion-reduce:transition-none"
               >
                 <X aria-hidden="true" className="size-5 text-white opacity-70 transition-opacity duration-200 group-hover:opacity-100" />
               </button>

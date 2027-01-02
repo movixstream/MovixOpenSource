@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { useTvAiringSchedule } from '@/hooks/useTvAiringSchedule';
 import { resolveEpisodeAiring } from '@/utils/tvAiring';
+import { hasEpisodes } from '@/utils/tvSeasons';
 import {
   EPISODE_LIST_SOURCE_EVENT,
   episodeListChoice,
@@ -106,8 +107,10 @@ export function useTvEpisodeLists(
   const seasonCards = useMemo<TvSeason[]>(
     () => episodeListKind === 'netflix' && netflixSeasons
       ? Object.keys(netflixSeasons).map((season) => ({ season_number: Number(season) }))
-      : tvShow?.seasons ?? [],
-    [episodeListKind, netflixSeasons, tvShow],
+      // TVmaze peut déjà avoir les épisodes d'une saison encore vide chez TMDB.
+      : (tvShow?.seasons ?? []).filter((season) => hasEpisodes(season)
+        || (episodeListKind === 'tvmaze' && Boolean(tvmazeSeasons?.[season.season_number]?.length))),
+    [episodeListKind, netflixSeasons, tvmazeSeasons, tvShow],
   );
 
   const availableEpisodes = useMemo<TvAvailableEpisode[]>(() => Object.entries(seasonsDetails).flatMap(([season, details]) =>

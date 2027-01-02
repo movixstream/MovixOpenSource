@@ -9,6 +9,7 @@ import {
   type ReferralPublicConfig
 } from '@/services/referralService';
 import { formatDays } from './referralActions';
+import { Input } from '@/components/ui/input';
 
 // Champ « code de parrainage » avant la connexion : menu de connexion (Google,
 // Discord, phrase secrète) et création de compte. Le code est gardé dans ce
@@ -66,7 +67,7 @@ export default function ReferralCodeField({ variant, className = '' }: ReferralC
         </label>
       )}
       <div className="relative">
-        <input
+        <Input
           id={inputId}
           type="text"
           inputMode="text"
@@ -81,8 +82,8 @@ export default function ReferralCodeField({ variant, className = '' }: ReferralC
           aria-describedby={hintId}
           className={
             variant === 'menu'
-              ? 'h-10 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 pr-9 text-[15px] uppercase tracking-[0.12em] text-white placeholder:normal-case placeholder:tracking-normal placeholder:text-white/35 focus:border-white/30 focus:outline-none'
-              : 'w-full rounded-xl border border-gray-700 bg-gray-800/70 px-4 py-3 pr-11 uppercase tracking-[0.12em] text-white outline-none transition-all duration-300 placeholder:normal-case placeholder:tracking-normal focus:ring-2 focus:ring-red-500'
+              ? 'pr-9 uppercase tracking-[0.12em] placeholder:normal-case placeholder:tracking-normal'
+              : 'h-12 px-4 pr-11 uppercase tracking-[0.12em] placeholder:normal-case placeholder:tracking-normal'
           }
         />
         {code && (
@@ -106,7 +107,7 @@ export default function ReferralCodeField({ variant, className = '' }: ReferralC
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-white/55 transition-colors hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-white/55 transition-colors hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           <Gift className="h-4 w-4 shrink-0 text-white opacity-60" aria-hidden="true" />
           <span>{t('referral.field.toggle')}</span>

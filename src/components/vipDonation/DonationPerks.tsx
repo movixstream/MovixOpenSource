@@ -41,7 +41,7 @@ const DonationPerks: React.FC = () => {
           <li
             key={title}
             className={cn(
-              'flex gap-3.5 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4',
+              'flex gap-3.5 rounded-xl border border-white/[0.07] bg-white/[0.025] p-4',
               // Nombre impair : la dernière carte prend toute la ligne.
               index === PERKS.length - 1 && PERKS.length % 2 === 1 && 'sm:col-span-2'
             )}

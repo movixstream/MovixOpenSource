@@ -9,7 +9,7 @@ class CatalogRepositoryTest {
         MediaItem(id, MediaType.MOVIE, "T$id", if (poster) "/$id.jpg" else null, null, "", null, null)
 
     private fun spec(id: String, dedupe: Boolean = true, limit: Int? = null) =
-        RowSpec(id = id, title = id, path = "/x", fallbackType = MediaType.MOVIE, tier = 1, dedupe = dedupe, limit = limit)
+        RowSpec(id = id, title = id, titleEn = id, path = "/x", fallbackType = MediaType.MOVIE, dedupe = dedupe, limit = limit)
 
     @Test
     fun duplicatesAreRemovedInDisplayOrder() {
@@ -45,6 +45,19 @@ class CatalogRepositoryTest {
             ),
         )
         assertEquals(listOf("ok"), rows.map { it.spec.id })
+    }
+
+    @Test
+    fun personalGroupsReplaceTheirRow() {
+        val because = spec("parce-que").copy(kind = RowKind.BECAUSE, each = mapOf("fr" to "{{name}}", "en" to "{{name}}"))
+        val rows = CatalogRepository.assemble(
+            listOf(because, spec("a")),
+            mapOf("a" to Result.success((1..20).map { item(it) })),
+            mapOf("parce-que" to listOf(CatalogRow(because.group("1", "Dune"), (1..4).map { item(it) }), CatalogRow(because.group("2", "Dark"), listOf(item(50))))),
+        )
+        // Quatre titres suffisent à un groupe, un seul non ; ils ne reviennent pas plus bas.
+        assertEquals(listOf("parce-que:1", "a"), rows.map { it.spec.id })
+        assertEquals((5..20).toList(), rows[1].items.map { it.id })
     }
 
     @Test

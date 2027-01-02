@@ -859,7 +859,7 @@ function respondWithRetrieval(res, cacheKey, type, ...args) {
     success: false,
     pending: true,
     code: 'retrieval_in_progress',
-    message: 'Récupération Cpasmal en cours, réessayez dans quelques secondes',
+    message: 'Récupération Cpasmal en cours, réessaie dans quelques secondes',
     tmdb_id: args[0],
     ...(type === 'tv' ? { season: Number(args[1]), episode: Number(args[2]) } : {}),
   });

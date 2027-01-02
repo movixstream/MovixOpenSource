@@ -36,10 +36,10 @@ const DnsBlockBanner: React.FC = () => {
             // select-none on wrapper so touchdown doesn't start a text
             // selection, which cancels Sonner's swipe-to-dismiss. The tooltip
             // trigger re-enables select via its own styling when needed.
-            className="w-[min(92vw,420px)] flex gap-3 p-4 rounded-xl border border-red-500/50 bg-red-950/95 backdrop-blur-md shadow-2xl text-red-50 select-none"
+            className="w-[min(92vw,420px)] flex gap-3 p-4 rounded-xl border border-white/10 bg-gray-800 shadow-2xl text-white select-none"
           >
             <ShieldAlert
-              className="w-5 h-5 text-red-300 shrink-0 mt-0.5"
+              className="w-5 h-5 text-red-400 shrink-0 mt-0.5"
               aria-hidden="true"
             />
             <div className="flex-1 min-w-0">
@@ -54,16 +54,16 @@ const DnsBlockBanner: React.FC = () => {
                   type="button"
                   onClick={() => dismiss(id)}
                   aria-label={t('dnsBlock.closeAria')}
-                  className="shrink-0 -mr-1 -mt-1 p-1 rounded text-red-200/70 hover:text-red-50 hover:bg-red-900/50 transition-colors group/icon"
+                  className="shrink-0 -mr-1 -mt-1 p-1 rounded text-white/70 hover:text-white hover:bg-white/10 transition-colors group/icon"
                 >
-                  <X className="w-4 h-4 text-red-200 opacity-70 group-hover/icon:text-red-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
+                  <X className="w-4 h-4 text-white opacity-70 group-hover/icon:opacity-100 transition-[color,opacity]" />
                 </button>
               </div>
-              <p className="text-xs text-red-100/80 leading-relaxed mb-2">
+              <p className="text-xs text-white/80 leading-relaxed mb-2">
                 {t('dnsBlock.body')}
               </p>
               {wasSwitched && (
-                <p className="text-xs text-red-200/90 italic leading-relaxed mb-3">
+                <p className="text-xs text-white/70 italic leading-relaxed mb-3">
                   {t('dnsBlock.autoSwitched')}
                 </p>
               )}
@@ -74,7 +74,7 @@ const DnsBlockBanner: React.FC = () => {
                     window.open(DOWNLOAD_URL, '_blank', 'noopener,noreferrer');
                     dismiss(id);
                   }}
-                  className="flex-1 px-3 py-2 rounded-md bg-red-500 hover:bg-red-400 text-white font-semibold text-xs transition-colors"
+                  className="flex-1 px-3 py-2 rounded-[10px] bg-red-600 hover:bg-red-700 text-white font-semibold text-xs transition-colors"
                 >
                   {t('dnsBlock.downloadCta')}
                 </button>
@@ -84,7 +84,7 @@ const DnsBlockBanner: React.FC = () => {
                     navigate(HELP_PATH);
                     dismiss(id);
                   }}
-                  className="flex-1 px-3 py-2 rounded-md bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-xs transition-colors"
+                  className="flex-1 px-3 py-2 rounded-[10px] bg-white/10 hover:bg-white/20 text-white font-semibold text-xs transition-colors"
                 >
                   {t('dnsBlock.learnMoreCta')}
                 </button>
@@ -95,12 +95,11 @@ const DnsBlockBanner: React.FC = () => {
         {
           id: TOAST_ID,
           duration: Infinity,
-          position: 'bottom-center',
           // unstyled=true drops Sonner's INTERNAL default styles, but the
           // classNames.toast defined in our Toaster wrapper (sonner.tsx)
-          // still applies: bg-gray-900 + border-white/10 + shadow-lg +
-          // rounded-xl. That dark-gray/bluish frame was showing behind
-          // our custom red card. We override each one with !important via
+          // still applies: bg-gray-800 + border-white/10 + shadow-lg +
+          // rounded-xl. That frame was showing behind
+          // our own card. We override each one with !important via
           // Tailwind's `!` prefix. focus-* rules also kill the browser's
           // default blue focus ring on the <li tabIndex=0>.
           unstyled: true,

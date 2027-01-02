@@ -59,20 +59,22 @@ const image = (i) => ({ url: `https://image.tmdb.org/t/p/w342/poster${i}.jpg`, m
 test('40 affiches à 30 ms : plus de 6 à la fois', async () => {
   store.clear(); started.length = 0;
   const { handleTmdbImage } = await loadWorker();
-  let active = 0; let peak = 0;
+  let active = 0; let peak = 0; let busy = 0; let first = 0;
   respond = async () => {
     active++; peak = Math.max(peak, active);
+    const start = performance.now();
+    first ||= start;
     await delay(30);
+    busy += performance.now() - start;
     active--;
     return new Response('img');
   };
-  const t0 = Date.now();
   const responses = await Promise.all(Array.from({ length: 40 }, (_, i) => handleTmdbImage(image(i))));
-  const elapsed = Date.now() - t0;
+  const elapsed = performance.now() - first;
   assert.equal(responses.length, 40);
   assert.ok(peak > 6 && peak <= 16, `pic de requêtes simultanées : ${peak}`);
-  // 6 à la fois : 7 vagues (~210 ms) ; 16 à la fois : 3 vagues.
-  assert.ok(elapsed < 180, `40 images servies en ${elapsed} ms`);
+  // Moyenne sur toute la durée, et non un temps limite : une machine chargée ralentit les deux de la même façon.
+  assert.ok(busy / elapsed > 6, `${(busy / elapsed).toFixed(1)} images à la fois en moyenne`);
 });
 
 test('la dernière image demandée passe en premier quand la file est pleine', async () => {

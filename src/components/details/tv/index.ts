@@ -37,7 +37,7 @@ export {
   type AnimeData, type AnimeEpisode, type AnimeSeason, type TVShow, type TvEpisode, type TvSeason, type TvShowData,
 } from './tvData';
 export {
-  animeLanguageLabel, toAnimeEpisodeItem, toTvEpisodeItem, tvEpisodeWatchState, tvRuntimeText,
+  animeLanguageLabel, toAnimeEpisodeItem, toTvEpisodeItem, tvEpisodeWatchState,
   type TvEpisodeWatchState,
 } from './episodeItems';
 export { useTvShowDetails } from './useTvShowDetails';

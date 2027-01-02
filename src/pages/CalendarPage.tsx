@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/profile/ui';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -6,7 +7,10 @@ import {
   ArrowLeft, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight,
   Clock, Loader2, ListOrdered, LayoutGrid, Search, SlidersHorizontal, X,
 } from 'lucide-react';
+import { useAgeRestrictedContent } from '@/hooks/useAgeRestrictedContent';
+import { getTmdbId } from '../utils/idEncoder';
 import SEO from '../components/SEO';
+import { LoadFailure } from '@/components/LoadFailure';
 import { Button } from '../components/ui/button';
 import { SquareBackground } from '../components/ui/square-background';
 import CalendarEntryDialog from '../components/calendar/CalendarEntryDialog';
@@ -24,6 +28,7 @@ import type {
   CalendarOccurrence, CalendarPreferences,
   CalendarSource, UserCalendarEntry,
 } from '../types/calendar';
+import { Input } from '@/components/ui/input';
 
 /**
  * Version 4 : les séries en diffusion sont une source à part entière, et les
@@ -57,6 +62,12 @@ const secondaryLabel = (item: CalendarOccurrence): string | undefined =>
 const COMBINING_MARKS = new RegExp('[\\u0300-\\u036f]', 'g');
 const searchable = (value: string): string =>
   value.normalize('NFD').replace(COMBINING_MARKS, '').toLowerCase();
+
+/** Titre TMDB d'un événement, lu dans le lien vers sa fiche ; sans lien, il est masqué sous une limite d'âge. */
+const linkedTitle = ({ href }: CalendarOccurrence) => {
+  const [, mediaType, id] = /^\/(movie|tv)\/([^/?#]+)/.exec(href ?? '') ?? [];
+  return { id: Number(id ? getTmdbId(id) ?? NaN : NaN), media_type: mediaType };
+};
 
 /**
  * Ce que voit quelqu'un qui ouvre la page sans rien avoir réglé.
@@ -131,9 +142,12 @@ const CalendarPage: React.FC = () => {
 
   const [prefs, setPrefs] = useState<CalendarPreferences>(readPrefs);
   const [cursor, setCursor] = useState(() => { const now = new Date(); return { year: now.getFullYear(), month: now.getMonth() }; });
-  const [auto, setAuto] = useState<CalendarOccurrence[]>([]);
+  const [found, setAuto] = useState<CalendarOccurrence[]>([]);
+  const { items: auto, isFiltering } = useAgeRestrictedContent(found, linkedTitle);
   const [entries, setEntries] = useState<UserCalendarEntry[]>(() => readCalendarEntries());
   const [loading, setLoading] = useState(true);
+  const [partial, setPartial] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -176,14 +190,15 @@ const CalendarPage: React.FC = () => {
     const cached = readCachedCalendarOccurrences(options);
     setAuto(cached ?? []);
     setLoading(cached === null);
+    setPartial(false);
 
     buildCalendarOccurrences(options)
-      .then((result) => { if (!stale) setAuto(result); })
-      .catch(() => { if (!stale && cached === null) setAuto([]); })
+      .then((result) => { if (!stale) { setAuto(result.occurrences); setPartial(result.partial); } })
+      .catch(() => { if (!stale) { setPartial(true); if (cached === null) setAuto([]); } })
       .finally(() => { if (!stale) setLoading(false); });
 
     return () => { stale = true; };
-  }, [fromKey, toKey, prefs.sources]);
+  }, [fromKey, toKey, prefs.sources, attempt]);
 
   const refreshEntries = useCallback(() => setEntries(readCalendarEntries()), []);
 
@@ -384,20 +399,20 @@ const CalendarPage: React.FC = () => {
 
       <motion.div
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}
-        className="min-h-screen px-4 pb-20 pt-24 md:px-8"
+        className="mx-auto min-h-screen max-w-[1920px] px-3 pb-20 pt-24 sm:px-6 md:px-12 lg:px-20"
       >
-        <div className="mx-auto max-w-7xl">
+        <div>
           {/* ── En-tête ─────────────────────────────────────────────── */}
           <div className="mb-8 flex flex-wrap items-center gap-4">
             <Button variant="outline" size="icon" onClick={() => navigate(-1)} aria-label={t('common.back')}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
             <div className="flex items-center gap-3">
-              <div className="rounded-2xl border border-red-500/20 bg-gradient-to-br from-red-600/25 to-red-500/5 p-3">
+              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
                 <CalendarDays className="h-7 w-7 text-red-400" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold text-white md:text-3xl">{t('calendar.title')}</h1>
+                <h1 className="text-3xl font-bold text-white">{t('calendar.title')}</h1>
                 <p className="text-sm text-white/50">
                   {t('calendar.subtitle', { count: stats.month })}
                 </p>
@@ -411,7 +426,7 @@ const CalendarPage: React.FC = () => {
           </div>
 
           {/* Repères chiffrés — trois nombres pour situer le mois d'un coup d'œil. */}
-          <div className="mb-6 flex flex-wrap gap-x-8 gap-y-2 rounded-2xl border border-white/10 bg-black/40 px-5 py-4">
+          <div className="mb-6 flex flex-wrap gap-x-8 gap-y-2 rounded-xl border border-white/10 bg-black/40 px-5 py-4">
             {([
               ...(stats.showRelative
                 ? ([['today', stats.today], ['week', stats.week]] as const)
@@ -430,7 +445,7 @@ const CalendarPage: React.FC = () => {
           </div>
 
           {/* ── Barre d'outils ──────────────────────────────────────── */}
-          <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-black/40 p-3">
+          <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-black/40 p-3">
             <div className="flex items-center gap-1">
               <Button className="group/icon" variant="ghost" size="icon" onClick={() => shiftMonth(-1)} aria-label={t('calendar.previousMonth')}>
                 <ChevronLeft className="h-5 w-5 text-white opacity-70 group-hover/icon:opacity-100 transition-opacity duration-200" />
@@ -445,12 +460,12 @@ const CalendarPage: React.FC = () => {
 
             <Button variant="outline" size="sm" onClick={goToday}>{t('calendar.today')}</Button>
 
-            {loading && <Loader2 className="h-4 w-4 animate-spin text-red-400" />}
+            {(loading || isFiltering) && <Loader2 className="h-4 w-4 animate-spin text-red-400" />}
 
             {/* Recherche — filtre les événements affichés, toutes vues confondues. */}
             <div className="relative min-w-[10rem] flex-1 sm:max-w-xs">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white opacity-40" />
-              <input
+              <Input
                 type="search"
                 value={query}
                 onChange={(event) => {
@@ -460,7 +475,7 @@ const CalendarPage: React.FC = () => {
                   setSelectedDay(null);
                 }}
                 placeholder={t('calendar.searchPlaceholder')}
-                className="h-9 w-full rounded-lg border border-white/10 bg-white/5 pl-9 pr-8 text-sm text-white placeholder:text-white/35 outline-none transition-colors focus:border-red-500/40 focus:bg-white/[0.08] [&::-webkit-search-cancel-button]:hidden"
+                className="h-9 pl-9 pr-8 [&::-webkit-search-cancel-button]:hidden"
               />
               {query && (
                 <button
@@ -475,7 +490,7 @@ const CalendarPage: React.FC = () => {
 
             <div className="ml-auto flex items-center gap-2">
               <Button
-                variant={filtersOpen ? 'destructive' : 'outline'}
+                variant={filtersOpen ? 'default' : 'outline'}
                 size="sm"
                 className="gap-2"
                 onClick={() => setFiltersOpen((open) => !open)}
@@ -483,7 +498,7 @@ const CalendarPage: React.FC = () => {
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 {t('calendar.filters')}
                 {hiddenFilterCount > 0 && (
-                  <span className="rounded-full bg-red-500/20 px-1.5 text-[11px] font-semibold text-red-200">
+                  <span className="rounded-full bg-white/20 px-1.5 text-[11px] font-semibold text-white">
                     {hiddenFilterCount}
                   </span>
                 )}
@@ -514,7 +529,7 @@ const CalendarPage: React.FC = () => {
                 exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.2 }}
                 className="mb-6 overflow-hidden"
               >
-                <div className="rounded-2xl border border-white/10 bg-black/40 p-5">
+                <div className="rounded-xl border border-white/10 bg-black/40 p-5">
                   <div className="mb-4 flex items-center justify-between gap-3">
                     <p className="text-xs text-white/40">
                       {hiddenFilterCount > 0
@@ -544,7 +559,7 @@ const CalendarPage: React.FC = () => {
                             onClick={() => setPrefs((current) => ({ ...current, sources: toggle(current.sources, source) }))}
                             className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-all ${
                               active
-                                ? 'border-red-500/40 bg-red-500/15 text-red-100'
+                                ? 'border-red-600 bg-red-600 text-white'
                                 : 'border-white/10 bg-white/5 text-white/50 hover:bg-white/10'
                             }`}
                           >
@@ -591,7 +606,7 @@ const CalendarPage: React.FC = () => {
               Un mois sans résultat propose de poursuivre la recherche sur les
               mois voisins plutôt que d'afficher une grille muette. */}
           {prefs.view === 'month' && searchActive && (
-            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-black/40 px-4 py-3">
+            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-black/40 px-4 py-3">
               {searchHits.length > 0 ? (
                 <>
                   <span className="mr-1 text-xs text-white/50">
@@ -616,7 +631,7 @@ const CalendarPage: React.FC = () => {
                       }}
                       className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium capitalize transition-all ${
                         selectedDay === hit.key
-                          ? 'border-red-500/40 bg-red-500/15 text-red-100'
+                          ? 'border-red-600 bg-red-600 text-white'
                           : 'border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white'
                       }`}
                     >
@@ -655,9 +670,13 @@ const CalendarPage: React.FC = () => {
             </div>
           )}
 
+          {partial && !loading && (found.length === 0
+            ? <LoadFailure title={t('calendar.unreachable')} onRetry={() => setAttempt((n) => n + 1)} />
+            : <p role="status" className="mb-4 text-sm text-white/70">{t('calendar.partial')}</p>)}
+
           {/* ── Grille mensuelle ────────────────────────────────────── */}
           {prefs.view === 'month' ? (
-            <div className="overflow-hidden rounded-2xl border border-white/10 bg-black/40">
+            <div className="overflow-hidden rounded-xl border border-white/10 bg-black/40">
               <div className="grid grid-cols-7 border-b border-white/10">
                 {weekdayLabels.map((label) => (
                   <div key={label} className="px-2 py-3 text-center text-[11px] font-semibold uppercase tracking-wider text-white/40">
@@ -683,13 +702,14 @@ const CalendarPage: React.FC = () => {
                       key={key}
                       onClick={() => setSelectedDay(isSelected ? null : key)}
                       className={`group relative min-h-[104px] border-b border-r border-white/[0.06] p-2 text-left align-top transition-colors [&:nth-child(7n)]:border-r-0 ${
-                        outside ? 'bg-black/20' : 'hover:bg-white/[0.04]'
-                      } ${isHit && !isSelected ? 'bg-red-500/[0.06] ring-1 ring-inset ring-red-500/25' : ''} ${
+                        isSelected ? '' : outside ? 'bg-black/20' : 'hover:bg-white/[0.04]'
+                      } ${isHit && !isSelected ? 'bg-white/10 ring-1 ring-inset ring-white/20' : ''} ${
                         isMiss ? 'opacity-40' : ''
-                      } ${isSelected ? 'bg-red-500/10 ring-1 ring-inset ring-red-500/40' : ''}`}
+                      } ${isSelected ? 'bg-red-600' : ''}`}
                     >
                       <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
-                        isToday ? 'bg-red-600 text-white'
+                        isSelected ? (isToday ? 'bg-white text-red-600' : 'text-white')
+                          : isToday ? 'bg-red-600 text-white'
                           : outside ? 'text-white/25' : 'text-white/70'
                       }`}>
                         {day.getDate()}
@@ -729,34 +749,19 @@ const CalendarPage: React.FC = () => {
           ) : (
             /* ── Agenda ──────────────────────────────────────────────── */
             <div className="space-y-6">
-              {agendaDays.length === 0 && !loading && (
-                <div className="rounded-2xl border border-white/10 bg-black/40 py-16 text-center">
-                  <CalendarDays className="mx-auto mb-4 h-10 w-10 text-white opacity-20" />
-                  {/* Un mois vidé par une recherche, par un filtre ou réellement
-                      vide demandent trois gestes différents : effacer la
-                      recherche, réafficher les sources, ou rien du tout. */}
-                  <p className="text-white/50">
-                    {query.trim()
-                      ? t('calendar.emptySearch', { query: query.trim() })
-                      : hiddenFilterCount > 0 ? t('calendar.emptyFiltered') : t('calendar.emptyMonth')}
-                  </p>
-                  {query.trim() && (
-                    <button
-                      onClick={() => setQuery('')}
-                      className="mt-3 text-sm text-red-300 underline-offset-4 transition-colors hover:text-red-200 hover:underline"
-                    >
-                      {t('calendar.clearSearch')}
-                    </button>
-                  )}
-                  {!query.trim() && hiddenFilterCount > 0 && (
-                    <button
-                      onClick={resetFilters}
-                      className="mt-3 text-sm text-red-300 underline-offset-4 transition-colors hover:text-red-200 hover:underline"
-                    >
-                      {t('calendar.resetFilters')}
-                    </button>
-                  )}
-                </div>
+              {agendaDays.length === 0 && !loading && !isFiltering && !(partial && found.length === 0) && (
+                <EmptyState
+                  icon={<CalendarDays />}
+                  // Un mois vidé par une recherche, par un filtre ou réellement
+                  // vide demandent trois gestes différents : effacer la
+                  // recherche, réafficher les sources, ou rien du tout.
+                  title={query.trim()
+                    ? t('calendar.emptySearch', { query: query.trim() })
+                    : hiddenFilterCount > 0 ? t('calendar.emptyFiltered') : t('calendar.emptyMonth')}
+                  action={query.trim()
+                    ? { label: t('calendar.clearSearch'), onClick: () => setQuery('') }
+                    : hiddenFilterCount > 0 ? { label: t('calendar.resetFilters'), onClick: resetFilters } : undefined}
+                />
               )}
               {agendaDays.map(([key, items]) => (
                 <div key={key}>
@@ -804,13 +809,13 @@ const CalendarPage: React.FC = () => {
                 id="calendar-day-panel"
                 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}
                 transition={{ duration: 0.2 }}
-                className="mt-6 rounded-2xl border border-white/10 bg-black/40 p-5"
+                className="mt-6 rounded-xl border border-white/10 bg-black/40 p-5"
               >
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <h2 className="text-sm font-semibold capitalize text-white">{dayLabel(selectedDay)}</h2>
                   <button
                     onClick={() => setDialog({ open: true, entry: null, date: selectedDay })}
-                    className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/70 transition-colors hover:bg-white/10 hover:text-white group/icon"
+                    className="flex items-center gap-1.5 rounded-[10px] border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/70 transition-colors hover:bg-white/10 hover:text-white group/icon"
                   >
                     <CalendarPlus className="h-3.5 w-3.5 text-white opacity-70 group-hover/icon:opacity-100 transition-[color,opacity]" />
                     {t('calendar.addOnThisDay')}

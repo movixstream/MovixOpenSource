@@ -22,14 +22,11 @@
 // d'avatar (`AvatarSelector`) : framer-motion, portail d'overlay, fondu du
 // voile et léger zoom du panneau.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, ExternalLink, Loader2, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, ExternalLink, Loader2, ShieldCheck } from 'lucide-react';
 
 import TurnstileWidget from './TurnstileWidget';
 import { Button } from './ui/button';
-import { getOverlayPortalRoot } from '../utils/overlayPortal';
 import { isUserVip } from '../utils/vipUtils';
 import { hasAdToOpen, openGoLinks } from '../services/monetizationConfig';
 import {
@@ -37,6 +34,7 @@ import {
   type ResolveSwiftfluxParams,
   type SwiftfluxPlayback,
 } from '../services/swiftfluxService';
+import ReusableModal from '@/components/ui/reusable-modal';
 
 type GateStep = 'ad' | 'verify' | 'resolving' | 'error';
 
@@ -74,14 +72,6 @@ const SwiftfluxGate: React.FC<SwiftfluxGateProps> = ({ request, onResolved, onCl
     setIsClosing(true);
     closeTimerRef.current = window.setTimeout(onClose, 300);
   }, [isClosing, onClose]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [close]);
 
   const openAd = useCallback(() => {
     // Dans le geste du clic ; une pop-up refusée n'empêche pas d'avancer.
@@ -127,11 +117,11 @@ const SwiftfluxGate: React.FC<SwiftfluxGateProps> = ({ request, onResolved, onCl
         : AlertTriangle;
 
   const iconClass = step === 'ad'
-    ? 'text-indigo-400'
+    ? 'text-white/80'
     : step === 'verify'
       ? 'text-emerald-400'
       : step === 'resolving'
-        ? 'text-indigo-400 animate-spin'
+        ? 'text-white/80 animate-spin'
         : 'text-amber-400';
 
   const title = step === 'ad'
@@ -150,90 +140,53 @@ const SwiftfluxGate: React.FC<SwiftfluxGateProps> = ({ request, onResolved, onCl
         ? t('watch.swiftflux.resolvingDescription')
         : error || t('watch.swiftflux.genericError');
 
-  const modalContent = (
-    <AnimatePresence mode="wait">
-      {!isClosing && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.3 }}
-          data-lenis-prevent
-          className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-[100000]"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) close();
-          }}
-        >
-          <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.95, opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="bg-gray-900 rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto"
-          >
-            <div className="flex justify-between items-start gap-4 mb-4">
-              <h3 className="text-xl font-bold text-white">{title}</h3>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={close}
-                aria-label={t('common.close')}
-                className="text-gray-400 hover:text-white p-2 -mr-2 -mt-1 rounded-lg hover:bg-gray-800 transition-colors flex-shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </motion.button>
-            </div>
+  return (
+    <ReusableModal isOpen={!isClosing} onClose={close} title={title} className="max-w-md">
+      <div className="text-center">
+        <StepIcon className={`mx-auto h-12 w-12 mb-4 ${iconClass}`} />
+        <p className="text-gray-300 mb-6">{description}</p>
 
-            <div className="text-center">
-              <StepIcon className={`mx-auto h-12 w-12 mb-4 ${iconClass}`} />
-              <p className="text-gray-300 mb-6">{description}</p>
+        {step === 'ad' && (
+          <div className="flex flex-col items-center gap-4">
+            <Button onClick={openAd} className="w-full sm:w-auto px-8">
+              {t('watch.swiftflux.openAd')}
+            </Button>
+            <button
+              type="button"
+              onClick={close}
+              className="text-sm text-gray-400 hover:text-gray-200 underline"
+            >
+              {t('watch.swiftflux.chooseAnother')}
+            </button>
+          </div>
+        )}
 
-              {step === 'ad' && (
-                <div className="flex flex-col items-center gap-4">
-                  <Button onClick={openAd} className="w-full sm:w-auto px-8">
-                    {t('watch.swiftflux.openAd')}
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={close}
-                    className="text-sm text-gray-400 hover:text-gray-200 underline"
-                  >
-                    {t('watch.swiftflux.chooseAnother')}
-                  </button>
-                </div>
-              )}
+        {step === 'verify' && (
+          <div className="flex justify-center">
+            <TurnstileWidget
+              onTokenChange={setToken}
+              resetSignal={resetSignal}
+              action="swiftflux-playback"
+              // Le serveur ne dispense personne sur cette route : l'équipe
+              // passe le challenge comme tout le monde, sinon elle
+              // enverrait un marqueur que Cloudflare refuse.
+              forceChallenge
+              className="origin-center scale-[0.85] sm:scale-100"
+            />
+          </div>
+        )}
 
-              {step === 'verify' && (
-                <div className="flex justify-center">
-                  <TurnstileWidget
-                    onTokenChange={setToken}
-                    resetSignal={resetSignal}
-                    action="swiftflux-playback"
-                    // Le serveur ne dispense personne sur cette route : l'équipe
-                    // passe le challenge comme tout le monde, sinon elle
-                    // enverrait un marqueur que Cloudflare refuse.
-                    forceChallenge
-                    className="origin-center scale-[0.85] sm:scale-100"
-                  />
-                </div>
-              )}
-
-              {step === 'error' && (
-                <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                  <Button onClick={retry} className="px-8">{t('watch.swiftflux.retry')}</Button>
-                  <Button variant="ghost" onClick={close} className="px-8">
-                    {t('watch.swiftflux.chooseAnother')}
-                  </Button>
-                </div>
-              )}
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+        {step === 'error' && (
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Button onClick={retry} className="px-8">{t('watch.swiftflux.retry')}</Button>
+            <Button variant="ghost" onClick={close} className="px-8">
+              {t('watch.swiftflux.chooseAnother')}
+            </Button>
+          </div>
+        )}
+      </div>
+    </ReusableModal>
   );
-
-  return createPortal(modalContent, getOverlayPortalRoot());
 };
 
 export default SwiftfluxGate;

@@ -1133,7 +1133,7 @@ router.get("/movie/:tmdbId", async (req, res) => {
       res.status(202).json({
         success: false,
         pending: true,
-        message: "Recherche en cours, reessayez dans quelques secondes",
+        message: "Recherche en cours, reessaie dans quelques secondes",
         tmdb_id: tmdbId,
       });
 
@@ -1183,7 +1183,7 @@ router.get("/tv/:tmdbId/:season", async (req, res) => {
       res.status(202).json({
         success: false,
         pending: true,
-        message: "Recherche en cours, reessayez dans quelques secondes",
+        message: "Recherche en cours, reessaie dans quelques secondes",
         tmdb_id: tmdbId,
         season: parseInt(season),
       });

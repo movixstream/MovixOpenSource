@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { connect, openRoom, skip, sleep, waitFor } from './helpers/watchpartyServer.mjs';
+import { connect, openRoom, post, skip, sleep, waitFor } from './helpers/watchpartyServer.mjs';
 
 // Mode Synchro (`lossless`) sur le vrai serveur, avec des données fictives : le
 // salon attend qui prend du retard, repart depuis le plus en retard, et annonce
@@ -52,6 +52,7 @@ test('Synchro : tout le monde prêt, le salon repart du plus en retard et annonc
   assert.equal(event.position, 0.2, 'repart de la position du plus en retard');
   assert.ok(event.serverNow - pause.serverNow >= 1000 - TIMER_SLACK_MS, 'laisse le temps à chacun de donner sa position d’arrêt');
   assert.equal((await message).text, '▶️ Reprise : tout le monde est prêt. Paul tout de suite, Hôte dans 1,5 s.');
+  assert.equal((await message).textEn, '▶️ Resuming: everyone is ready. Paul right away, Hôte in 1.5 s.');
 });
 
 test('Synchro : une position donnée avant un saut ne retarde pas la reprise', { skip }, async (t) => {
@@ -85,7 +86,7 @@ test('Synchro : une lecture demandée pendant une attente part quand le retardat
   assert.equal((await play).position, 0);
 });
 
-test('Synchro : seul l’hôte peut ne plus attendre quelqu’un, et le salon repart sans lui', { skip }, async (t) => {
+test('Synchro : qui commande peut ne plus attendre quelqu’un, et le salon repart sans lui', { skip }, async (t) => {
   const { host, guests: [paul, marie] } = await openRoom(t, { guests: ['Paul', 'Marie'], syncMode: 'lossless' });
   await startPlaying(host, paul, 50);
   await waitForPaul(host, paul, 45);
@@ -317,7 +318,9 @@ test('Synchro : la reprise laisse au moins deux fois le délai des ordres après
   await measured;
   await startPlaying(host, paul);
   const { pause } = await waitForPaul(host, paul);
-  assert.equal(pause.scheduledAt - pause.serverNow, 850);
+  // Un ordre donné dans la même milliseconde que le précédent part 1 ms après lui.
+  const pauseDelay = pause.scheduledAt - pause.serverNow;
+  assert.ok(pauseDelay === 850 || pauseDelay === 851, `pause planifiée à ${pauseDelay} ms`);
 
   const resume = scheduled(host, 'play', 4000);
   host.emit('lossless:report', { waiting: false, position: 0.2 });
@@ -340,7 +343,7 @@ test('Synchro, mode démocratique : à trois, même ordre pour tous, auteur comp
   await sleep(100);
 
   const texts = [];
-  host.on('room:chat', (message) => { if (message.type === 'system') texts.push(message.text); });
+  host.on('room:chat', (message) => { if (message.type === 'system') { texts.push(message.text); assert.ok(message.textEn, message.text); } });
   const toHost = scheduled(host, 'play');
   const toPaul = scheduled(paul, 'play');
   paul.emit('playback:update', { isPlaying: true, position: 100, reason: 'play' }, ack);
@@ -368,13 +371,13 @@ test('Synchro : un arrivant pendant une attente est attendu, sans ramener le sal
   const { host, guests: [paul, marie] } = await openRoom(t, { guests: ['Paul', 'Marie'], syncMode: 'lossless' });
   await startPlaying(host, paul, 30);
   await waitForPaul(host, paul, 29);
-  // Marie arrive : son lecteur, pas encore placé ni chargé, est à 0.
-  marie.emit('lossless:report', { waiting: false, position: 0, ready: false });
+  // Marie arrive : son lecteur n'est pas encore placé ni chargé.
+  marie.emit('lossless:report', { waiting: false, position: null, ready: false });
   const stillWaiting = announced(host, 'Le salon attend encore Marie.', 4000);
   paul.emit('lossless:report', { waiting: false, position: 29 });
   await stillWaiting;
   const play = scheduled(host, 'play', 4000);
-  marie.emit('lossless:report', { waiting: false, position: 0, ready: true });
+  marie.emit('lossless:report', { waiting: false, position: null, ready: true });
   assert.equal((await play).position, 29);
 });
 
@@ -403,4 +406,186 @@ test('Synchro vers Fluide : une pause voulue reste une pause', { skip }, async (
   host.emit('sync:setMode', { mode: 'pro' });
   await changed;
   await assert.rejects(waitFor(paul, 'playback:state', (state) => state.isPlaying, 400));
+});
+
+// Coupure : la connexion se ferme sans que la personne ait quitté le salon.
+const cut = (socket) => socket.io.engine.close();
+const AWAY = { WATCHPARTY_AWAY_GRACE_MS: '600' };
+const isPlaying = (socket) => waitFor(socket, 'playback:state').then((state) => state.isPlaying);
+
+test('Coupure courte : la place, le rang et les droits sont gardés, rien ne s’arrête', { skip }, async (t) => {
+  const { base, roomId, host, guests: [paul], hostToken } = await openRoom(t, { guests: ['Paul'], syncMode: 'lossless', env: AWAY });
+  await startPlaying(host, paul, 50);
+  const events = [];
+  paul.onAny((event, value) => events.push(event === 'room:chat' ? value.text : event));
+  cut(host);
+  await sleep(200);
+  const back = await connect(t, base, roomId, hostToken, 'Hôte');
+  await sleep(800);
+  assert.deepEqual(events.filter((event) => /schedule|lossless|Hôte/.test(event) && event !== 'lossless:state'), []);
+  const info = waitFor(paul, 'room:info');
+  back.emit('control:setMode', { mode: 'host-only' });
+  back.emit('sync:setMode', { mode: 'pro' });
+  assert.equal((await info).hostId, back.id);
+});
+
+test('Synchro : après une longue coupure le salon s’arrête, attend, puis repart d’où la personne en était', { skip }, async (t) => {
+  const { base, roomId, host, guests: [paul], tokens: [paulToken] } = await openRoom(t, { guests: ['Paul'], syncMode: 'lossless', env: AWAY });
+  await startPlaying(host, paul, 50);
+  const cutAt = Date.now();
+  const paused = scheduled(host, 'pause');
+  const message = announced(host, 'Pause automatique : le salon attend Paul.');
+  cut(paul);
+  await Promise.all([paused, message]);
+  assert.ok(Date.now() - cutAt >= 600 - TIMER_SLACK_MS, 'jamais avant le délai');
+  // Lecture demandée entre-temps : le salon attend toujours.
+  host.emit('playback:update', { isPlaying: true, position: 51, reason: 'play' }, ack);
+  await announced(host, 'le salon attend encore Paul');
+
+  const back = await connect(t, base, roomId, paulToken, 'Paul');
+  const play = scheduled(host, 'play', 4000);
+  // Revenu loin derrière : plus aucune limite, personne ne saute.
+  back.emit('lossless:report', { waiting: false, position: 12, ready: true });
+  assert.equal((await play).position, 12);
+});
+
+test('Synchro : « Ne plus attendre » marche pour une personne disparue, par toute personne qui commande', { skip }, async (t) => {
+  const { host, guests: [paul, marie] } = await openRoom(t, { guests: ['Paul', 'Marie'], syncMode: 'lossless', democratic: true, env: AWAY });
+  await startPlaying(host, paul, 50);
+  const waited = waitFor(marie, 'lossless:state', (state) => state.waitingFor.length === 1);
+  cut(paul);
+  const { id } = (await waited).waitingFor[0];
+  const gone = waitFor(marie, 'room:participants', (list) => list.length === 2);
+  const play = scheduled(marie, 'play', 4000);
+  marie.emit('lossless:skip', { participantId: id });
+  await Promise.all([gone, play]);
+});
+
+test('Synchro : l’hôte disparu, le plus ancien commande et peut ne plus l’attendre', { skip }, async (t) => {
+  const { host, guests: [paul, marie] } = await openRoom(t, { guests: ['Paul', 'Marie'], syncMode: 'lossless', env: AWAY });
+  await startPlaying(host, paul, 50);
+  const hostId = host.id;
+  const promoted = waitFor(marie, 'room:info', (info) => info.hostId === paul.id);
+  const waited = waitFor(paul, 'lossless:state', (state) => state.waitingFor.some(({ id }) => id === hostId));
+  cut(host);
+  await Promise.all([promoted, waited]);
+  const play = scheduled(marie, 'play', 4000);
+  paul.emit('lossless:skip', { participantId: hostId });
+  await play;
+});
+
+test('Synchro : « Quitter » n’est jamais attendu', { skip }, async (t) => {
+  const { host, guests: [paul] } = await openRoom(t, { guests: ['Paul'], syncMode: 'lossless', env: AWAY });
+  await startPlaying(host, paul, 50);
+  const paused = scheduled(host, 'pause', 1200).then(() => true, () => false);
+  paul.disconnect();
+  assert.equal(await paused, false);
+});
+
+test('Fluide : après une longue coupure le salon continue sans la personne', { skip }, async (t) => {
+  const { host, guests: [paul] } = await openRoom(t, { guests: ['Paul'], syncMode: 'pro', env: AWAY });
+  await startPlaying(host, paul, 50);
+  const left = announced(host, 'Paul a quitté');
+  cut(paul);
+  await left;
+  host.emit('playback:getState');
+  assert.equal(await isPlaying(host), true);
+});
+
+test('Appli relancée : entrer de nouveau le code rend la place gardée', { skip }, async (t) => {
+  const { base, roomId, roomCode, host, guests: [paul], tokens: [paulToken] } = await openRoom(t, { guests: ['Paul'], syncMode: 'lossless', env: AWAY });
+  await startPlaying(host, paul, 50);
+  const waited = waitFor(host, 'lossless:state', (state) => state.waitingFor.length === 1);
+  cut(paul);
+  await waited;
+  assert.equal((await post(base, 'join', { roomCode, nickname: 'Paul', token: paulToken })).token, paulToken);
+  const back = waitFor(host, 'room:participants', (list) => list.length === 2 && list.every((p) => p.isActive));
+  await connect(t, base, roomId, paulToken, 'Paul');
+  await back;
+  // Place occupée : le même jeton ne sert pas deux fois.
+  assert.notEqual((await post(base, 'join', { roomCode, nickname: 'Paul', token: paulToken })).token, paulToken);
+});
+
+test('Synchro : en pause pour lui seul, un invité ne retient ni ne ramène le salon', { skip }, async (t) => {
+  const { host, guests: [paul] } = await openRoom(t, { guests: ['Paul'], syncMode: 'lossless' });
+  await startPlaying(host, paul, 50);
+  await waitForPaul(host, paul, 40);
+  const play = scheduled(host, 'play', 4000);
+  paul.emit('lossless:report', { waiting: false, position: null, ready: true, apart: true });
+  assert.ok((await play).position >= 50);
+});
+
+test('Synchro : un invité sans contrôle ne ramène pas le salon loin en arrière', { skip }, async (t) => {
+  const { host, guests: [paul] } = await openRoom(t, { guests: ['Paul'], syncMode: 'lossless' });
+  await startPlaying(host, paul, 600);
+  await waitForPaul(host, paul, 598);
+  const resume = scheduled(host, 'play', 4000);
+  host.emit('lossless:report', { waiting: false, position: 601 });
+  paul.emit('lossless:report', { waiting: false, position: 0 });
+  assert.equal((await resume).position, 601);
+});
+
+test('Synchro : un invité sans contrôle ne ramène pas non plus le salon loin en arrière par étapes', { skip }, async (t) => {
+  const { host, guests: [paul] } = await openRoom(t, { guests: ['Paul'], syncMode: 'lossless' });
+  await startPlaying(host, paul, 600);
+  await waitForPaul(host, paul, 598);
+  const first = scheduled(host, 'play', 4000);
+  host.emit('lossless:report', { waiting: false, position: 600 });
+  paul.emit('lossless:report', { waiting: false, position: 550 });
+  assert.equal((await first).position, 550);
+  await sleep(3100);
+  await waitForPaul(host, paul, 552);
+  const second = scheduled(host, 'play', 4000);
+  host.emit('lossless:report', { waiting: false, position: 553 });
+  paul.emit('lossless:report', { waiting: false, position: 500 });
+  assert.equal((await second).position, 553);
+});
+
+test('Synchro : l’hôte très en retard ramène le salon, et ses invités restent attendus là', { skip }, async (t) => {
+  const { host, guests: [paul] } = await openRoom(t, { guests: ['Paul'], syncMode: 'lossless' });
+  await startPlaying(host, paul, 600);
+  await waitForPaul(host, paul, 598);
+  const first = scheduled(host, 'play', 4000);
+  host.emit('lossless:report', { waiting: false, position: 500 });
+  paul.emit('lossless:report', { waiting: false, position: 600 });
+  assert.equal((await first).position, 500);
+  await sleep(3100);
+  await waitForPaul(host, paul, 501);
+  const second = scheduled(host, 'play', 4000);
+  host.emit('lossless:report', { waiting: false, position: 503 });
+  paul.emit('lossless:report', { waiting: false, position: 501 });
+  assert.equal((await second).position, 501);
+});
+
+test('Synchro : un invité sans contrôle ne fait pas avancer le salon', { skip }, async (t) => {
+  const { host, guests: [paul] } = await openRoom(t, { guests: ['Paul'], syncMode: 'lossless' });
+  await startPlaying(host, paul, 600);
+  await waitForPaul(host, paul, 598);
+  const resume = scheduled(host, 'play', 4000);
+  paul.emit('lossless:report', { waiting: false, position: 900 });
+  const { position } = await resume;
+  assert.ok(position >= 600 && position < 610, `reprise à ${position}`);
+});
+
+test('Synchro : une pause pour soi ne permet pas d’enchaîner les attentes', { skip }, async (t) => {
+  const { host, guests: [paul] } = await openRoom(t, { guests: ['Paul'], syncMode: 'lossless' });
+  await startPlaying(host, paul);
+  await waitForPaul(host, paul);
+  const play = scheduled(host, 'play', 4000);
+  paul.emit('lossless:report', { waiting: false, position: 0.2 });
+  await play;
+  const paused = scheduled(host, 'pause', 600).then(() => true, () => false);
+  paul.emit('lossless:report', { waiting: false, position: null, ready: true, apart: true });
+  paul.emit('lossless:report', { waiting: true, position: 0.3 });
+  assert.equal(await paused, false);
+});
+
+test('Synchro : « Ne plus attendre » ne retire pas une personne dont la coupure est encore courte', { skip }, async (t) => {
+  const { host, guests: [paul] } = await openRoom(t, { guests: ['Paul'], syncMode: 'lossless' });
+  const { id } = paul;
+  const skipped = announced(host, 'attend plus Paul', 500).then(() => true, () => false);
+  cut(paul);
+  await sleep(100);
+  host.emit('lossless:skip', { participantId: id });
+  assert.equal(await skipped, false);
 });
