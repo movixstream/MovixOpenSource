@@ -175,6 +175,14 @@ Cas partagés : `listes-partagees.json`.
 - Un code se tape seul ou avec son adresse. Chaque titre n'est montré qu'une fois.
 - Une liste vient d'un autre membre : seules les affiches de TMDB et les avatars de Movix sont chargés.
 
+## Saisons et épisodes à venir
+
+Cas partagés : `saisons.json`, `episodes-sortis.json` et `episodes-a-venir.json`. Code du site et de LG : `src/utils/tvSeasons.ts` et `src/utils/episodeDates.ts`.
+
+- Une saison sans épisode n'est pas montrée. Une saison compte dès que son premier épisode est sorti.
+- Sans heure connue, un épisode est sorti dès le jour annoncé. Avant, sa date est affichée.
+- Date absente ou impossible : rien n'est affiché.
+
 ## Mon année et Demandes
 
 Cas partagés : `annee-demandes.json`.
