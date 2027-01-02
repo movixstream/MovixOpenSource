@@ -9,6 +9,7 @@ struct LinkScreen: View {
     let onDone: () -> Void
 
     @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
     @State private var start: LinkStart?
     @State private var verificationURL: String?
     @State private var expiresAt: Date?
@@ -16,7 +17,6 @@ struct LinkScreen: View {
     /// Chaque nouvelle valeur demande un nouveau code (expiration, échec).
     @State private var generation = 0
     @FocusState private var laterFocused: Bool
-    @State private var enteringVip = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -70,9 +70,13 @@ struct LinkScreen: View {
                     .foregroundStyle(Theme.textMuted)
                     .padding(.bottom, 60)
 
-                HStack(spacing: 20) {
-                    // Comme sur Android : une clé VIP sans relier de compte.
-                    Button { enteringVip = true } label: { Text("Utiliser une clé VIP") }
+                HStack(spacing: Theme.Layout.buttonSpacing) {
+                    // Une clé VIP sans relier de compte : ses réglages, comme sur les autres télés.
+                    Button {
+                        router.opensVip = true
+                        router.show(.settings)
+                        onDone()
+                    } label: { Text("Utiliser une clé VIP") }
                         .buttonStyle(PillButtonStyle())
                     Button(action: onDone) { Text("Plus tard") }
                         .buttonStyle(PillButtonStyle())
@@ -85,11 +89,6 @@ struct LinkScreen: View {
             .padding(.top, 240)
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.trailing, 240)
-            .sheet(isPresented: $enteringVip, onDismiss: {
-                if model.vip.activeKey != nil { onDone() }
-            }) {
-                VipKeySheet()
-            }
         }
         .ignoresSafeArea()
         .onExitCommand(perform: onDone)
@@ -129,7 +128,7 @@ struct LinkScreen: View {
         if failed {
             Text("Le serveur Movix ne répond pas. Nouvel essai dans quelques secondes.")
                 .font(Theme.body(26))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.error)
         } else if let expiresAt, start != nil {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let remaining = max(0, Int(expiresAt.timeIntervalSince(context.date).rounded(.up)))
@@ -220,12 +219,12 @@ private struct Step: View {
     }
 }
 
-/// Les 5 caractères du code, chacun dans sa case ; des points tant qu'il n'est pas là.
+/// Les 5 caractères du code, chacun dans sa case ; des cases vides tant qu'il n'est pas là.
 private struct CodeBoxes: View {
     let code: String?
 
     var body: some View {
-        let characters = Array((code ?? "").prefix(5)) + Array(repeating: "·", count: max(0, 5 - (code?.count ?? 0)))
+        let characters = Array((code ?? "").prefix(5)) + Array(repeating: " ", count: max(0, 5 - (code?.count ?? 0)))
         HStack(spacing: 20) {
             ForEach(Array(characters.enumerated()), id: \.offset) { _, character in
                 Text(verbatim: String(character))

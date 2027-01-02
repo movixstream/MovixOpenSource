@@ -69,6 +69,10 @@ struct AgeRulesTests {
         #expect(AgeRules.movieAge([AgeRules.ReleaseCountry(country: "FR", dates: [.init(certification: "10", type: nil)])]) == 10)
     }
 
+    @Test func movieReadsEveryEntryOfACountry() {
+        #expect(AgeRules.movieAge([country("FR", ("", 3)), country("FR", ("12", 3)), country("US", ("R", 3))]) == 12)
+    }
+
     @Test func movieNextCountryWhenFranceHasNoRating() {
         #expect(AgeRules.movieAge([country("FR", ("", 3)), country("US", ("PG-13", 3))]) == 13)
         #expect(AgeRules.movieAge([country("FR", ("NR", 3)), country("US", ("PG-13", 3))]) == 13)

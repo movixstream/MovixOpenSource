@@ -149,7 +149,7 @@ final class ParentalCodeTests: XCTestCase {
 
         // Se déconnecter : code, puis la limite reste sur la télé.
         if focused.label == "Compte" { press(.right) }
-        go(to: "Se déconnecter", .down)
+        go(to: "Se déconnecter", .right)
         press(.select)
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         typeOnes(focused)
@@ -159,6 +159,8 @@ final class ParentalCodeTests: XCTestCase {
         go(to: "Se déconnecter", .right)
         press(.select)
         XCTAssertTrue(app.buttons["Connecter mon compte"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(focused.label, "Connecter mon compte")
         press(.left)
         go(to: "Mode enfant", .down)
         XCTAssertTrue(app.buttons["12+"].waitForExistence(timeout: 5))

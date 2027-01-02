@@ -30,6 +30,16 @@ struct PlaybackPrefsTests {
         #expect(PlaybackSettings.prefs(scope: nil, defaults: defaults()).version == "VF")
     }
 
+    @Test func maximumQualityBelongsToTheTvNotToTheProfile() {
+        let d = defaults()
+        #expect(PlaybackSettings.maxQuality(defaults: d) == 0)
+        PlaybackSettings.setMaxQuality(1080, defaults: d)
+        PlaybackSettings.save(PlaybackPrefs(), scope: "u_p", defaults: d)
+        #expect(PlaybackSettings.maxQuality(defaults: d) == 1080)
+        d.set(999, forKey: PlaybackSettings.maxQualityKey) // valeur inconnue
+        #expect(PlaybackSettings.maxQuality(defaults: d) == 0)
+    }
+
     @Test func autoplayIsOnByDefault() {
         let d = defaults()
         #expect(PlaybackSettings.autoplayNext(defaults: d))

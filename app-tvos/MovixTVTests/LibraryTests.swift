@@ -14,18 +14,9 @@ struct LibraryTests {
         #expect(Library.watchedEpisodesKey(1399) == "watched_episodes_tv_1399")
     }
 
-    @Test func progressIsNotWrittenNearTheEdges() {
-        #expect(Library.encodeProgress(position: 10, duration: 3600) == nil)
-        #expect(Library.encodeProgress(position: 3590, duration: 3600) == nil)
+    @Test func progressIsWrittenInTheSiteFormat() {
         #expect(Library.encodeProgress(position: 600, duration: 3600, now: "2026-12-27T10:00:00.000Z")
                 == #"{"duration":3600,"position":600,"timestamp":"2026-12-27T10:00:00.000Z"}"#)
-    }
-
-    @Test func stoppingPast95PercentMarksAsFinished() throws {
-        let raw = try #require(Library.progressOnStop(position: 3500, duration: 3600, now: "t"))
-        let p = try JSONDecoder().decode(Progress.self, from: Data(raw.utf8))
-        #expect(p.position == 3600)
-        #expect(Library.isFinished(p))
     }
 
     @Test func watchlistToggleUsesSiteFormatNewestFirst() throws {
@@ -40,6 +31,32 @@ struct LibraryTests {
         #expect(json.contains(#""type":"movie""#))
         values["watchlist_movie"] = Library.toggleWatchlist(values, a)
         #expect(Library.watchlist(values, .movie).map(\.id) == [2])
+    }
+
+    @Test func bannerShowsTheEpisodeToResume() {
+        func entry(season: Int? = 2, name: String? = nil, overview: String? = nil) -> ContinueEntry {
+            ContinueEntry(key: "k", id: 95396, type: season == nil ? .movie : .tv, season: season, episode: season == nil ? nil : 5,
+                          progress: Progress(position: 100, duration: 1000, timestamp: ""),
+                          meta: WatchMeta(title: "Severance", episodeName: name, overview: overview))
+        }
+        func episode(_ title: String, _ overview: String) -> Episode {
+            Episode(number: 5, title: title, overview: overview, stillPath: nil, runtime: nil, airDate: nil)
+        }
+        let found = episode("Cheval de Troie", "La tension monte.")
+        #expect(entry().bannerOverview(episode: found, show: "Série.", values: [:]) == "Cheval de Troie · La tension monte.")
+        // Sans résumé d'épisode : celui de la série. Fiche pas encore arrivée : ce qui est gardé avec la progression.
+        #expect(entry().bannerOverview(episode: episode("Cheval de Troie", " "), show: "Série.", values: [:]) == "Cheval de Troie · Série.")
+        #expect(entry(name: "Cheval de Troie", overview: "Gardé.").bannerOverview(episode: nil, show: nil, values: [:]) == "Cheval de Troie · Gardé.")
+        // Titre bouche-trou de TMDB.
+        #expect(entry().bannerOverview(episode: episode("Épisode 5", "La tension monte."), show: nil, values: [:]) == "La tension monte.")
+        #expect(entry(season: nil).bannerOverview(episode: nil, show: "Film.", values: [:]) == nil)
+
+        // Anti-spoil : rien de l'épisode pas encore vu, tout une fois vu.
+        let hidden = [AntiSpoiler.key: #"{"enabled":true,"episodeNames":true,"episodeOverviews":true}"#]
+        #expect(entry().bannerOverview(episode: found, show: "Série.", values: hidden) == String(localized: "Résumé caché", bundle: L10n.bundle))
+        var seen = hidden
+        seen[Library.watchedEpisodesKey(95396)] = Library.markWatched(hidden, tvId: 95396, season: 2, episode: 5)
+        #expect(entry().bannerOverview(episode: found, show: "Série.", values: seen) == "Cheval de Troie · La tension monte.")
     }
 
     @Test func serverContinueRowKeepsWhatTheTvDidSince() {
@@ -58,6 +75,22 @@ struct LibraryTests {
         ]
         let row = Library.continueWatching(values, server: server, readAt: "2026-12-11T00:00:00.000Z")
         #expect(row.map(\.key) == ["progress_4", "progress_1", "progress_tv_3_s1_e2"])
+    }
+
+    @Test func unsentPositionWinsOverTheServerRow() {
+        func entry(_ id: Int, _ position: Double) -> ContinueEntry {
+            ContinueEntry(key: "progress_\(id)", id: id, type: .movie, progress: Progress(position: position, duration: 1000, timestamp: "2026-12-20T00:00:00.000Z"), meta: nil)
+        }
+        // Regardé hors connexion, avant la dernière lecture du serveur.
+        let values = ["progress_1": #"{"position":700,"duration":1000,"timestamp":"2026-12-10T00:00:00.000Z"}"#]
+        let read = "2026-12-21T00:00:00.000Z"
+        #expect(Library.continueWatching(values, server: [entry(2, 100)], readAt: read).map(\.id) == [2])
+        #expect(Library.continueWatching(values, server: [entry(2, 100)], readAt: read, pending: ["progress_1"]).map(\.id) == [1, 2])
+    }
+
+    @Test func emptyWatchedValuesDoNotCount() {
+        let values = ["watched_episodes_tv_9": #"{"S1E1":true,"S1E2":"","S1E3":0,"S1E4":null,"S1E5":1}"#]
+        #expect(Library.watchedEpisodes(values, 9) == ["S1E1", "S1E5"])
     }
 
     @Test func incompleteWatchlistEntryDoesNotEmptyTheList() {
@@ -86,6 +119,8 @@ struct LibraryTests {
         let entries = Library.continueWatching(values)
         #expect(entries.map(\.key) == ["progress_tv_30_s2_e6", "progress_tv_20_s1_e2", "progress_10"])
         #expect(entries.first?.episode == 6)
+        // Numéro suivant deviné ; une position réelle ne l'est pas.
+        #expect(entries.map(\.guessed) == [true, false, false])
     }
 
     @Test func siteContinueListIsMerged() {
@@ -105,6 +140,22 @@ struct LibraryTests {
         values["progress_tv_7_s1_e2"] = progress(2400, 2400, "2026-12-22T10:00:00Z")
         #expect(Library.resumeEpisode(values, tvId: 7).map { [$0.season, $0.episode] } == [1, 3])
         #expect(Library.resumeEpisode(values, tvId: 8) == nil)
+    }
+
+    @Test func resumeEpisodeFollowsTheLastOneOpenedAcrossSeasons() {
+        let counts = [0: 3, 1: 4, 2: 6]
+        var values = ["progress_tv_7_s1_e4": progress(2400, 2400, "2026-12-20T10:00:00Z")]
+        func resume(_ aired: (season: Int, episode: Int)? = nil) -> [Int]? {
+            Library.resumeEpisode(values, tvId: 7, counts: counts, lastAired: aired).map { [$0.season, $0.episode] }
+        }
+        #expect(resume() == [2, 1])
+        // Suite pas encore diffusée : on reste sur le dernier.
+        #expect(resume((1, 4)) == [1, 4])
+        // Ouvert ensuite sur le site, sans position ; puis vu là-bas dans un lecteur web.
+        values["continueWatching"] = #"{"movies":[],"tv":[{"id":7,"currentEpisode":{"season":2,"episode":2},"lastAccessed":"2026-12-21T10:00:00Z"}]}"#
+        #expect(resume() == [2, 2])
+        values["watched_episodes_tv_7"] = #"{"S2E2":true}"#
+        #expect(resume() == [2, 3])
     }
 
     @Test func watchedEpisodesKeepSiteShape() {

@@ -5,7 +5,11 @@ nonisolated enum AccountError: Error, Equatable {
     /// 401 avec un jeton : la session de la télé a été supprimée depuis le site.
     case sessionRevoked
     case http(Int)
+    /// Refus au sujet du code parental : `code` de la réponse.
+    case parental(String)
     case badResponse
+    /// Salon complet : le serveur répond 400, comme pour une demande mal écrite.
+    case partyFull
 }
 
 /// Réponse de `POST /api/tv/link/start`.
@@ -196,5 +200,34 @@ nonisolated struct LenientString: Decodable, Sendable {
         } else {
             throw DecodingError.dataCorruptedError(in: c, debugDescription: "ni chaîne ni nombre")
         }
+    }
+}
+
+/// Votes des membres sur un titre (`likesRoutes.js`).
+nonisolated struct MovixVotes: Decodable, Equatable, Sendable {
+    enum Vote: String, Decodable, Sendable { case like, dislike }
+
+    var likes: Int
+    var dislikes: Int
+    /// Vote du compte, le même pour tous ses profils.
+    var mine: Vote?
+
+    private enum CodingKeys: String, CodingKey { case likes, dislikes, mine = "userVote" }
+
+    /// Calcul du site (`calculateLikeDislikeRating`) : rien sous 50 votes d'un même côté, puis coupé à un chiffre, jamais arrondi vers le haut.
+    var rating: Double? {
+        guard max(likes, dislikes) >= 50 else { return nil }
+        return Double(likes * 100 / (likes + dislikes)) / 10
+    }
+
+    /// Après OK sur un bouton : son propre vote est retiré, l'autre change de côté.
+    func voting(_ vote: Vote) -> MovixVotes {
+        var after = self
+        if mine == .like { after.likes = max(0, likes - 1) }
+        if mine == .dislike { after.dislikes = max(0, dislikes - 1) }
+        after.mine = mine == vote ? nil : vote
+        if after.mine == .like { after.likes += 1 }
+        if after.mine == .dislike { after.dislikes += 1 }
+        return after
     }
 }

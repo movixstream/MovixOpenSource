@@ -87,13 +87,18 @@ nonisolated final class TmdbClient: Sendable {
     }
 
     /// URL d'un appel, clé et langue comprises (exposée pour les tests).
+    /// Langue de l'appli (`fr-FR`).
+    var language: String { languageProvider() }
+
     func requestURL(_ path: String, _ params: [String: String]) throws -> URL {
         guard let key = keyProvider()?.trimmingCharacters(in: .whitespaces), !key.isEmpty else {
             throw TmdbError.missingKey
         }
         var query = params
         query["api_key"] = key
-        query["language"] = languageProvider()
+        // Une langue imposée passe avant celle de l'appli ; vide : aucune.
+        let language = params["language"] ?? languageProvider()
+        query["language"] = language.isEmpty ? nil : language
         guard let url = makeURL(path, query) else { throw URLError(.badURL) }
         return url
     }

@@ -8,22 +8,21 @@ struct UpdateNotice: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        HStack(alignment: .center, spacing: 120) {
+        HStack(alignment: .top, spacing: 80) {
             VStack(alignment: .leading, spacing: 28) {
-                Text("Nouvelle version")
-                    .font(Theme.body(28, weight: .semibold))
-                    .foregroundStyle(Theme.accent)
-                Text("Movix \(manifest.versionName)")
-                    .font(Theme.display(64))
+                Text("Mise à jour \(manifest.versionName) disponible")
+                    .font(Theme.display(64, extraBold: true))
                     .foregroundStyle(Theme.text)
                 Text(verbatim: manifest.notes(english: L10n.language == .en))
-                    .font(Theme.body(30))
-                    .foregroundStyle(Theme.text)
-                    .frame(maxWidth: 900, alignment: .leading)
+                    .font(Theme.body(27))
+                    .lineSpacing(8)
+                    .foregroundStyle(Theme.textSoft)
+                    .frame(maxWidth: 1040, alignment: .leading)
                 Text("Pour l'installer, ouvre la page du projet sur ton téléphone ou ton ordinateur et suis les mêmes étapes que la première fois.")
-                    .font(Theme.body(26))
+                    .font(Theme.body(27))
+                    .lineSpacing(8)
                     .foregroundStyle(Theme.textMuted)
-                    .frame(maxWidth: 900, alignment: .leading)
+                    .frame(maxWidth: 1040, alignment: .leading)
                 Button(action: onLater) { Text("Plus tard") }
                     .buttonStyle(PillButtonStyle())
                     .focused($focused)
@@ -39,8 +38,9 @@ struct UpdateNotice: View {
                     .foregroundStyle(Theme.textMuted)
             }
         }
-        .padding(120)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.leading, Theme.Layout.message.x)
+        .padding(.top, Theme.Layout.message.y)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.background)
         .ignoresSafeArea()
         .onExitCommand(perform: onLater)
@@ -57,29 +57,36 @@ struct UpdateSettingsRow: View {
     let checker: UpdateChecker
     /// Montre l'avis (même après « Plus tard »).
     let onShow: (TvUpdateManifest) -> Void
+    /// L'échec d'une vérification automatique ne se dit pas.
+    @State private var asked = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Version \(Self.installedVersion)")
+            Text("Version installée : \(Self.installedVersion)")
                 .font(Theme.body(28))
                 .foregroundStyle(Theme.text)
             if let available = checker.available {
-                Text("Movix \(available.versionName) est disponible.")
+                Text("Version \(available.versionName) disponible")
                     .font(Theme.body(26))
                     .foregroundStyle(Theme.accent)
                 Button { onShow(available) } label: { Text("Voir la nouvelle version") }
                     .buttonStyle(PillButtonStyle())
             } else {
-                if checker.upToDate {
+                if asked, checker.failed, !checker.checking {
+                    Text("Le serveur de mise à jour ne répond pas. Vérifie la connexion.")
+                        .font(Theme.body(26))
+                        .foregroundStyle(Theme.error)
+                } else if checker.upToDate {
                     Text("Movix est à jour.")
                         .font(Theme.body(26))
                         .foregroundStyle(Theme.textMuted)
                 }
                 Button {
+                    asked = true
                     Task { await checker.check() }
                 } label: {
                     if checker.checking {
-                        Text("Recherche en cours…")
+                        Text("Recherche… (mise à jour)")
                     } else {
                         Text("Rechercher une mise à jour")
                     }

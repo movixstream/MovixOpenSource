@@ -35,11 +35,18 @@ nonisolated enum Subtitles {
             guard parts.count == 2, let start = parseTime(parts[0]),
                   let end = parseTime(parts[1].trimmingCharacters(in: .whitespaces).split(separator: " ").first ?? "") else { continue }
             let body = lines[(index + 1)...]
-                .map { $0.replacing(#/<[^>]+>|\{\\[^}]*\}/#, with: "").trimmingCharacters(in: .whitespaces) }
+                .map { unescaped(String($0.replacing(#/<[^>]+>|\{\\[^}]*\}/#, with: ""))).trimmingCharacters(in: .whitespaces) }
                 .joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
             if !body.isEmpty, end > start { cues.append(SubtitleCue(start: start, end: end, text: body)) }
         }
         return cues.sorted { $0.start < $1.start }
+    }
+
+    /// « &amp; » en dernier : « &amp;lt; » donne « &lt; ».
+    private static func unescaped(_ line: String) -> String {
+        guard line.contains("&") else { return line }
+        return [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&nbsp;", " "), ("&amp;", "&")]
+            .reduce(line) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
     }
 
     /// Texte affiché à `position` (cues simultanées réunies), ou `nil`.
