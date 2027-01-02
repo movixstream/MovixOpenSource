@@ -66,6 +66,8 @@ class AccountManager(
     private val _state = MutableStateFlow<Account?>(null)
     val state: StateFlow<Account?> = _state.asStateFlow()
     val current: Account? get() = _state.value
+    /** Compte oublié : « Se déconnecter », ou session supprimée sur le site. */
+    var onSignedOut: suspend () -> Unit = {}
 
     // Inconnue tant que le compte enregistré n'a pas été relu (rien n'est montré avant).
     private val _limit = MutableStateFlow<Int?>(null)
@@ -393,14 +395,15 @@ class AccountManager(
     /**
      * Déconnexion. [remote] : supprime aussi la session côté serveur (bouton
      * « Se déconnecter ») ; sinon la session est déjà morte (supprimée sur le site).
-     * La bibliothèque locale (reprise, liste) reste sur la télé, avec les
-     * changements pas encore envoyés : ils partent si le même compte revient.
+     * La bibliothèque (reprise, listes, vus) est effacée de la télé, jamais du
+     * compte ; les réglages restent.
      */
     suspend fun logout(remote: Boolean) {
         val account = current ?: return
         if (remote) account.sessionId?.let { api.deleteSession(account.token, it) }
-        store.writeAll(mapOf(TvKeys.ACCOUNT to null, PROFILES_CACHE to null))
+        store.writeAll(SyncManager.libraryKeys(store.snapshot()).plus(listOf(TvKeys.ACCOUNT, PROFILES_CACHE)).associateWith { null })
         publish(null)
+        onSignedOut()
     }
 
     private val profileList = ListSerializer(LinkedProfile.serializer())
