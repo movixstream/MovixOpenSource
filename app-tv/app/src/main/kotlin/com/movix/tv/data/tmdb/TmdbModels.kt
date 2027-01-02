@@ -2,6 +2,7 @@ package com.movix.tv.data.tmdb
 
 import com.movix.tv.R
 import com.movix.tv.data.explore.MovieRelease
+import com.movix.tv.data.explore.NextEpisode
 import com.movix.tv.data.explore.ReleaseAlerts
 import androidx.compose.runtime.Immutable
 import kotlinx.serialization.SerialName
@@ -292,6 +293,8 @@ data class Details(
     val status: String? = null,
     /** Jours de sortie d'un film, pour son alerte ; vide pour une série et pour un aperçu. */
     val releases: Map<MovieRelease, String?> = emptyMap(),
+    /** Prochain épisode daté d'une série, pour son alerte. */
+    val next: NextEpisode? = null,
 )
 
 @Immutable
@@ -363,6 +366,7 @@ fun TmdbDetails.toDetails(type: MediaType, language: String = "fr"): Details {
         makers = made.map { it.name },
         videos = clips.map { VideoClip(it.key, it.name, it.type) },
         releases = if (type == MediaType.MOVIE) ReleaseAlerts.days(releaseDates?.results.orEmpty(), releaseDate) else emptyMap(),
+        next = nextEpisode?.let { n -> n.airDate?.takeIf { it.isNotBlank() }?.let { NextEpisode(n.seasonNumber, n.episodeNumber, it) } },
         // Mêmes données que `/movie/{id}/release_dates` et `/tv/{id}/content_ratings` : aucune requête de plus.
         age = if (adult) 18 else when (type) {
             MediaType.TV -> com.movix.tv.data.age.AgeRules.tvAge(contentRatings?.results.orEmpty())

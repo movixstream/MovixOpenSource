@@ -85,6 +85,7 @@
     <string name="alert_due_and_one">, et une autre sortie</string>
     <string name="alert_due_and_more">, et %d autres sorties</string>
     <string name="alert_which">Quelle sortie attends-tu ?</string>
+    <string name="alert_show_all">Tous les nouveaux épisodes</string>
     <string name="alert_home">Sortie à la maison</string>
     <string name="alert_cinema">Sortie au cinéma</string>
     <string name="alert_date_unknown">Date à venir</string>

@@ -8,6 +8,7 @@ import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { Select } from '@/components/ui/select';
 import { AlertService } from '@/services/alertService';
 import type { NotifyBeforeDays, ReleaseAlert } from '@/types/alerts';
+import { isMovieAlert, isShowAlert } from '@/utils/releaseAlerts';
 import { encodeId } from '@/utils/idEncoder';
 import { Button, EmptyState, IconButton } from './ui';
 
@@ -113,23 +114,26 @@ export default function AlertsTab({ onCountChange }: AlertsTabProps) {
       {alerts.map((alert) => {
         const air = describeAirDate(alert.airDate);
         const isEditing = editingId === alert.id;
-        const movie = 'movieId' in alert ? alert : null;
-        const episode = 'movieId' in alert ? null : alert;
+        const movie = isMovieAlert(alert) ? alert : null;
+        const show = isShowAlert(alert) ? alert : null;
+        const episode = isMovieAlert(alert) || isShowAlert(alert) ? null : alert;
 
         return (
           <li key={alert.id} className="rounded-xl bg-white/5 p-4 sm:p-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 flex-1 space-y-2">
-                {/* Film et sortie attendue, ou série et épisode */}
+                {/* Film et sortie attendue, série entière, ou série et épisode */}
                 <div className="min-w-0">
                   <Link
-                    to={movie ? `/movie/${encodeId(movie.movieId)}` : `/tv/${episode?.showId}`}
+                    to={movie ? `/movie/${encodeId(movie.movieId)}` : `/tv/${(show ?? episode)?.showId}`}
                     className="text-base font-semibold text-white transition-colors hover:text-red-400 focus-visible:outline-none focus-visible:underline"
                   >
-                    {movie?.title ?? episode?.showName}
+                    {movie?.title ?? (show ?? episode)?.showName}
                   </Link>
                   <p className="mt-0.5 text-[15px] text-white/60 tabular-nums">
                     {movie && t(`alerts.movie.${movie.release}`)}
+                    {show && t('alerts.show.all')}
+                    {show?.airDate && ` · ${t('alerts.show.next', { season: show.season, episode: show.episode })}`}
                     {episode && t('profilePage.alerts.seasonEpisodeLine', {
                       season: episode.season,
                       episode: episode.episode,

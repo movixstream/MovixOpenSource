@@ -63,11 +63,12 @@ Sans compte, il n'y a pas de serveur : l'appli applique elle-même la sortie d'�
 
 ## Alertes de sortie
 
-Cas partagés : `dates-de-sortie.json` (serveur) et `alertes-films.json` (applis). Dates données par le serveur : `GET /api/releases`.
+Cas partagés : `dates-de-sortie.json` (serveur), `alertes-films.json` et `alertes-series.json` (applis). Dates données par le serveur : `GET /api/releases`.
 
 - Épisode : clé `episodeReleaseAlerts`. Film : clé `movieReleaseAlerts`, une alerte par film, pour la sortie choisie (`home` ou `cinema`).
-- Film sans date connue : `airDate` vaut `null`, l'alerte attend.
-- « M'alerter » propose les sorties à venir. Sortie à la maison inconnue : proposée tant que le film est au cinéma depuis moins d'un an. Rien à proposer : pas de bouton. Délais d'un film : le jour même, 1 jour ou 7 jours avant.
+- Série : clé `showReleaseAlerts`, une alerte par série. Elle suit le prochain épisode daté (`tv:id`), même annoncé plus tard, et reste jusqu'à ce qu'on la retire. Si cet épisode a déjà sa cloche, seule la cloche prévient. Pas de bouton pour une série terminée ou annulée, sauf pour retirer une alerte déjà posée.
+- Film ou série sans date connue : `airDate` vaut `null`, l'alerte attend.
+- « M'alerter » propose les sorties à venir. Sortie à la maison inconnue : proposée tant que le film est au cinéma depuis moins d'un an. Rien à proposer : pas de bouton. Délais d'un film ou d'une série : le jour même, 1 jour ou 7 jours avant.
 - Les dates sont relues avant de montrer une alerte. Si une date change, l'alerte la suit et redevient active. Sans réponse, la date connue reste.
 
 ## Épisode suivant

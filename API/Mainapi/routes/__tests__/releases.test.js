@@ -15,6 +15,10 @@ test('GET /releases : films et épisodes, une lecture par saison, titre sans ré
     if (id === '8') throw new Error('TMDB en panne');
     return { episodes: [{ episode_number: 1, air_date: '2027-01-10' }, { episode_number: 2, air_date: null }] };
   });
+  const show = (next) => ({ id: 1, next_episode_to_air: next });
+  t.mock.method(tmdb, 'fetchTmdbDetails', async (_url, _key, id) => ({
+    9: show({ season_number: 2, episode_number: 1, air_date: '2027-03-01' }), 7: show(null), 6: show({ season_number: 3, episode_number: 1, air_date: null }),
+  })[id] ?? null);
   const app = express().use('/api', require('../releases'));
   const server = app.listen(0);
   t.after(() => server.close());
@@ -26,6 +30,8 @@ test('GET /releases : films et épisodes, une lecture par saison, titre sans ré
   const { body } = await get('movie:1,movie:2,tv:9:1:1,tv:9:1:2,tv:9:1:3,tv:8:1:1');
   assert.deepEqual(body.dates, { 'movie:1': { cinema: '2027-12-17', home: null }, 'tv:9:1:1': '2027-01-10', 'tv:9:1:2': null });
   assert.deepEqual(seasons.sort(), ['8:1', '9:1']);
+
+  assert.deepEqual((await get('tv:9,tv:7,tv:6,tv:5')).body.dates, { 'tv:9': { season: 2, episode: 1, airDate: '2027-03-01' }, 'tv:7': null, 'tv:6': null });
 
   for (const bad of ['', 'movie:abc', 'tv:9:1', 'person:1', Array.from({ length: 51 }, (_, i) => `movie:${i + 1}`).join()]) {
     assert.equal((await get(bad)).status, 400, bad);

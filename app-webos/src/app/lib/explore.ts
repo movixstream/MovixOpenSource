@@ -1,6 +1,7 @@
-import type { MovieAlert, MovieAlertRelease } from '../../../../src/types/alerts';
+import type { MovieAlert, MovieAlertRelease, NextEpisode, ShowAlert } from '../../../../src/types/alerts';
 import { toDateKey } from '../../../../src/utils/calendarEntries';
 import { animeReleaseAt } from '../../../../src/utils/calendarRules';
+import { hasOwnAlert, isShowAlert, newShowAlert, showAlertId } from '../../../../src/utils/releaseAlerts';
 import { MediaType } from '../../shared/types';
 import * as library from './library';
 import * as shelves from './shelves';
@@ -156,8 +157,9 @@ export interface Alert {
   lastNotified?: string;
 }
 export type Alerts = { [id: string]: Alert };
-/** Films : clé à part, les anciennes versions ne lisent que des épisodes dans la première. */
+/** Films et séries : clés à part, les anciennes versions ne lisent que des épisodes dans la première. */
 export const MOVIE_ALERTS = 'movieReleaseAlerts';
+export const SHOW_ALERTS = 'showReleaseAlerts';
 export type MovieAlerts = { [id: string]: MovieAlert };
 /** Une liste, laissée par une ancienne API, vaut « aucune alerte ». */
 const readAlerts = (key: string) => {
@@ -177,19 +179,31 @@ export function removeMovieAlert(film: number): void {
   delete all[movieAlertId(film)];
   store.setJson(MOVIE_ALERTS, all);
 }
+export const showAlerts = (): { [id: string]: ShowAlert } => readAlerts(SHOW_ALERTS);
+/** Pose l'alerte de toute une série ; sans date connue, elle attend. */
+export function addShowAlert(show: { id: number; title: string; next: NextEpisode | null }, days: 0 | 1 | 7, now = new Date()): void {
+  const alert = newShowAlert(show.id, show.title, show.next, days, now);
+  store.setJson(SHOW_ALERTS, { ...showAlerts(), [alert.id]: alert });
+}
+export function removeShowAlert(show: number): void {
+  const all = showAlerts();
+  delete all[showAlertId(show)];
+  store.setJson(SHOW_ALERTS, all);
+}
 /** Séries dont les prochains épisodes intéressent, comme sur le site : « À voir » et « Reprendre », cent au plus de chaque. */
 export function followedShows(): number[] {
   const tv = (list: Array<{ type: string; id: number }>) => list.filter((x) => x.type === 'tv').slice(0, 100).map((x) => x.id);
   return Array.from(new Set(tv(library.continueWatching()).concat(tv(shelves.entries('watchlist')))));
 }
-/** Une alerte vaut pour son épisode, pas pour toute la série ; celle d'un film, pour la sortie choisie. */
+/** L'alerte d'un épisode vaut pour lui seul ; celle d'une série, pour son prochain épisode ; celle d'un film, pour la sortie choisie. */
 export function alertEvents(): Event[] {
   const films = Object.values(movieAlerts())
     .filter((a) => a && Number(a.movieId) && typeof a.airDate === 'string')
     .map((a): Event => ({ day: a.airDate!.slice(0, 10), type: 'movie', id: Number(a.movieId), kind: a.release === 'cinema' ? 'cinema' : 'digital', mine: true }));
-  return Object.values(alerts())
+  return (Object.values(alerts()) as Array<Alert | ShowAlert>)
+    .concat(Object.values(showAlerts()))
     .filter((a) => a && Number(a.showId) && a.season && a.episode && typeof a.airDate === 'string')
-    .map((a): Event => ({ day: a.airDate.slice(0, 10), type: 'tv', id: Number(a.showId), kind: 'episode', season: a.season, episode: a.episode, mine: true }))
+    .map((a): Event => ({ day: a.airDate!.slice(0, 10), type: 'tv', id: Number(a.showId), kind: 'episode', season: a.season!, episode: a.episode!, mine: true }))
     .concat(films);
 }
 export const alertId = (show: number, season: number, episode: number) => `${show}_s${season}_e${episode}`;
@@ -203,8 +217,8 @@ export function toggleAlert(all: Alerts, show: { id: number; title: string }, se
   }
   return next;
 }
-/** Alertes à montrer, et celles à garder : un titre déjà sorti part, sauf si sa date n'a pas pu être relue ([fresh]) ; une alerte montrée attend 12 h. */
-export function dueAlerts<T extends Alert | MovieAlert>(all: { [id: string]: T }, now = new Date(), fresh = true): { due: T[]; next: { [id: string]: T } } {
+/** Alertes à montrer, et celles à garder : un titre déjà sorti part, sauf si sa date n'a pas pu être relue ([fresh]) ; celle d'une série reste, et se tait si l'épisode a sa cloche ; une alerte montrée attend 12 h. */
+export function dueAlerts<T extends Alert | MovieAlert | ShowAlert>(all: { [id: string]: T }, now = new Date(), fresh = true): { due: T[]; next: { [id: string]: T } } {
   const next: { [id: string]: T } = {};
   const due: T[] = [];
   const recent = new Date(now.getTime() - 12 * 3600000).toISOString();
@@ -213,8 +227,8 @@ export function dueAlerts<T extends Alert | MovieAlert>(all: { [id: string]: T }
   Object.keys(all).sort().forEach((id) => {
     const a = all[id];
     if (!a || typeof a.airDate !== 'string') return void (next[id] = a);
-    if (day(a) < toDateKey(now)) return void (fresh || (next[id] = a));
-    const show = !a.dismissed && ready(a) && !(a.lastNotified && a.lastNotified > recent);
+    if (day(a) < toDateKey(now)) return void ((fresh && !isShowAlert(a)) || (next[id] = a));
+    const show = !a.dismissed && ready(a) && !(isShowAlert(a) && hasOwnAlert(a, all)) && !(a.lastNotified && a.lastNotified > recent);
     next[id] = show ? { ...a, lastNotified: now.toISOString() } : a;
     if (show) due.push(a);
   });

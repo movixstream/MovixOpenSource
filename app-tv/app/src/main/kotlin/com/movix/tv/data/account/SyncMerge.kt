@@ -36,7 +36,7 @@ object SyncMerge {
         Regex("^watchlist_collections$"),
         Regex("^custom_lists$"),
         Regex("^live_tv_favorite_channels$"),
-        Regex("^(episode|movie)ReleaseAlerts$"),
+        Regex("^(episode|movie|show)ReleaseAlerts$"),
     )
 
     /** Réglages du site : reçus, jamais envoyés, pour qu'une vieille valeur de la télé ne les change pas. */

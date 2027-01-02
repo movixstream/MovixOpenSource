@@ -1,3 +1,5 @@
+import type { NextEpisode } from '../../../../src/types/alerts';
+import { nextEpisodeOf } from '../../../../src/utils/releaseAlerts';
 import { movieReleaseDays, parseMovieReleases } from '../../../../src/utils/movieRelease';
 import { pickTrailer, sortDetailsVideos } from '../../../../src/components/details/videos';
 import { airedEpisodeCount, localDay, SeasonSummary, seasonStarted, shownSeasons } from '../../../../src/utils/tvSeasons';
@@ -208,6 +210,8 @@ export interface Details extends Item {
   studio: string;
   /** Jours de sortie d'un film, pour son alerte ; absent d'une série. */
   releases?: ReturnType<typeof movieReleaseDays>;
+  /** Prochain épisode daté d'une série, pour son alerte. */
+  next: NextEpisode | null;
   /** Classification française telle quelle (« 12 », « TP »). */
   rated: string;
 }
@@ -262,6 +266,7 @@ export async function details(type: MediaType, id: number, related = true): Prom
     similar: await allowed(unique(close.map((x: any) => toItem(x, type)).filter((i: Item | null) => i && i.poster && i.id !== id) as Item[]).slice(0, 20)),
     age: a,
     releases: type === 'movie' ? movieReleaseDays(parseMovieReleases(d.release_dates, d.release_date)) : undefined,
+    next: nextEpisodeOf(d),
     studio: ((d.networks && d.networks[0]) || (d.production_companies && d.production_companies[0]) || {}).name || '',
     rated: type === 'movie' ? ((french.release_dates || []).filter((r: any) => (r.certification || '').trim())[0] || {}).certification || '' : french.rating || '',
   };

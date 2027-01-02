@@ -3,6 +3,7 @@ import { deepStrictEqual as same } from 'node:assert';
 import { test } from 'node:test';
 import cases from '../../tests/fixtures/explorer.json';
 import films from '../../tests/fixtures/alertes-films.json';
+import series from '../../tests/fixtures/alertes-series.json';
 import * as explore from '../src/app/lib/explore';
 import { getSagaRating, getSagaYears, sagaOrder, stripSagaSuffix } from '../../src/utils/sagaInfo';
 import { airingShows, hasLatinTitle, releaseRegion } from '../../src/utils/calendarRules';
@@ -63,7 +64,7 @@ const checks: { [rule: string]: (c: any) => void } = {
   },
 };
 for (const rule of Object.keys(checks)) for (const c of (cases as any)[rule]) test(c.name, () => checks[rule](c));
-for (const c of films.rappels)
+for (const c of [...films.rappels, ...series.rappels])
   test(c.nom, () => {
     const r = explore.dueAlerts<any>(c.alerts as any, new Date(c.now), c.fresh);
     same([r.due.map((a) => a.id), Object.keys(r.next)], [c.due, c.kept]);

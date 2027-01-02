@@ -20,7 +20,8 @@ import java.time.ZoneOffset
 /** Règles communes à toutes les plateformes : `tests/fixtures/alertes-films.json`. */
 class ReleaseAlertsTest {
     private val root = Json.parseToJsonElement(File("../../tests/fixtures/alertes-films.json").readText()).jsonObject
-    private fun cases(rule: String) = root.getValue(rule).jsonArray.map { it.jsonObject }
+    private val series = Json.parseToJsonElement(File("../../tests/fixtures/alertes-series.json").readText()).jsonObject
+    private fun cases(rule: String) = listOfNotNull(root[rule], series[rule]).flatMap { it.jsonArray }.map { it.jsonObject }
     private val now = Instant.parse("2027-01-10T12:00:00Z")
 
     @Test
@@ -33,7 +34,7 @@ class ReleaseAlertsTest {
     fun `l'alerte suit la date du serveur`() = cases("dates").forEach { c ->
         val got = ReleaseAlerts.withDate(c.getValue("alert").jsonObject, c.getValue("server").jsonObject)
         val want = c.getValue("after").jsonObject
-        listOf("airDate", "dismissed", "lastNotified").forEach { assertEquals("${c.str("nom")} : $it", want.str(it), got.str(it)) }
+        (want.keys + "lastNotified").forEach { assertEquals("${c.str("nom")} : $it", want.str(it), got.str(it)) }
     }
 
     @Test
@@ -44,7 +45,7 @@ class ReleaseAlertsTest {
 
     @Test
     fun rappels() = cases("rappels").forEach { c ->
-        val (due, kept) = Explore.dueAlerts(c.raw("alerts"), Instant.parse(c.str("now")), ZoneOffset.UTC, fresh = c.str("fresh") == "true")
+        val (due, kept) = Explore.dueAlerts(c.raw("alerts"), Instant.parse(c.str("now")), ZoneOffset.UTC, fresh = c.str("fresh") == "true", episodes = c.getValue("alerts").jsonObject.keys)
         assertEquals(c.str("nom"), c.list("due").map { it.jsonPrimitive.content }, due.map { it.id })
         assertEquals(c.str("nom"), c.list("kept").map { it.jsonPrimitive.content }, Json.parseToJsonElement(kept).jsonObject.keys.toList())
     }
@@ -58,6 +59,20 @@ class ReleaseAlertsTest {
         )
         assertEquals(true, ReleaseAlerts.has(raw, 1))
         assertEquals("{}", ReleaseAlerts.remove(raw, 1))
+    }
+
+    @Test
+    fun `alerte d'une série au format du site, dans le calendrier avec son prochain épisode`() {
+        val waiting = ReleaseAlerts.addShow(null, 7, "Série", null, 1, now)
+        assertEquals(
+            Json.parseToJsonElement("""{"show_7":{"id":"show_7","showId":"7","showName":"Série","season":null,"episode":null,"airDate":null,"notifyBeforeDays":1,"createdAt":"2027-01-10T12:00:00.000Z","dismissed":false}}"""),
+            Json.parseToJsonElement(waiting),
+        )
+        assertEquals(emptyList<CalendarEvent>(), Explore.alertEvents(mapOf(ReleaseAlerts.SHOWS to waiting)))
+        val dated = ReleaseAlerts.addShow(waiting, 7, "Série", NextEpisode(2, 1, "2027-02-01"), 1, now)
+        assertEquals(listOf(CalendarEvent("2027-02-01", MediaType.TV, 7, CalendarEvent.Kind.EPISODE, true, 2, 1)), Explore.alertEvents(mapOf(ReleaseAlerts.SHOWS to dated)))
+        assertEquals(true, ReleaseAlerts.hasShow(dated, 7))
+        assertEquals("{}", ReleaseAlerts.removeShow(dated, 7))
     }
 
     @Test

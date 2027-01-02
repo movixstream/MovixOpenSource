@@ -37,6 +37,7 @@
  *    fenêtre, pas par « prochain ».
  */
 import axios from 'axios';
+import { hasOwnAlert } from '@/utils/releaseAlerts';
 import { AlertService } from './alertService';
 import { fetchAnimePlanning } from './animeSamaService';
 import { getTmdbLanguage } from '../i18n';
@@ -734,7 +735,9 @@ export const buildCalendarOccurrences = async (
   // est mutualisée avec les autres sources (`showCache`), donc une série déjà
   // vue ailleurs ne coûte rien.
   if (wanted.has('alerts')) {
-    const alerts = Object.values(AlertService.getAllAlerts()).filter((alert) => {
+    const episodeAlerts = AlertService.getAllAlerts();
+    const showAlerts = Object.values(AlertService.getShowAlerts()).filter((alert) => !hasOwnAlert(alert, episodeAlerts));
+    const alerts = [...Object.values(episodeAlerts), ...showAlerts].filter((alert) => {
       const date = (alert.airDate || '').slice(0, 10);
       return date && date >= fromKey && date <= toKey;
     });
@@ -747,9 +750,9 @@ export const buildCalendarOccurrences = async (
         category: 'tv' as const,
         date: (alert.airDate || '').slice(0, 10),
         title: alert.showName,
-        subtitle: alert.episodeName
-          ? `${episodeLabel(alert.season, alert.episode)} · ${alert.episodeName}`
-          : episodeLabel(alert.season, alert.episode),
+        subtitle: 'episodeName' in alert && alert.episodeName
+          ? `${episodeLabel(Number(alert.season), Number(alert.episode))} · ${alert.episodeName}`
+          : episodeLabel(Number(alert.season), Number(alert.episode)),
         posterPath: show?.poster_path ?? undefined,
         href: `/tv/${encodeId(alert.showId)}`,
         popularity: show?.popularity,

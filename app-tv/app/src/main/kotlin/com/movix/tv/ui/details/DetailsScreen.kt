@@ -269,7 +269,8 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
     val listable = WatchMarks.canWatchlist(values, entry, known)
     val awaited = remember(d.releases) { if (d.releases.isEmpty()) emptyList() else ReleaseAlerts.awaited(d.releases, Explore.day(Instant.now())) }
     val filmAlert = item.type == MediaType.MOVIE && ReleaseAlerts.has(values[ReleaseAlerts.MOVIES], item.id)
-    // Alerte du film en cours de réglage : la sortie (`null` s'il faut la choisir), puis le délai.
+    val showAlert = item.type == MediaType.TV && ReleaseAlerts.hasShow(values[ReleaseAlerts.SHOWS], item.id)
+    // Alerte en cours de réglage : la sortie d'un film (`null` s'il faut la choisir), puis le délai.
     var asking by remember { mutableStateOf(false) }
     var release by remember { mutableStateOf<MovieRelease?>(null) }
     fun toggle(shelf: Shelf) {
@@ -460,6 +461,14 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
                     },
                     icon = MovixIcons.Bell,
                 )
+                if (showAlert || (item.type == MediaType.TV && d.status != null && !d.ended)) PillButton(
+                    stringResource(if (showAlert) R.string.alert_active else R.string.alert_add),
+                    onClick = {
+                        if (showAlert) container.appScope.launch { container.store.update(ReleaseAlerts.SHOWS) { ReleaseAlerts.removeShow(it, item.id) } }
+                        else asking = true
+                    },
+                    icon = MovixIcons.Bell,
+                )
                 IconPill(
                     if (liked) MovixIcons.HeartFull else MovixIcons.Heart,
                     stringResource(if (liked) R.string.action_favorite_remove else R.string.action_favorite_add),
@@ -602,14 +611,18 @@ private fun DetailsContent(d: Details, onPlay: (PlayTarget) -> Unit, onOpen: (Me
             fun named(r: MovieRelease) = context.getString(if (r == MovieRelease.HOME) R.string.alert_home else R.string.alert_cinema) + " · " +
                 (d.releases[r]?.let { EpisodeDates.format(LocalDate.parse(it), EpisodeDates.locale(context)) } ?: context.getString(R.string.alert_date_unknown))
             val picked = release
+            val show = item.type == MediaType.TV
             HoldMenu(
                 title = item.title,
-                subtitle = picked?.let(::named) ?: stringResource(R.string.alert_which),
+                subtitle = if (show) stringResource(R.string.alert_show_all) else picked?.let(::named) ?: stringResource(R.string.alert_which),
                 imageUrl = TmdbImage.landscape(item.backdropPath) ?: TmdbImage.poster(item.posterPath).orEmpty(),
-                actions = if (picked == null) awaited.map { r -> HoldAction(if (r == MovieRelease.HOME) MovixIcons.Home else MovixIcons.Film, named(r)) { release = r; asking = true } }
+                actions = if (!show && picked == null) awaited.map { r -> HoldAction(if (r == MovieRelease.HOME) MovixIcons.Home else MovixIcons.Film, named(r)) { release = r; asking = true } }
                 else listOf(0 to R.string.alert_same_day, 1 to R.string.alert_day_before, 7 to R.string.alert_week_before).map { (days, label) ->
                     HoldAction(MovixIcons.Bell, stringResource(label)) {
-                        container.appScope.launch { container.store.update(ReleaseAlerts.MOVIES) { ReleaseAlerts.add(it, item.id, item.title, picked, d.releases[picked], days) } }
+                        container.appScope.launch {
+                            if (picked == null) container.store.update(ReleaseAlerts.SHOWS) { ReleaseAlerts.addShow(it, item.id, item.title, d.next, days) }
+                            else container.store.update(ReleaseAlerts.MOVIES) { ReleaseAlerts.add(it, item.id, item.title, picked, d.releases[picked], days) }
+                        }
                     }
                 },
                 onClose = { asking = false },

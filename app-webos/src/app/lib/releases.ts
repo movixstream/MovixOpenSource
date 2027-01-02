@@ -4,7 +4,7 @@ import { sagaOrder } from '../../../../src/utils/sagaInfo';
 import { AIRING_GENRES_EXCLUDED, airingShows, hasLatinTitle, NEW_SHOW_GENRES_EXCLUDED, releaseRegion } from '../../../../src/utils/calendarRules';
 import { readReleaseDates, withReleaseDate } from '../../../../src/utils/releaseAlerts';
 import * as store from './store';
-import { ALERTS, alertEvents, alerts, animeEvents, CALENDAR_DAYS, Event, followedShows, MOVIE_ALERTS, movieAlerts } from './explore';
+import { ALERTS, alertEvents, alerts, animeEvents, CALENDAR_DAYS, Event, followedShows, MOVIE_ALERTS, movieAlerts, SHOW_ALERTS, showAlerts } from './explore';
 import { api } from './service';
 import { PROVIDERS, SAGAS } from './rows';
 import * as shelves from './shelves';
@@ -170,7 +170,7 @@ let datesReadAt = 0;
  * Faux sans réponse : une alerte passée est alors gardée, sa date a pu changer.
  */
 export async function refreshAlertDates(): Promise<boolean> {
-  const both = [...Object.values(alerts()), ...Object.values(movieAlerts())].filter((a) => a && a.id) as Array<Parameters<typeof withReleaseDate>[0]>;
+  const both = [...Object.values(alerts()), ...Object.values(movieAlerts()), ...Object.values(showAlerts())].filter((a) => a && a.id) as Array<Parameters<typeof withReleaseDate>[0]>;
   if (!both.length || Date.now() - datesReadAt < 3600000) return true;
   try {
     const dates = await readReleaseDates(both, (path) => api(path));
@@ -182,6 +182,7 @@ export async function refreshAlertDates(): Promise<boolean> {
     };
     update(ALERTS, alerts());
     update(MOVIE_ALERTS, movieAlerts());
+    update(SHOW_ALERTS, showAlerts());
     return true;
   } catch (e) {
     return false;
