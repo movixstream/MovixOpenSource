@@ -166,7 +166,7 @@ svg.fill { fill: currentColor; stroke: none; }
 .veil { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(10,10,10,.86); z-index: 20; display: flex; align-items: center; }
 .ask { margin-left: 168px; width: 1040px; }
 .ask .body { margin-top: 24px; }
-.ask .mts { margin-top: 40px; }
+.ask .inf { margin-top: 40px; }
 .ask .btns { margin-top: 48px; }
 .center { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
 .spin { width: 72px; height: 72px; border-radius: 50%; border: 6px solid var(--rail); border-top-color: var(--text); animation: spin .9s linear infinite; }
@@ -353,6 +353,15 @@ svg.fill { fill: currentColor; stroke: none; }
 .avt:focus { border: 6px solid var(--red); padding: 4px; transform: scale(1.15); }
 .avt svg.i { position: absolute; right: -4px; bottom: -4px; width: 44px; height: 44px; padding: 9px; border-radius: 50%; background: var(--red); color: #fff; }
 
+/* Code parental */
+.pin .dots { display: flex; margin: 56px 0 28px; }
+.pin .dots i { width: 32px; height: 32px; margin: 0 14px; border-radius: 50%; background: var(--chip); }
+.pin .dots i.on { background: var(--text); }
+.pin .pad { width: 480px; margin-top: 28px; }
+.pin .kl { margin-bottom: 16px; }
+.pin .key { height: 88px; margin-right: 16px; }
+.pin .key.none { background: none; }
+
 /* Écran de veille */
 .saver { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 40; background: #000; overflow: hidden; animation: fade .8s linear; }
 .saver .sl { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-size: cover; background-position: center; animation: fade 1.2s linear, burns 10.4s linear forwards; }
@@ -410,10 +419,10 @@ svg.fill { fill: currentColor; stroke: none; }
 .okh { display: flex; align-items: center; padding: 14px 32px 14px 14px; border-radius: 60px; background: rgba(10,10,10,.85); font: 600 27px/34px Instrument, sans-serif; }
 .okh b { padding: 8px 18px; margin-right: 20px; border-radius: 40px; background: var(--text); color: var(--ink); font: 700 22px/28px Instrument, sans-serif; }
 .nx { width: 720px; padding: 20px; border-radius: 24px; background: rgba(10,10,10,.88); }
-.nx .inf { display: flex; align-items: center; }
-.nx .im { flex: none; width: 256px; height: 144px; margin-right: 24px; border-radius: 12px; }
-.nx .inf > div + div { min-width: 0; }
-.nx .nmb { margin-top: 6px; -webkit-line-clamp: 2; }
+.nx .inf, .ask .inf { display: flex; align-items: center; }
+.nx .im, .ask .im { flex: none; width: 256px; height: 144px; margin-right: 24px; border-radius: 12px; }
+.nx .inf > div + div, .ask .inf > div + div { min-width: 0; }
+.nx .nmb, .ask .nmb { margin-top: 6px; -webkit-line-clamp: 2; }
 .nx .go2 { position: relative; height: 80px; margin-top: 20px; border-radius: 16px; background: var(--rail); overflow: hidden; }
 .nx .go2 b { position: absolute; left: 0; top: 0; bottom: 0; overflow: hidden; background: var(--text); color: var(--ink); transition: width 1s linear; }
 .nx .go2 span { position: absolute; top: 0; left: 0; width: 680px; height: 80px; display: flex; align-items: center; justify-content: center; font: 600 27px/34px Instrument, sans-serif; }
@@ -458,3 +467,77 @@ svg.fill { fill: currentColor; stroke: none; }
 .epc .nmb { margin-top: 16px; font-size: 26px; color: var(--muted); }
 .epc:focus .nmb { color: var(--text); }
 .fmtd { width: 1040px; margin: auto; padding: 56px; border-radius: 28px; background: var(--panel); }
+
+/* Pastilles rondes, Ma liste et listes perso */
+svg.full { fill: currentColor; fill-rule: evenodd; }
+.btn.round { padding: 0 20px; }
+.btn.round svg.i { margin: 0; }
+.btn.round .cut { display: none; margin-left: 16px; }
+.btn.round:focus { padding: 0 32px 0 24px; }
+.btn.round:focus .cut { display: block; }
+
+/* Appui long et anti-spoil */
+.seasons { position: relative; }
+.hint { position: absolute; right: 96px; top: 10px; display: none; align-items: center; font: 500 22px/28px Instrument, sans-serif; color: var(--muted); }
+.seasons:focus-within .hint { display: flex; }
+.hint b { padding: 4px 14px; margin: 0 12px; border-radius: 40px; background: var(--chip); color: var(--text); font: 700 20px/26px Instrument, sans-serif; }
+.menu { position: fixed; background: rgba(10,10,10,.8); justify-content: center; }
+.mn { width: 800px; padding: 36px; border-radius: 32px; background: var(--panel); }
+.mh { display: flex; align-items: center; margin-bottom: 24px; }
+.mh .im { flex: none; width: 214px; height: 120px; margin-right: 28px; border-radius: 12px; }
+.mh > div + div { min-width: 0; }
+.mi { display: flex; align-items: center; height: 80px; padding: 0 28px; border-radius: 20px; font: 600 27px/34px Instrument, sans-serif; }
+.mi svg.i { width: 32px; height: 32px; margin-right: 22px; }
+.mi:focus { background: var(--text); color: var(--ink); }
+.mask { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font: 500 22px/28px Instrument, sans-serif; color: var(--muted); }
+.mask svg.i { width: 44px; height: 44px; margin-bottom: 10px; }
+.mh .mask, .nx .mask, .ask .mask { font-size: 18px; }
+.multi { padding: 14px 0 6px; }
+.multi .chip { display: flex; align-items: center; margin-right: 12px; }
+.multi .chip svg.i { width: 24px; height: 24px; margin-right: 12px; }
+.lib .tt { padding-right: 96px; }
+.lib .chips { position: absolute; left: -24px; right: 0; top: 112px; padding: 4px 0 4px 24px; }
+.lib .chip { display: flex; align-items: center; }
+.lib .chip svg.i { width: 28px; height: 28px; margin-right: 12px; }
+.lib .btns { position: absolute; left: 0; top: 200px; }
+.lib .wish { top: 184px; }
+.lib.own .wish { top: 276px; }
+.lib .wish .body { padding: 40px 0 0 24px; }
+.picker { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.picker .body { width: 1040px; margin-top: 12px; }
+.picker .ls { width: 840px; max-height: 560px; margin: 40px 0 20px; padding: 0 20px; overflow: hidden; text-align: left; }
+.picker .btn { margin: 0; }
+.picker .tog { min-height: 80px; padding: 16px 28px; }
+.picker .tog > svg.i { width: 40px; height: 40px; }
+.picker .tog .mt { flex: none; margin-left: 24px; }
+.tick { flex: none; width: 40px; height: 40px; margin-right: 24px; border-radius: 50%; border: 3px solid currentColor; display: flex; align-items: center; justify-content: center; }
+.tick.on { background: var(--red); border-color: var(--red); color: #fff; }
+.tick svg.i { width: 24px; height: 24px; stroke-width: 3; }
+
+/* TV en direct */
+.livep { position: absolute; top: 0; left: 120px; right: 0; bottom: 0; padding: 64px 0 120px; overflow: hidden; }
+.livep .hd { display: flex; align-items: center; justify-content: space-between; padding: 0 96px 0 48px; min-height: 92px; }
+.livep .field { width: 520px; height: 76px; margin: 0; font-size: 27px; }
+.livep .chips { margin-top: 20px; padding: 4px 0 4px 24px; }
+.livep .small { margin-top: 12px; }
+.livep .small .chip { font-size: 24px; padding: 8px 20px; }
+.livep h2 { font: 700 30px/36px Bricolage, sans-serif; margin: 28px 0 0 48px; }
+.livep .grid { padding: 28px 0 0 48px; }
+.livep .say { margin: 40px 96px 0 48px; }
+.livep .say h2 { margin: 0 0 12px; }
+.livep .say .btn { display: inline-flex; margin-top: 28px; }
+.livep .say.line { margin-top: 20px; }
+.livep .say svg.i { width: 26px; height: 26px; }
+.livep .say svg.i + span { margin-left: 14px; }
+.tvc { width: 296px; margin: 0 44px 36px 0; }
+.tvc .im { width: 296px; height: 166px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+.tvc img { max-width: 100%; max-height: 100%; }
+.tvc b { font: 800 36px/40px Bricolage, sans-serif; }
+.tvc .st { position: absolute; right: 12px; top: 12px; color: var(--red); }
+.tvc .st svg.i { width: 26px; height: 26px; }
+.tvc .ct { margin-top: 14px; color: var(--muted); }
+.tvc:focus .ct { color: var(--text); }
+.lab.dir { background: var(--red); }
+.pbot.lv { height: 260px; }
+.side.m[data-sy] { overflow: hidden; }
+.side .opt .l1 .tag { margin: 0 0 0 16px; }

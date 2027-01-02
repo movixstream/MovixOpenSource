@@ -1,0 +1,103 @@
+# Règles communes à toutes les applis
+
+Le site, Android TV, Apple TV et LG doivent se comporter pareil. Chaque règle est décrite ici une fois et vérifiée par des cas partagés, dans ce dossier.
+
+Le site et LG partagent le même code. Kotlin et Swift réécrivent la règle et jouent les mêmes cas.
+
+## Synchronisation
+
+Cas partagés : `synchro.json` et `refus.json`. Code du site et de LG : `src/utils/syncOps.ts`.
+
+- Une appli envoie seulement ce qui a changé, jamais une liste entière qui effacerait l'ajout d'un autre appareil.
+- Un envoi raté est gardé, puis renvoyé avant les suivants. Un refus définitif du serveur (400, 403, 404, 413…) est abandonné. Une panne passagère, jamais.
+- Titre ouvert sur deux appareils : la dernière ouverture gagne.
+- Titre retiré ailleurs : il ne revient pas.
+- Se déconnecter d'une télé envoie d'abord ce qui attend, puis efface l'historique et les listes de la télé, jamais du compte (`deconnexion.json`).
+- Profil entièrement vide reçu du serveur : les reprises de l'appareil sont gardées.
+- « Historique désactivé » vient du compte. Les télés le suivent, sans le modifier.
+
+## « Vu » et reprise
+
+Cas partagés : `vu.json`. Code du site et de LG : `src/utils/watchProgress.ts`. Épisode suivant de LG : `API/Mainapi/utils/historyRules.js`.
+
+- Un titre est « Vu » au début du générique de fin, à 95 % ou à la fin réelle. Jamais sous 60 secondes, ni quand l'historique est désactivé.
+- Le marquage se fait une seule fois, au passage du seuil : un « Vu » retiré ne revient pas tout seul.
+- La coche suit les marques seules, pas la position de lecture.
+- La position n'est pas enregistrée dans les 30 premières ni les 30 dernières secondes. Un titre fini est enregistré à sa durée.
+- « Reprendre » montre la rangée du serveur, avec seulement ce que l'appareil a changé depuis : un titre retiré ailleurs ne revient pas. Historique désactivé : rien, même sans réseau (`reprendre.json`).
+- La fiche d'une série propose le dernier épisode regardé. S'il est fini, elle propose le suivant, saison suivante comprise, seulement s'il est déjà diffusé.
+
+## Épisode suivant
+
+Cas partagés : `next` de `vu.json`.
+
+- Le lecteur propose l'épisode suivant au début du générique de fin, sinon dans les 25 dernières secondes.
+- Il le lance après 10 secondes, sauf si l'enchaînement est désactivé dans les réglages.
+- Après « Regarder le générique », l'épisode suivant part à la fin du générique, si l'enchaînement est actif.
+- Télés, vidéo au bout (`fin-video.json`) : l'enchaînement coupé, la carte de l'épisode suivant reste et rien ne part tout seul ; sans épisode suivant, la vidéo se ferme.
+- Après 3 épisodes enchaînés sans action, il demande « Vous regardez toujours ? ». Sur les télés, Retour ferme alors la vidéo et garde la place.
+- Un épisode pas encore diffusé n'est ni proposé ni lancé.
+- Fiche de la série illisible : l'épisode suivant de la même saison, seulement si sa date est connue et passée (`nextUnread` de `vu.json` ; `airDate` absent du cas : pas d'épisode suivant dans la liste).
+
+## « Vu » à la main, « Reprendre » et anti-spoil
+
+Cas partagés : `vu-manuel.json`. Code du site et de LG : `src/components/profile/watchMarks.ts`.
+
+- Une série est vue quand tous ses épisodes diffusés le sont. La marquer marque ces épisodes ; la démarquer les démarque.
+- Un épisode pas encore diffusé ne peut pas être marqué.
+- Un titre retiré de « Reprendre » revient s'il est regardé à nouveau.
+- L'anti-spoil est éteint au départ. Allumé, il masque seulement les épisodes pas encore vus.
+
+## Choix de la source
+
+Cas partagés : `sources.json`. Code du site et de LG : `src/utils/qualityRule.ts`.
+
+- La version préférée passe avant la qualité. Une source sans langue annoncée passe après les versions voulues.
+- Dans une même version : d'abord les sources sous la qualité maximale, puis celles de hauteur inconnue, puis celles au-dessus (la plus basse d'abord), enfin les liens muets ou illisibles.
+- « Auto », « Meilleure qualité » et « Plus basse qualité » s'enregistrent `manual`, `best` et `lowest`.
+- En « Auto », le site suit l'ordre des sources choisi ; les télés prennent d'abord une source en 720p ou plus.
+- La qualité maximale (sans limite, 1080p, 720p, 480p) est propre à l'appareil et n'est jamais synchronisée. Elle borne aussi l'image d'un flux à plusieurs définitions. Un choix fait dans le lecteur l'emporte.
+
+## Favoris et listes
+
+Cas partagés : `listes.json`.
+
+- Mêmes clés que le site : favoris, « Ma liste », « Déjà vus » et listes perso suivent le profil.
+- Le dernier ajouté est en tête. Un titre déjà présent est retiré.
+- Une liste perso modifiée sur deux appareils garde les titres des deux.
+- Un nom vide ne crée pas et ne renomme pas de liste.
+- Une saga ouvre sa collection. Elle n'a pas d'âge : elle est masquée pour un profil limité.
+
+## TV en direct
+
+Cas partagés : `tv-direct.json`. Code du site et de LG : `src/utils/vavooChannelGroups.ts`.
+
+- Les serveurs d'une même chaîne sont réunis en une seule carte. Les chaînes avec un logo sont en tête.
+- Les rencontres demandent une clé VIP.
+- Un serveur sans image laisse la place au suivant.
+- Les chaînes n'ont pas d'âge : la page est masquée pour un profil limité.
+
+## Temps regardé
+
+Cas partagés : `temps-regarde.json`. Code du site et de LG : `src/utils/wrappedTrackerCore.ts`. Sert au bilan de l'année et au parrainage.
+
+- Seul le temps où l'image avance compte : ni pause, ni chargement, ni veille. Une avance rapide ou un retour en arrière n'ajoute rien.
+- Exception : sur le site, le lecteur intégré d'un autre site ne dit pas s'il est en pause. Son temps compte tant que la page est ouverte et visible.
+- La TV en direct compte aussi, au nom de la chaîne.
+- Un film ou un épisode regardé en salon compte comme ailleurs, pour chaque participant.
+- Le temps appartient au titre en cours : un autre épisode ou la fermeture envoie d'abord le reste de l'ancien.
+- Envoi toutes les 30 secondes. Un envoi raté est gardé, 60 secondes au plus, et retenté une fois 4 secondes après.
+- Collecte refusée dans les réglages du profil : rien n'est compté ni envoyé. Les télés reçoivent ce choix, sans le modifier. Sur LG et Apple TV, rien ne part tant qu'il n'a pas été reçu.
+- Le serveur ne crédite jamais plus que le temps réel d'un profil, même sur deux appareils à la fois.
+
+Dans `tracker`, les étapes se jouent dans l'ordre : `wait` avance l'horloge, en secondes ; `tick` est l'envoi périodique.
+
+## Code parental
+
+Cas partagés : `parental.json`. Télés seulement : le code reste sur chaque télé.
+
+- Quatre chiffres, facultatif, gardé haché.
+- Profil limité : le code est demandé pour lever la limite, passer sur un profil moins limité, gérer les profils, relier un compte ou se déconnecter. Un profil sans limite ne le demande pas, même au lancement.
+- Compte délié alors qu'un code existe : la limite la plus stricte reste sur la télé.
+- Cinq erreurs : pause de 60 secondes, puis une nouvelle pause à chaque erreur. Relancer l'appli n'y change rien.
+- Code oublié : désinstaller puis réinstaller l'appli.

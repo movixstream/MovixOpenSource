@@ -8,8 +8,10 @@ import {
   getSyncableLocalStorageEntries,
   hasSyncableLocalStorageData,
   isSyncableStorageKey,
+  MAX_SYNC_OPS_PER_REQUEST,
   SYNC_OUTBOX_STORAGE_KEY
 } from '../utils/syncStorage';
+import { isRefused } from '../utils/syncOps';
 import { checkVipStatus } from '../utils/vipUtils';
 import {
   clearDeletedProfileSelectionIfStillActive,
@@ -49,6 +51,23 @@ function isSyncOutboxPayload(value: unknown): value is SyncOutboxPayload {
     && Array.isArray(candidate.ops)
     && candidate.ops.length > 0
   );
+}
+
+// Un refus définitif ne passera jamais : le garder bloquerait tous les envois
+// suivants.
+//
+//   401 + 'Unauthorized' → token expired or invalid; user can re-auth as
+//                          the same account → keep.
+//   401 + 'UserId mismatch' → different user logged in than the outbox's
+//                              owner → permanent.
+//   400 / 403 / 404 / 413 → malformed op, missing profile, oversize
+//                            payload — none recover on retry → permanent.
+//   408 / 429 → timeout / rate-limit → transient → keep.
+//   5xx / network errors → server hiccup → transient → keep.
+export function isPermanentSyncError(error: unknown): boolean {
+  const response = (error as { response?: { status?: number; data?: { error?: string } } })?.response;
+  if (response?.status === 401) return response.data?.error !== 'Unauthorized';
+  return isRefused(response?.status);
 }
 
 export async function replayOutboxIfAny(): Promise<void> {
@@ -108,53 +127,28 @@ export async function replayOutboxIfAny(): Promise<void> {
     return;
   }
 
-  try {
-    await axios.post(`${API_URL}/api/sync`, {
-      userType: payload.userType,
-      profileId: payload.profileId,
-      userId: payload.userId,
-      ops: validOps
-    }, {
-      headers: { Authorization: `Bearer ${authToken}` }
-    });
-    try { localStorage.removeItem(SYNC_OUTBOX_STORAGE_KEY); } catch { /* noop */ }
-  } catch (error: unknown) {
-    const response = (error as { response?: { status?: number; data?: { error?: string } } })?.response;
-    const status = response?.status;
-    const errMsg = response?.data?.error;
-
-    // Decide whether the error is permanent (clear outbox) or transient (keep
-    // for retry). Permanent rejections will never succeed on retry and would
-    // otherwise sit in localStorage until the 7-day TTL evicts them, blocking
-    // every boot's replay attempt and (with the merge logic in App.tsx)
-    // potentially dropping legitimate ops that get appended each cycle.
-    //
-    //   401 + 'Unauthorized' → token expired or invalid; user can re-auth as
-    //                          the same account → keep, retry next boot.
-    //   401 + 'UserId mismatch' → different user logged in than the outbox's
-    //                              owner → permanent, clear.
-    //   400 / 403 / 404 / 413 → malformed op, missing profile, oversize
-    //                            payload — none recover on retry → clear.
-    //   408 / 429 → timeout / rate-limit → transient → keep.
-    //   5xx / network errors → server hiccup → transient → keep.
-    let isPermanent = false;
-    if (typeof status === 'number' && status >= 400 && status < 500) {
-      if (status === 408 || status === 429) {
-        isPermanent = false;
-      } else if (status === 401 && errMsg === 'Unauthorized') {
-        isPermanent = false;
-      } else {
-        isPermanent = true;
+  for (let index = 0; index < validOps.length; index += MAX_SYNC_OPS_PER_REQUEST) {
+    try {
+      await axios.post(`${API_URL}/api/sync`, {
+        userType: payload.userType,
+        profileId: payload.profileId,
+        userId: payload.userId,
+        ops: validOps.slice(index, index + MAX_SYNC_OPS_PER_REQUEST)
+      }, {
+        headers: { Authorization: `Bearer ${authToken}` }
+      });
+    } catch (error: unknown) {
+      if (!isPermanentSyncError(error)) {
+        console.warn('[outbox] replay failed, will retry later:', error);
+        return;
       }
-    }
-
-    if (isPermanent) {
-      try { localStorage.removeItem(SYNC_OUTBOX_STORAGE_KEY); } catch { /* noop */ }
-      console.warn('[outbox] replay rejected permanently, dropping outbox:', status, errMsg);
-    } else {
-      console.warn('[outbox] replay failed, will retry on next boot:', error);
+      console.warn('[outbox] replay rejected permanently, dropping these ops:', error);
     }
   }
+  // Complétée pendant l'envoi : gardée entière, dans l'ordre, pour le prochain.
+  try {
+    if (localStorage.getItem(SYNC_OUTBOX_STORAGE_KEY) === raw) localStorage.removeItem(SYNC_OUTBOX_STORAGE_KEY);
+  } catch { /* noop */ }
 }
 
 const API_URL = import.meta.env.VITE_MAIN_API;

@@ -1,5 +1,8 @@
 package com.movix.tv.ui.player
 
+import com.movix.tv.ui.components.MaskedImage
+import com.movix.tv.data.local.Library
+import com.movix.tv.data.local.AntiSpoiler
 import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -135,12 +138,19 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit) {
     var dismissedSegment by remember(c.target.request) { mutableStateOf<Segment?>(null) }
     val segment = c.activeSegment?.takeUnless { (c.isClosing(it) && c.next != null) || it == dismissedSegment }
     var creditsKept by remember(c.target.request) { mutableStateOf(false) }
-    val nextCard = c.nearEnd && !creditsKept && !c.stillWatching
+    // Au bout de la vidéo, la carte revient même si on l'avait fermée pour regarder le générique.
+    val nextCard = ((c.nearEnd && !creditsKept) || (c.ended && c.next != null)) && !c.stillWatching
     val autoplay = UiPrefs.flag(values, UiKeys.AUTOPLAY_NEXT)
     var countdown by remember { mutableIntStateOf(NEXT_COUNTDOWN_S) }
-    LaunchedEffect(nextCard, c.isPlaying, autoplay, episodesOpen) {
+    LaunchedEffect(episodesOpen) { c.choosingEpisode = episodesOpen }
+    // Vidéo finie : les commandes ne se cachent plus seules et masqueraient le compte à rebours.
+    LaunchedEffect(c.ended, episodesOpen) { if (c.ended && !episodesOpen && nextCard) controls = false }
+    // Film ou dernier épisode au bout : rien à proposer, la vidéo se ferme.
+    val finished = c.ended && c.phase == PlayerPhase.PLAYING && EndOfVideo.of(c.next != null, autoplay) == EndOfVideo.FERME
+    LaunchedEffect(finished, episodesOpen) { if (finished && !episodesOpen) onExit() }
+    LaunchedEffect(nextCard, c.isPlaying, c.ended, autoplay, episodesOpen) {
         if (!nextCard || !autoplay || episodesOpen) { countdown = NEXT_COUNTDOWN_S; return@LaunchedEffect }
-        if (!c.isPlaying) return@LaunchedEffect
+        if (!c.isPlaying && !c.ended) return@LaunchedEffect
         while (countdown > 0) { delay(1_000); countdown-- }
         c.autoAdvance()
     }
@@ -149,11 +159,11 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit) {
     fun back() {
         when {
             c.webSource != null -> c.closeWeb()
-            c.stillWatching -> { c.dismissStillWatching(); controls = true }
+            c.stillWatching -> onExit()
             episodesOpen -> episodesOpen = false
             panel != null -> panel = panel?.parent
             c.formatIssue != null -> c.dismissFormatIssue()
-            nextCard -> creditsKept = true
+            nextCard -> if (c.ended) onExit() else creditsKept = true
             controls && c.phase == PlayerPhase.PLAYING -> controls = false
             segment != null -> dismissedSegment = segment
             else -> onExit()
@@ -185,8 +195,8 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit) {
         // « Vous regardez toujours ? » gardent le focus.
         if (panel == null && c.formatIssue == null && !overlay) runCatching { if (controls && c.phase == PlayerPhase.PLAYING) playRequester.requestFocus() else rootRequester.requestFocus() }
     }
-    // En pause, les contrôles restent visibles.
-    LaunchedEffect(c.isPlaying) { if (!c.isPlaying && c.phase == PlayerPhase.PLAYING && !c.buffering) controls = true }
+    // En pause, les contrôles restent visibles ; à la fin, ils laissent la place à la carte « Épisode suivant ».
+    LaunchedEffect(c.isPlaying) { if (!c.isPlaying && c.phase == PlayerPhase.PLAYING && !c.buffering && !(c.ended && nextCard)) controls = true }
 
     Box(
         Modifier
@@ -400,7 +410,7 @@ private fun Waiting(target: PlayTarget, message: String, action: String? = null,
 }
 
 @Composable
-private fun Spinner(modifier: Modifier = Modifier) {
+internal fun Spinner(modifier: Modifier = Modifier) {
     val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "spin")
     val angle by transition.animateFloat(
         0f, 360f,
@@ -440,7 +450,7 @@ private fun Controls(
                 Text(
                     // Mode anime : « Saga 2 Alabasta · Episode 62 », les noms d'anime-sama.
                     if (c.isAnimeMode) listOfNotNull(c.seasonLabels[s], c.episodeTitle).joinToString(" · ").ifEmpty { context.getString(R.string.player_episode_short, s, e) }
-                    else c.episodeTitle?.let { context.getString(R.string.player_episode_title, s, e, it) } ?: context.getString(R.string.player_episode_short, s, e),
+                    else c.episodeTitle?.takeUnless { _ -> c.hidesSpoiler(s, e) { it.episodeNames } }?.let { context.getString(R.string.player_episode_title, s, e, it) } ?: context.getString(R.string.player_episode_short, s, e),
                     style = MovixType.Panel.copy(fontSize = 20.sp),
                 )
             } else {
@@ -550,15 +560,15 @@ private fun Progress(c: PlayerController, modifier: Modifier = Modifier, interac
 }
 
 @Composable
-private fun Chip(text: String) {
+internal fun Chip(text: String, color: Color = Color.White.copy(alpha = 0.14f)) {
     Text(
         text, style = MovixType.Badge,
-        modifier = Modifier.background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
+        modifier = Modifier.background(color, RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
     )
 }
 
 @Composable
-private fun CircleButton(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, size: Int = 40, badge: String? = null) {
+internal fun CircleButton(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, size: Int = 40, badge: String? = null, description: String? = null) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val fg = if (focused) MovixColors.Ink else MovixColors.Text
@@ -570,7 +580,7 @@ private fun CircleButton(icon: ImageVector, onClick: () -> Unit, modifier: Modif
             .clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Image(rememberVectorPainter(icon), null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(fg))
+        Image(rememberVectorPainter(icon), description, Modifier.size(20.dp), colorFilter = ColorFilter.tint(fg))
         if (badge != null) {
             Text(badge, style = MovixType.Badge.copy(fontSize = 7.sp, fontWeight = FontWeight.Bold, color = fg), modifier = Modifier.padding(top = 1.dp))
         }
@@ -602,17 +612,27 @@ private const val NEXT_COUNTDOWN_S = 10
 /** Largeur de la carte « Épisode suivant » et de l'aperçu du bouton. */
 private val NEXT_CARD_WIDTH = 360.dp
 
+/** Anti-spoil d'un épisode pas encore vu ; jamais en mode anime, où le nom est déjà un numéro. */
+@Composable
+private fun PlayerController.hidesSpoiler(season: Int, episode: Int, what: (AntiSpoiler) -> Boolean): Boolean {
+    val values by LocalContext.current.container.store.values.collectAsState()
+    val spoiler = AntiSpoiler.read(values)
+    return !isAnimeMode && spoiler.hides(what(spoiler), Library.watchedEpisodes(values, target.request.tmdbId), season, episode)
+}
+
 /** Image, « Épisode suivant · S1 É2 » et titre de l'épisode suivant. */
 @Composable
 private fun NextEpisodeInfo(c: PlayerController, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val (s, e) = c.next ?: return
     val ep = c.nextEpisode
+    val nameHidden = c.hidesSpoiler(s, e) { it.nextEpisodeInfo || it.episodeNames }
+    val imageHidden = c.hidesSpoiler(s, e) { it.nextEpisodeInfo || it.episodeImages }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        TmdbImage(
-            TmdbImage.still(ep?.stillPath) ?: TmdbImage.landscape(c.target.backdropPath), 128.dp, 72.dp,
-            Modifier.size(128.dp, 72.dp).clip(RoundedCornerShape(6.dp)),
-        )
+        Box(Modifier.size(128.dp, 72.dp).clip(RoundedCornerShape(6.dp))) {
+            if (imageHidden) MaskedImage(small = true)
+            else TmdbImage(TmdbImage.still(ep?.stillPath) ?: TmdbImage.landscape(c.target.backdropPath), 128.dp, 72.dp, Modifier.fillMaxSize())
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 if (c.isAnimeMode) listOfNotNull(context.getString(R.string.player_next_episode), c.seasonLabels[s]).joinToString(" · ")
@@ -621,7 +641,7 @@ private fun NextEpisodeInfo(c: PlayerController, modifier: Modifier = Modifier) 
             )
             Spacer(Modifier.height(3.dp))
             Text(
-                ep?.title?.takeIf { it.isNotBlank() } ?: context.getString(R.string.player_episode_short, s, e),
+                if (nameHidden) context.getString(R.string.episode_n, e) else ep?.title?.takeIf { it.isNotBlank() } ?: context.getString(R.string.player_episode_short, s, e),
                 style = MovixType.Panel.copy(fontSize = 15.sp, lineHeight = 19.sp),
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
@@ -661,14 +681,14 @@ private fun NextEpisodeCard(c: PlayerController, seconds: Int?, modifier: Modifi
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(context.getString(R.string.player_next_keys), style = MovixType.Meta.copy(fontSize = 12.sp), modifier = Modifier.align(Alignment.End))
+        Text(context.getString(if (c.ended) R.string.player_next_keys_end else R.string.player_next_keys), style = MovixType.Meta.copy(fontSize = 12.sp), modifier = Modifier.align(Alignment.End))
     }
 }
 
 /**
  * « Vous regardez toujours ? » après plusieurs épisodes enchaînés sans
  * touche : la lecture est en pause ; Continuer lance l'épisode suivant,
- * Arrêter quitte le lecteur.
+ * Arrêter ou Retour quitte le lecteur.
  */
 @Composable
 private fun StillWatching(c: PlayerController, onContinue: () -> Unit, onStop: () -> Unit) {

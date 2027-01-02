@@ -1,5 +1,6 @@
 package com.movix.tv.ui.settings
 
+import com.movix.tv.data.local.AntiSpoiler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +51,7 @@ import com.movix.tv.data.tmdb.RowRegistry
 import com.movix.tv.player.DolbyMode
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.RailHideable
+import com.movix.tv.ui.components.TabPill
 import com.movix.tv.ui.components.TmdbImage
 import com.movix.tv.ui.components.railHiddenSections
 import com.movix.tv.ui.components.railIcon
@@ -335,6 +337,19 @@ internal fun PlaybackPane() {
             { write(UiKeys.AUTOPLAY_NEXT, if (autoplay) "0" else null) },
             body = stringResource(R.string.playback_autoplay_body),
         )
+        val spoiler = AntiSpoiler.read(values)
+        fun saveSpoiler(next: AntiSpoiler) = write(AntiSpoiler.KEY, next.encoded())
+        ToggleRow(stringResource(R.string.spoiler_title), spoiler.enabled, { saveSpoiler(spoiler.toggled()) }, body = stringResource(R.string.spoiler_body))
+        if (spoiler.enabled) PrefBlock(stringResource(R.string.spoiler_what), null) {
+            Row(Modifier.height(40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf(
+                    Triple(R.string.spoiler_episodeNames, spoiler.episodeNames, spoiler.copy(episodeNames = !spoiler.episodeNames)),
+                    Triple(R.string.spoiler_episodeImages, spoiler.episodeImages, spoiler.copy(episodeImages = !spoiler.episodeImages)),
+                    Triple(R.string.spoiler_episodeOverviews, spoiler.episodeOverviews, spoiler.copy(episodeOverviews = !spoiler.episodeOverviews)),
+                    Triple(R.string.spoiler_nextEpisodeInfo, spoiler.nextEpisodeInfo, spoiler.copy(nextEpisodeInfo = !spoiler.nextEpisodeInfo)),
+                ).forEach { (label, on, next) -> TabPill((if (on) "✓ " else "") + stringResource(label), on, { saveSpoiler(next) }) }
+            }
+        }
         PrefBlock(stringResource(R.string.playback_dolby), stringResource(R.string.playback_dolby_body)) {
             ChoiceRow(
                 "",
@@ -361,6 +376,23 @@ internal fun PlaybackPane() {
                 listOf(Lang.VF, Lang.VOSTFR, Lang.VO).map { it.name to it.label.orEmpty() },
                 SourceSelector.versionOf(prefs.version).name,
                 { save(prefs.copy(version = it)) },
+            )
+        }
+        PrefBlock(stringResource(R.string.playback_quality), stringResource(R.string.playback_quality_body)) {
+            ChoiceRow(
+                "",
+                PlaybackPrefs.QUALITIES.zip(listOf(R.string.playback_quality_manual, R.string.playback_quality_best, R.string.playback_quality_lowest))
+                    .map { (mode, label) -> mode to stringResource(label) },
+                prefs.quality.takeIf { it in PlaybackPrefs.QUALITIES } ?: "manual",
+                { save(prefs.copy(quality = it)) },
+            )
+        }
+        PrefBlock(stringResource(R.string.playback_max), stringResource(R.string.playback_max_body)) {
+            ChoiceRow(
+                "",
+                UiPrefs.MAX_QUALITIES.map { it to if (it == 0) stringResource(R.string.playback_max_none) else "${it}p" },
+                UiPrefs.maxQuality(values),
+                { write(UiKeys.MAX_QUALITY, if (it == 0) null else it.toString()) },
             )
         }
         PrefBlock(stringResource(R.string.playback_subs), stringResource(R.string.playback_subs_body)) {

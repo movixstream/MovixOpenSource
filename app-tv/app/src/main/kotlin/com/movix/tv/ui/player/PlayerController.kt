@@ -28,6 +28,7 @@ import com.movix.tv.data.local.SubtitleStyle
 import com.movix.tv.data.local.TvKeys
 import com.movix.tv.data.local.UiKeys
 import com.movix.tv.data.local.UiPrefs
+import com.movix.tv.data.local.WatchMarks
 import com.movix.tv.data.local.WatchMeta
 import com.movix.tv.data.movix.Lang
 import com.movix.tv.data.movix.PlayRequest
@@ -56,6 +57,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.joinAll
@@ -174,6 +177,10 @@ class PlayerController(
     var formatIssue by mutableStateOf<FormatIssue?>(null); private set
 
     var isPlaying by mutableStateOf(false); private set
+    /** Vidéo arrivée au bout, sans que la suite soit partie. */
+    var ended by mutableStateOf(false); private set
+    /** Liste des épisodes ouverte : on en choisit un, la suite ne part pas toute seule. */
+    var choosingEpisode = false
     var buffering by mutableStateOf(true); private set
     var positionMs by mutableLongStateOf(0L); private set
     var durationMs by mutableLongStateOf(0L); private set
@@ -255,6 +262,10 @@ class PlayerController(
 
     /** Version préférée (réglages de lecture) lue au chargement de l'épisode : ordre des sources. */
     private var preferredVersion = Lang.VF
+    /** Notes des sources lues avant le lancement, pour les bascules en cas de panne. */
+    private var ratings: Map<String, SourceSelector.Rating> = emptyMap()
+    /** Qualité maximale de cette télé, 0 = sans limite. */
+    private val maxQuality: Int get() = UiPrefs.maxQuality(container.store.values.value)
     /** Préférences retenues pendant cette séance, en attendant que le stockage les republie. */
     private var savedPrefs: PlaybackPrefs? = null
     /** Sous-titres choisis à la main depuis le lancement de la source : l'automatisme n'y touche plus. */
@@ -288,7 +299,10 @@ class PlayerController(
      */
     private val wrapped = WrappedTracker<WrappedView>(
         now = android.os.SystemClock::elapsedRealtime,
-        send = { view, seconds -> container.wrapped.track(container.accounts.current, view, seconds) },
+        send = { view, seconds ->
+            // Collecte refusée sur le site, ou choix pas encore reçu : rien ne part.
+            container.store.get(TvKeys.DATA_COLLECTION) != "true" || container.wrapped.track(container.accounts.current, view, seconds)
+        },
         ownerScope = scope,
         detachedScope = container.appScope,
     )
@@ -301,6 +315,7 @@ class PlayerController(
 
         override fun onPlaybackStateChanged(state: Int) {
             buffering = state == Player.STATE_BUFFERING || state == Player.STATE_IDLE
+            ended = state == Player.STATE_ENDED
             if (state == Player.STATE_READY) {
                 startWatch?.cancel()
                 durationMs = player.duration.coerceAtLeast(0)
@@ -308,7 +323,8 @@ class PlayerController(
             }
             if (state == Player.STATE_ENDED) {
                 saveProgress(ended = true)
-                if (next != null && UiPrefs.flag(container.store.values.value, UiKeys.AUTOPLAY_NEXT)) autoAdvance()
+                val autoplay = UiPrefs.flag(container.store.values.value, UiKeys.AUTOPLAY_NEXT)
+                if (!choosingEpisode && EndOfVideo.of(next != null, autoplay) == EndOfVideo.SUITE) autoAdvance()
             }
         }
 
@@ -376,7 +392,7 @@ class PlayerController(
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
         scope.launch { tick() }
-        scope.launch { sendWrapped() }
+        scope.launch { wrapped.run() }
         load()
     }
 
@@ -399,7 +415,7 @@ class PlayerController(
         extracted.clear(); inFlight.values.forEach { it.cancel() }; inFlight.clear(); extractingId = null; extractFailed = emptySet()
         sources = emptyList(); deviceSources = emptyList(); webSources = emptyList(); webSource = null; current = null
         searchedSubtitles = emptyList()
-        failed.clear(); intro = null; outroStartMs = null; segments = emptyList(); next = null; nextEpisode = null; episodeTitle = null
+        failed.clear(); ratings = emptyMap(); intro = null; outroStartMs = null; segments = emptyList(); next = null; nextEpisode = null; episodeTitle = null
         segmentsRequested = false; metaWritten = false; formatIssue = null; stillWatching = false
         // Nouvel épisode : les préférences décident à nouveau (un choix manuel ne vaut que pour l'épisode).
         subsManual = false; subsAutoDone = false
@@ -451,11 +467,18 @@ class PlayerController(
             // pour ne pas démarrer en 360p quand une source 720p+ existe.
             // L'ordre obtenu sert aussi aux bascules en cas de panne.
             // Les codecs aussi : H.265 ou son Dolby/DTS sans décodeur passent en dernier.
-            val variants = container.streamProbe.variants(SourceSelector.probeCandidates(ranked, req.isTv))
-            val ratings = withContext(Dispatchers.Default) {
-                variants.mapNotNull { (id, v) -> SourceSelector.rate(v, container.codecSupport::supports)?.let { id to it } }.toMap()
+            val quality = prefs().quality
+            val limit = maxQuality
+            val candidates = SourceSelector.probeCandidates(ranked, req.isTv)
+            ratings = if (quality == "manual" && limit == 0) {
+                val variants = container.streamProbe.variants(candidates)
+                withContext(Dispatchers.Default) {
+                    variants.mapNotNull { (id, v) -> SourceSelector.rate(v, container.codecSupport::supports)?.let { id to it } }.toMap()
+                }
+            } else {
+                probeAll(candidates, limit)
             }
-            sources = SourceSelector.byQuality(ranked, ratings, prefer)
+            sources = SourceSelector.byQuality(ranked, ratings, prefer, quality, limit)
             val first = SourceSelector.pick(sources, req.isTv)
             Log.i("MovixPlayer", "sources lues ${ratings.size} : " + sources.take(8).joinToString { s ->
                 val r = ratings[s.id]
@@ -471,14 +494,14 @@ class PlayerController(
                 phase = PlayerPhase.NO_SOURCE
                 return@launch
             }
-            // Version préférée choisie (VOSTFR, VO) absente du serveur mais à
-            // extraire sur la télé : une série d'extractions d'abord, sinon le
-            // serveur. Avec la VF par défaut, rien ne change.
-            if (prefer != Lang.VF && first.language != prefer &&
-                SourceSelector.deviceCandidates(deviceSources, prefer).any { it.language == prefer && it.id !in failed }
-            ) {
+            // Langue préférée absente du serveur, ou seulement au-dessus de la
+            // qualité maximale, mais à extraire sur la télé : une série
+            // d'extractions d'abord, sinon le serveur.
+            val onDevice = SourceSelector.deviceCandidates(deviceSources, prefer).filter { it.id !in failed }.mapTo(HashSet()) { it.language }
+            val fromDevice = SourceSelector.extractFirst(first.language, SourceSelector.overLimit(first, ratings, limit), prefer, onDevice)
+            if (fromDevice != null) {
                 // Le serveur a de quoi lire : pas d'attente des lecteurs lents ici.
-                if (playFromDevice(start, only = prefer, maxBatches = 1, waitSlow = false)) {
+                if (playFromDevice(start, only = fromDevice, maxBatches = 1, waitSlow = false)) {
                     extractAllInBackground()
                     return@launch
                 }
@@ -488,6 +511,19 @@ class PlayerController(
             play(first, start)
             extractAllInBackground()
         }
+    }
+
+    /** Sonde pour choisir par qualité : un lien qui ne répond pas passe en dernier au lieu de rester inconnu. */
+    private suspend fun probeAll(candidates: List<PlaybackSource>, limit: Int): Map<String, SourceSelector.Rating> = coroutineScope {
+        candidates.map { s ->
+            async(Dispatchers.Default) {
+                when (val outcome = container.streamProbe.probe(s, QUALITY_LAUNCH_MS)) {
+                    ProbeOutcome.Unreachable -> SourceSelector.Rating(null, dead = true)
+                    ProbeOutcome.Unknown -> null
+                    is ProbeOutcome.Found -> SourceSelector.rate(outcome.variants, container.codecSupport::supports, limit)
+                }?.let { s.id to it }
+            }
+        }.awaitAll().filterNotNull().toMap()
     }
 
     /**
@@ -553,17 +589,22 @@ class PlayerController(
         val episodes = episodesOf(s)
         episodeTitle = episodes.firstOrNull { it.number == e }?.title?.takeIf { it.isNotBlank() }
         val hasNextHere = episodes.any { it.number == e + 1 }
-        if (hasNextHere) next = s to e + 1
+        val show = if (req.isAnimeMode) null else runCatching { container.catalog.info(MediaType.TV, req.tmdbId) }.getOrNull()
         if (seasonNumbers.isEmpty()) {
             seasonNumbers = if (req.isAnimeMode) {
                 val seasons = animeWork()?.seasons.orEmpty()
                 seasonLabels = seasons.withIndex().mapNotNull { (i, s) -> s.name.takeIf { it.isNotBlank() }?.let { i + 1 to it } }.toMap()
                 seasons.indices.map { it + 1 }
             } else {
-                runCatching { container.catalog.info(MediaType.TV, req.tmdbId).seasonNumbers }.getOrDefault(emptyList())
+                show?.seasonNumbers.orEmpty()
             }
         }
-        if (!hasNextHere) next = seasonNumbers.firstOrNull { it > s }?.let { it to 1 }
+        next = when {
+            show != null -> Library.nextEpisode(show.episodeCounts, show.lastAired, s, e)
+            !req.isAnimeMode -> Library.nextUnread(episodes.associate { it.number to it.airDate }, s, e)
+            hasNextHere -> s to e + 1
+            else -> seasonNumbers.firstOrNull { it > s }?.let { it to 1 }
+        }
         nextEpisode = next?.let { (ns, ne) -> episodesOf(ns).firstOrNull { it.number == ne } }
     }
 
@@ -600,9 +641,12 @@ class PlayerController(
     private fun resetTracks() {
         selectedAudio = null
         selectedVideo = null
+        // Une piste choisie à la main passe outre ; seules des pistes trop grandes : la plus basse.
+        val ceiling = SourceSelector.ceiling(maxQuality)
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
             .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+            .setMaxVideoSize(if (ceiling == Int.MAX_VALUE) ceiling else ceiling * 16 / 9, ceiling)
             .setPreferredAudioLanguages(*PlaybackPrefs.audioLanguages(prefs().audio).toTypedArray())
             .build()
     }
@@ -666,7 +710,9 @@ class PlayerController(
         val s = current ?: return
         failed += s.id
         val position = at ?: player.currentPosition.takeIf { it > 0 } ?: pendingStartMs
-        val nextSource = sources.firstOrNull { it.id !in failed }
+        val left = sources.filter { it.id !in failed }
+        // Les lecteurs extraits pendant la lecture sont en fin de liste : ils passent avant une image trop grande.
+        val nextSource = left.firstOrNull { it.language == left.first().language && !SourceSelector.overLimit(it, ratings, maxQuality) } ?: left.firstOrNull()
         showNotice(com.movix.tv.R.string.player_source_failed)
         if (nextSource != null) {
             play(nextSource, position)
@@ -798,7 +844,7 @@ class PlayerController(
                 // Même liste « Reprendre » que le site (synchronisée) : le titre et
                 // l'épisode ouverts sur la télé y remontent en tête.
                 val req = target.request
-                container.store.set(
+                if (!Library.historyDisabled(values)) container.store.set(
                     Library.CONTINUE_KEY,
                     Library.touchContinue(container.store.values.value, req.type, req.tmdbId, req.season, req.episode),
                 )
@@ -905,30 +951,24 @@ class PlayerController(
         wrapped.setVisible(container.inForeground)
     }
 
-    /** Envoi toutes les 30 s ; un envoi raté est retenté une fois, 4 s après. */
-    private suspend fun sendWrapped() {
-        while (scope.isActive) {
-            delay(WrappedTracker.SEND_INTERVAL_MS)
-            if (wrapped.tick()) {
-                delay(WrappedTracker.RETRY_DELAY_MS)
-                wrapped.tick()
-            }
-        }
-    }
-
     fun saveProgress(ended: Boolean = false) {
         if (phase != PlayerPhase.PLAYING) return
         val dur = (player.duration.takeIf { it > 0 } ?: return) / 1000.0
-        val pos = if (ended) dur else player.currentPosition / 1000.0
+        val credits = segments.firstOrNull { isClosing(it) }?.let { it.range.first / 1000.0 }
+        val pos = Library.positionToSave(player.currentPosition / 1000.0, dur, ended, credits) ?: return
         val key = progressKey
         val req = target.request
+        val title = target.title
         // Portée de l'appli : l'écriture finit même quand l'écran se ferme.
         container.appScope.launch {
             val values = container.store.values.value
-            Library.progressOnStop(pos, dur)?.let { container.store.set(key, it) }
+            container.store.set(key, Library.encodeProgress(pos, dur))
             if (req.isTv) {
                 Library.markOnFinish(values, req.tmdbId, req.season ?: 1, req.episode ?: 1, pos, dur)
                     ?.let { container.store.set(Library.watchedEpisodesKey(req.tmdbId), it) }
+            } else if (Library.crossesFinish(values, key, pos, dur)) {
+                WatchMarks.mark(values, MediaType.MOVIE, WatchMarks.Title(req.tmdbId, title, null), emptyList())
+                    .forEach { (k, v) -> container.store.set(k, v) }
             }
         }
     }
@@ -1056,11 +1096,6 @@ class PlayerController(
         stillWatching = false
         autoChained = 0
         playNext()
-    }
-
-    /** Retour sur « Vous regardez toujours ? » : on reste en pause sur cet épisode. */
-    fun dismissStillWatching() {
-        stillWatching = false
     }
 
     /** Écrit le style des sous-titres choisi dans le panneau (appliqué en direct). */
@@ -1459,6 +1494,8 @@ class PlayerController(
          * lancement), garde autour d'une extraction.
          */
         const val QUALITY_PROBES = 3
+        /** Sonde avant le lancement quand la qualité décide. */
+        const val QUALITY_LAUNCH_MS = 4_000L
         const val QUALITY_PROBE_MS = 16_000L
         const val EXTRACT_WAIT_MS = 15_000L
         /** Attente de l'URL d'une source à la demande, et avance minimale entre deux redemandes après erreur. */

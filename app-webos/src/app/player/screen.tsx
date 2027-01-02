@@ -3,12 +3,14 @@ import { current, focus, KEY, keepFocus, onKeys } from '../lib/focus';
 import { clock, t } from '../lib/i18n';
 import * as nav from '../lib/nav';
 import { codecName, isAudio, quality } from '../lib/select';
+import { hides } from '../lib/spoiler';
 import { prefs, useStore } from '../lib/store';
 import { image } from '../lib/tmdb';
 import { Blocked } from '../screens/details';
 import { subStyle } from '../screens/settings';
 import { bgImage, Button, Dialog, F, Icon, Spinner } from '../ui/parts';
 import { Player, Target } from './controller';
+import { endOfVideo } from './end';
 import { Episodes, NextCard, NextInfo, Panel, parentOf } from './panels';
 
 const HIDE_MS = 4000;
@@ -49,7 +51,10 @@ export function PlayerScreen({ target }: { target: Target }) {
     });
     player.current = p;
     redraw((n) => n + 1);
-    const away = () => document.hidden && p.pause();
+    const away = () => {
+      if (document.hidden) p.pause();
+      p.setVisible(!document.hidden);
+    };
     document.addEventListener('visibilitychange', away);
     return () => {
       document.removeEventListener('visibilitychange', away);
@@ -90,16 +95,20 @@ export function PlayerScreen({ target }: { target: Target }) {
     hideBar.current = setTimeout(() => setBarOnly(false), 1500);
   };
 
-  const segment = playing ? p!.segment : null;
-  const ending = playing && (p!.nearEnd || (p!.ended && !!p!.next)) && !dismissed;
-  const visible = shown || !playing || p!.paused;
+  const segment = playing && !still ? p!.segment : null;
+  // Au bout de la vidéo, la carte revient même si on l'avait fermée pour regarder le générique.
+  const ending = playing && !still && ((p!.nearEnd && !dismissed) || (p!.ended && !!p!.next));
+  /** Vidéo au bout : la carte reste seule ; haut ou bas ramène les commandes. */
+  const cardLast = ending && p!.ended && panel === null;
+  const visible = shown || !playing || (p!.paused && !cardLast);
 
   const wrongFormat = playing && p!.unsupported.length > 0 && formatOk !== p!.current!.id;
   const back = () => {
     if (still) nav.close();
     else if (wrongFormat) setFormatOk(p!.current!.id);
     else if (panel !== null) setPanel(panel === 'episodes' ? null : parentOf(panel));
-    else if (ending) setDismissed(true);
+    else if (ending && !p!.ended) setDismissed(true);
+    else if (ending) nav.close();
     else if (playing && shown && !p!.paused) setShown(false);
     else nav.close();
     setTimeout(keepFocus, 0);
@@ -155,35 +164,49 @@ export function PlayerScreen({ target }: { target: Target }) {
     setStill(false);
     setSeekTo(null);
   }, [id]);
-  // Compte à rebours de l'épisode suivant, arrêté pendant une pause.
+  /** Suite sans touche ; après 3 épisodes d'affilée, on demande d'abord. */
+  const advance = () => {
+    if (p!.chained < 3) return p!.playNext(false);
+    p!.pause();
+    setStill(true);
+  };
+  // Compte à rebours de l'épisode suivant, arrêté pendant une pause ; on choisit un autre épisode : rien ne part.
+  const choosing = panel === 'episodes';
   useEffect(() => {
     // Première seconde entamée tout de suite : le bouton se remplit sans attendre.
-    if (!ending || !prefs().autoplay) return setCount(null);
+    if (!ending || choosing || still || !prefs().autoplay) return setCount(null);
     setCount(NEXT_SECONDS);
     const timer = setInterval(() => (!p!.paused || p!.ended) && setCount((n) => (n === null ? null : n - 1)), 1000);
     return () => clearInterval(timer);
-  }, [ending, id]);
+  }, [ending, choosing, still, id]);
   useEffect(() => {
     if (count === null || count > 0 || !p) return;
     setCount(null);
-    if (p.chained < 3) return p.playNext(false);
-    p.pause();
-    setStill(true);
+    advance();
   }, [count]);
-  const over = !!p && p.ended && (!p.next || dismissed);
+  const end = playing && p!.ended ? endOfVideo(!!p!.next, prefs().autoplay) : null;
   useEffect(() => {
-    if (over) nav.close();
-  }, [over]);
+    if (end === 'suite' && !choosing) advance();
+  }, [end]);
+  // Le focus va à la carte : resté sur Lecture, OK relancerait l'épisode fini.
+  useEffect(() => {
+    if (!cardLast) return;
+    setShown(false);
+    focus(document.querySelector<HTMLElement>('.corner.nx'));
+  }, [cardLast]);
+  useEffect(() => {
+    if (end === 'ferme' && !choosing) nav.close();
+  }, [end, choosing]);
 
   const at = seekTo !== null ? seekTo : p ? p.position : 0;
   const pct = (n: number) => `${p && p.duration ? Math.min(100, (n / p.duration) * 100) : 0}%`;
   const cur = p && p.current;
   const tv = target.type === 'tv';
-  const title = !p ? '' : !tv ? p.target.title : p.episodeTitle ? t('player_episode_title', p.target.season!, p.target.episode!, p.episodeTitle) : t('player_episode_short', p.target.season!, p.target.episode!);
+  const title = !p ? '' : !tv ? p.target.title : p.episodeTitle && (p.target.animeMode || !hides('episodeNames', p.target.id, p.target.season!, p.target.episode!)) ? t('player_episode_title', p.target.season!, p.target.episode!, p.episodeTitle) : t('player_episode_short', p.target.season!, p.target.episode!);
   const { sub } = prefs();
   const look = subStyle(42);
   const raised = sub.position === 'raised';
-  const controls = visible && playing;
+  const controls = visible && playing && !still;
   const skipLabel = segment ? t(SKIP[segment.kind] || 'player_skip_credits') : '';
   const bar = () => (
     <div class="track">
@@ -334,8 +357,8 @@ export function PlayerScreen({ target }: { target: Target }) {
         <Dialog
           title={t('player_still_title')}
           body={t('player_still_body')}
-          extra={p && p.next ? t('player_next_kicker', p.next.season, p.next.episode) : ''}
-          actions={[{ label: t('player_still_continue'), onOk: () => p!.playNext(true) }, { label: t('player_still_stop'), onOk: () => nav.close() }]}
+          extra={p && p.next && <NextInfo player={p} />}
+          actions={[{ label: t('player_still_continue'), icon: 'play', onOk: () => p!.playNext(true) }, { label: t('player_still_stop'), onOk: () => nav.close() }]}
         />
       )}
     </div>

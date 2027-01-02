@@ -648,7 +648,7 @@ const SettingsPage: React.FC = () => {
     return localStorage.getItem('settings_disable_history') === 'true';
   });
   const [returnFinishedSeries, setReturnFinishedSeries] = useState(() => {
-    return localStorage.getItem('settings_return_finished_series') === 'true';
+    return localStorage.getItem('settings_return_finished_series') !== 'false';
   });
   const [commentsSectionHidden, setCommentsSectionHidden] = useState(() => {
     return localStorage.getItem('settings_hide_comments_section') === 'true';

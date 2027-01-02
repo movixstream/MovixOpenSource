@@ -14,6 +14,7 @@ import AdWaitingScreen from '@/components/AdWaitingScreen';
 import { extractM3u8FromEmbed, extractUqloadFile, extractVidzyM3u8, extractFsvidM3u8, extractDoodStreamFile, isDoodStreamExtractionEnabled, registerServerResolvedSources, type M3u8Result } from '../../utils/extractM3u8';
 import type { SeekStreamingHlsSource } from '../../utils/seekStreamingCandidates';
 import { runExtractionPass, type ExtractionPassResult } from '../../utils/runExtractionPass';
+import { isQualityActive } from '../../utils/sourceQuality';
 import { sortByQuality, sortSourcesByQuality } from '../../utils/sourceQualitySort';
 import { pickAutoSelectedSource, sortHostersByPriority, hosterKeyOf, type SourceAvailability } from '../../utils/sourceAutoSelect';
 import {
@@ -32,7 +33,7 @@ import { serverResolveRequest } from '../../utils/serverResolveRequest';
 import { isExtensionAvailable } from '../../utils/extensionProxy';
 import { getTmdbLanguage } from '../../i18n';
 import { useProfile } from '../../context/ProfileContext';
-import { isContentAllowed, getClassificationLabel } from '../../utils/certificationUtils';
+import { getBlockedMessage, isContentAllowed, pickMovieCertification } from '../../utils/certificationUtils';
 import { getCoflixPreferredUrl } from '../../utils/coflix';
 import { KisskhServiceError, resolveKisskhMovie } from '../../services/kisskhService';
 import { loadVodixSources, type VodixSource } from '../../services/vodixService';
@@ -937,32 +938,20 @@ const WatchMovie: React.FC = () => {
       // Age restriction check
       const profileAge = currentProfile?.ageRestriction ?? 0;
       if (profileAge > 0) {
+        let cert = '';
         try {
           const certResponse = await axios.get(`https://api.themoviedb.org/3/movie/${id}/release_dates`, {
             params: { api_key: TMDB_API_KEY },
           });
-          const results = certResponse.data.results;
-          let cert = '';
-          const frRelease = results.find((r: any) => r.iso_3166_1 === 'FR');
-          if (frRelease?.release_dates) {
-            const theatrical = frRelease.release_dates.find((rd: any) => rd.type === 3 || rd.type === 2);
-            if (theatrical?.certification) cert = theatrical.certification;
-          }
-          if (!cert) {
-            const usRelease = results.find((r: any) => r.iso_3166_1 === 'US');
-            if (usRelease?.release_dates) {
-              const found = usRelease.release_dates.find((rd: any) => rd.certification !== '');
-              if (found?.certification) cert = found.certification;
-            }
-          }
-          if (cert && !isContentAllowed(cert, profileAge)) {
-            setContentCert(cert);
-            setIsBlocked(true);
-            setIsLoading(false);
-            return;
-          }
+          cert = pickMovieCertification(certResponse.data.results);
         } catch (e) {
           console.log('Could not fetch certifications for age check');
+        }
+        if (!isContentAllowed(cert, profileAge)) {
+          setContentCert(cert);
+          setIsBlocked(true);
+          setIsLoading(false);
+          return;
         }
       }
 
@@ -2138,7 +2127,7 @@ const WatchMovie: React.FC = () => {
               })),
               { category: 'moviesTv', topLevel: 'bravo' },
             );
-            const allUnknownBv = qualitySort === 'manual' && sortedBravo.every((s: any) => s.type === 'unknown');
+            const allUnknownBv = !isQualityActive(qualitySort) && sortedBravo.every((s: any) => s.type === 'unknown');
             const bestBravo = allUnknownBv
               ? localBravoSources[localBravoSources.length - 1]
               : sortedBravo[0];
@@ -2364,7 +2353,7 @@ const WatchMovie: React.FC = () => {
       };
 
       const { qualitySort } = getSourcePriorityPrefs().categories.moviesTv;
-      const measuring = qualitySort === 'manual' ? null : sortSourcesByQuality({
+      const measuring = !isQualityActive(qualitySort) ? null : sortSourcesByQuality({
         nexus_hls: finalHlsSources,
         bravo: canUseBravo ? localBravoSources : [],
         mp4: fetchedMp4Sources,
@@ -2431,7 +2420,7 @@ const WatchMovie: React.FC = () => {
           { id: 'nexus_file', hasData: finalFileSources.length > 0 },
           { id: 'bravo', hasData: localBravoSources.length > 0 && canUseBravo, items: localBravoSources },
           { id: 'mp4', hasData: fetchedMp4Sources.length > 0, items: fetchedMp4Sources },
-          { id: 'darkino', hasData: !!(darkinoResult && typeof darkinoResult === 'object' && 'available' in darkinoResult && darkinoResult.available && darkinoResult.sources.length > 0) },
+          { id: 'darkino', hasData: !!(darkinoResult && typeof darkinoResult === 'object' && 'available' in darkinoResult && darkinoResult.available && darkinoResult.sources.length > 0), items: (darkinoResult || undefined)?.sources },
           { id: 'fstream', hasData: fstreamProcessedSources.length > 0, items: fstreamProcessedSources },
           { id: 'omega', hasData: !!(omegaResult && getSupervideoFromOmega(omegaResult)) },
           { id: 'wiflix', hasData: wiflixProcessedSources.length > 0, items: wiflixProcessedSources },
@@ -3052,7 +3041,7 @@ const WatchMovie: React.FC = () => {
           </div>
           <h2 className="text-2xl font-bold text-white mb-3">{t('details.contentBlocked')}</h2>
           <p className="text-gray-400 mb-6">
-            {t('details.contentBlockedDesc', { rating: getClassificationLabel(contentCert, t), age: currentProfile?.ageRestriction ?? 0 })}
+            {getBlockedMessage(contentCert, currentProfile?.ageRestriction ?? 0, t)}
           </p>
           <button
             onClick={() => navigate(-1)}

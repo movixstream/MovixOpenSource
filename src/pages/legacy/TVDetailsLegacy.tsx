@@ -46,7 +46,7 @@ import SEO from '@/components/SEO';
 import { getTmdbLanguage } from '@/i18n';
 import i18n from '@/i18n';
 import { useProfile } from '@/context/ProfileContext';
-import { getClassificationLabel as getClassificationLabelUtil, isContentAllowed } from '@/utils/certificationUtils';
+import { getBlockedMessage, getClassificationLabel as getClassificationLabelUtil, isContentAllowed, pickTvCertification } from '@/utils/certificationUtils';
 import { useTvAiringSchedule } from '@/hooks/useTvAiringSchedule';
 import {
   EPISODE_LIST_SOURCE_EVENT,
@@ -1234,7 +1234,7 @@ const TVDetails: React.FC = () => {
   const [, setShowAnimeNotFoundMessage] = useState(false);
   // Ajoute ce state en haut du composant TVDetails, avec les autres useState :
   const [dropdownMode, setDropdownMode] = useState<boolean | null>(null); // null = utiliser le mode par défaut basé sur le nombre d'épisodes
-  const [certifications, setCertifications] = useState<{ [key: string]: string }>({});
+  const [contentCert, setContentCert] = useState('');
   // Ajout d'un état pour les vidéos par saison
   const [seasonVideos, setSeasonVideos] = useState<Record<number, any[]>>({});
   // Nouvel état pour suivre les images échouées
@@ -1380,27 +1380,10 @@ const TVDetails: React.FC = () => {
       // Récupérer les content ratings pour la classification
       try {
         const contentRatingsResponse = await axios.get(`https://api.themoviedb.org/3/tv/${id}/content_ratings?api_key=${TMDB_API_KEY}`);
-        const contentRatingsData = contentRatingsResponse.data.results;
-        const newCertifications: { [key: string]: string } = {};
-
-        // Chercher d'abord la classification française
-        const frRating = contentRatingsData.find((r: any) => r.iso_3166_1 === 'FR');
-        if (frRating && frRating.rating) {
-          newCertifications['FR'] = frRating.rating;
-        }
-
-        // Si pas de classification française, chercher la classification américaine
-        if (!newCertifications['FR']) {
-          const usRating = contentRatingsData.find((r: any) => r.iso_3166_1 === 'US');
-          if (usRating && usRating.rating) {
-            newCertifications['US'] = usRating.rating;
-          }
-        }
-
-        setCertifications(newCertifications);
+        setContentCert(pickTvCertification(contentRatingsResponse.data.results));
       } catch (error) {
         console.error('Error fetching content ratings:', error);
-        setCertifications({});
+        setContentCert('');
       }
 
       const numberOfSeasons = tmdbResponse.data.number_of_seasons;
@@ -2705,9 +2688,8 @@ const TVDetails: React.FC = () => {
   if (!tvShow) return <div className="text-center">{t('details.tvNotFound')}</div>;
 
   // Age restriction check
-  const contentCert = certifications['FR'] || certifications['US'] || '';
   const profileAgeRestriction = currentProfile?.ageRestriction ?? 0;
-  if (contentCert && profileAgeRestriction > 0 && !isContentAllowed(contentCert, profileAgeRestriction)) {
+  if (!isContentAllowed(contentCert, profileAgeRestriction)) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-gray-900 to-black flex items-center justify-center px-4">
         <div className="text-center max-w-md">
@@ -2718,7 +2700,7 @@ const TVDetails: React.FC = () => {
           </div>
           <h2 className="text-2xl font-bold text-white mb-3">{t('details.contentBlocked')}</h2>
           <p className="text-gray-400 mb-6">
-            {t('details.contentBlockedDesc', { rating: getClassificationLabel(contentCert, t), age: profileAgeRestriction })}
+            {getBlockedMessage(contentCert, profileAgeRestriction, t)}
           </p>
           <button
             onClick={() => navigate(-1)}
@@ -2771,7 +2753,7 @@ const TVDetails: React.FC = () => {
         };
       } else {
         const airing = getEpisodeAiring(selectedSeason!, ep.episode_number);
-        const name = shouldHide('episodeNames')
+        const name = shouldHide('episodeNames', watchStatus?.episodeWatched?.[`s${selectedSeason}e${ep.episode_number}`])
           ? getMaskedContent(ep.name, 'episodeNames', undefined, ep.episode_number)
           : `${ep.episode_number}. ${ep.name}`;
         return {
@@ -2975,7 +2957,7 @@ const TVDetails: React.FC = () => {
                         {/* ... Grid item content for standard episodes ... */}
                         <div className="flex flex-col flex-1">
                           <div className="relative aspect-video w-full">
-                            {(ep.still_path || ep.still_url) && !shouldHide('episodeImages') ? (
+                            {(ep.still_path || ep.still_url) && !shouldHide('episodeImages', isEpisodeWatched) ? (
                               (() => {
                                 // `still_url` : image TVmaze complète, laissée telle quelle.
                                 const imageUrl = detailsMediaSlot.width > 0
@@ -3008,7 +2990,7 @@ const TVDetails: React.FC = () => {
                               })()
                             ) : (
                               <div className="w-full h-full bg-white/5 flex items-center justify-center min-h-[150px]">
-                                {shouldHide('episodeImages') ? (
+                                {shouldHide('episodeImages', isEpisodeWatched) ? (
                                   <div className="flex flex-col items-center gap-2 text-gray-400">
                                     <EyeOff className="w-8 h-8" />
                                     <span className="text-sm">{t('details.imageMasked')}</span>
@@ -3064,8 +3046,8 @@ const TVDetails: React.FC = () => {
                             <div className="flex items-start justify-between gap-4">
                               <div className="min-w-0">
                                 {/* Hauteur fixe de deux lignes : la date reste au même niveau sur toutes les cartes. */}
-                                <h4 className="text-lg leading-7 h-14 line-clamp-2 font-medium group-hover:text-red-500 transition-colors" title={shouldHide('episodeNames') ? undefined : ep.name}>
-                                  {shouldHide('episodeNames') ? getMaskedContent(ep.name, 'episodeNames', undefined, ep.episode_number) : `${ep.episode_number}. ${ep.name}`}
+                                <h4 className="text-lg leading-7 h-14 line-clamp-2 font-medium group-hover:text-red-500 transition-colors" title={shouldHide('episodeNames', isEpisodeWatched) ? undefined : ep.name}>
+                                  {shouldHide('episodeNames', isEpisodeWatched) ? getMaskedContent(ep.name, 'episodeNames', undefined, ep.episode_number) : `${ep.episode_number}. ${ep.name}`}
                                 </h4>
                                 <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-white/60">
                                   {(airing.date || airing.timestamp !== null) && (
@@ -3083,7 +3065,7 @@ const TVDetails: React.FC = () => {
                                 </div>
                                 {ep.overview && (
                                   <EpisodeOverview
-                                    text={shouldHide('episodeOverviews') ? getMaskedContent(ep.overview, 'episodeOverviews') : ep.overview}
+                                    text={shouldHide('episodeOverviews', isEpisodeWatched) ? getMaskedContent(ep.overview, 'episodeOverviews') : ep.overview}
                                     expanded={!!expandedCards[`s${selectedSeason}e${ep.episode_number}`]}
                                     onToggle={toggleCardExpansion(`s${selectedSeason}e${ep.episode_number}`)}
                                     t={t}
@@ -3742,13 +3724,9 @@ const TVDetails: React.FC = () => {
                     <div>
                       <h3 className="text-lg font-semibold mb-2">{t('details.classificationLabel')}</h3>
                       <div className="flex items-center gap-2">
-                        {certifications['FR'] ? (
+                        {contentCert ? (
                           <span className="bg-red-600/70 text-white px-3 py-1 rounded-md font-bold">
-                            {getClassificationLabel(certifications['FR'], t)}
-                          </span>
-                        ) : certifications['US'] ? (
-                          <span className="bg-red-600/70 text-white px-3 py-1 rounded-md font-bold">
-                            {getClassificationLabel(certifications['US'], t)}
+                            {getClassificationLabel(contentCert, t)}
                           </span>
                         ) : (
                           <span className="text-gray-400">{t('details.notClassified')}</span>
@@ -4427,7 +4405,7 @@ const TVDetails: React.FC = () => {
                         >
                           <h4 className="text-gray-400 text-sm mb-1">{t(lastBroadcastAiring.kind === 'aired' ? 'details.lastEpisodeAired' : 'details.airing.lastAnnouncedEpisode')}</h4>
                           <p className="text-gray-200 font-semibold">
-                            {shouldHide('episodeNames') ? (
+                            {shouldHide('episodeNames', watchStatus?.episodeWatched?.[`s${lastBroadcastEpisode.season_number}e${lastBroadcastEpisode.episode_number}`]) ? (
                               getMaskedContent(t('details.maskedInfo'), 'episodeNames')
                             ) : (
                               <>

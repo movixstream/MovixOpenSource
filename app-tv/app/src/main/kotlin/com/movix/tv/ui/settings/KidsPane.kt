@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -27,8 +28,10 @@ import com.movix.tv.R
 import com.movix.tv.container
 import com.movix.tv.data.account.ProfileChange
 import com.movix.tv.data.age.AgeRules
+import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.rememberAgeLimit
+import com.movix.tv.ui.components.rememberParentalGate
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import kotlinx.coroutines.NonCancellable
@@ -55,6 +58,10 @@ internal fun KidsPane(
     val scope = rememberCoroutineScope()
     val account by container.accounts.state.collectAsStateWithLifecycle()
     val limit = rememberAgeLimit()
+    val parental = container.accounts.parental
+    val hasCode by parental.hasCode.collectAsStateWithLifecycle()
+    val gate = rememberParentalGate()
+    val codeRequester = remember { FocusRequester() }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
     val switchRequester = remember { FocusRequester() }
@@ -68,8 +75,8 @@ internal fun KidsPane(
         onReturned,
     )
 
-    fun choose(value: Int) {
-        if (busy || value == limit) return
+    fun apply(value: Int) {
+        if (busy) return
         busy = true
         error = null
         scope.launch {
@@ -83,6 +90,19 @@ internal fun KidsPane(
                 ProfileChange.SIGNED_OUT -> R.string.kids_error_signed_out
             }
             busy = false
+        }
+    }
+
+    fun choose(value: Int) {
+        if (!busy && value != limit) gate.ask(parental.guards(limit, value)) { apply(value) }
+    }
+
+    fun removeCode() {
+        scope.launch {
+            // « Retirer le code » disparaît avec le code : le focus passe d'abord sur son voisin.
+            repeat(2) { withFrameNanos { } }
+            runCatching { codeRequester.requestFocus() }
+            parental.remove()
         }
     }
 
@@ -116,9 +136,23 @@ internal fun KidsPane(
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton(stringResource(R.string.settings_account_switch), onSwitchProfile, Modifier.focusRequester(switchRequester))
-                PillButton(stringResource(R.string.profiles_manage), onManageProfiles, Modifier.focusRequester(manageRequester))
+                PillButton(stringResource(R.string.profiles_manage), { gate.ask(parental.locks(limit), onManageProfiles) }, Modifier.focusRequester(manageRequester))
             }
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
+        PaneHeader(
+            stringResource(R.string.parental_title),
+            stringResource(if (hasCode) R.string.parental_on else R.string.parental_off),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton(
+                stringResource(if (hasCode) R.string.parental_change else R.string.parental_create),
+                { gate.ask(hasCode) { gate.create() } },
+                Modifier.focusRequester(codeRequester),
+                icon = MovixIcons.Lock,
+            )
+            if (hasCode) PillButton(stringResource(R.string.parental_remove), { gate.ask(true, ::removeCode) })
+        }
+        Spacer(Modifier.height(30.dp))
     }
 }

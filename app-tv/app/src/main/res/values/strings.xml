@@ -18,6 +18,7 @@
     <string name="season_one">1 saison</string>
     <string name="season_n">Saison %d</string>
     <string name="episode_short">É%d</string>
+    <string name="episode_n">Épisode %d</string>
     <string name="minutes_left">il reste %d min</string>
     <string name="hours_minutes_left">il reste %1$d h %2$02d</string>
     <string name="resume_episode">Reprendre S%1$d É%2$d</string>
@@ -27,6 +28,16 @@
     <string name="watched">Vu</string>
     <string name="action_watchlist_add">Ma liste</string>
     <string name="action_watchlist_remove">Retirer de ma liste</string>
+    <string name="action_watched_add">Marquer comme vu</string>
+    <string name="action_watched_remove">Retirer de « Vu »</string>
+    <string name="action_watched_upto">Marquer vu jusqu\'ici</string>
+    <string name="action_season_watched">Marquer la saison comme vue</string>
+    <string name="action_season_unwatched">Marquer la saison comme non vue</string>
+    <string name="action_open">Voir la fiche</string>
+    <string name="action_continue_remove">Retirer de « Reprendre »</string>
+    <string name="hold_hint">Maintenir OK pour les options</string>
+    <string name="spoiler_image">Image masquée</string>
+    <string name="spoiler_overview">Résumé caché</string>
     <string name="action_trailer">Bande-annonce</string>
     <string name="action_anime_mode">Mode anime</string>
     <string name="details_videos">Bandes-annonces et bonus</string>
@@ -114,6 +125,7 @@
     <string name="player_skip_preview">Passer l\'aperçu</string>
     <string name="player_next_in">Épisode suivant dans %d s</string>
     <string name="player_next_keys">OK : lancer · Retour : regarder le générique</string>
+    <string name="player_next_keys_end">OK : lancer · Retour : quitter</string>
     <string name="player_episode_title">S%1$d É%2$d, %3$s</string>
     <string name="player_episode_short">S%1$d É%2$d</string>
     <string name="player_settings">Réglages</string>

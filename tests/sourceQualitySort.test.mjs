@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test, { beforeEach } from 'node:test';
 import { build } from 'esbuild';
 
@@ -19,6 +20,7 @@ const bundle = await build({
       export * from './src/utils/sourcePriorityPrefs.ts';
       export * from './src/utils/lastPlayerPref.ts';
       export * from './src/utils/sourceQuality.ts';
+      export { isSyncableStorageKey } from './src/utils/syncStorage.ts';
     `,
     resolveDir: process.cwd(),
     loader: 'ts',
@@ -50,7 +52,7 @@ const sortNexus = (items) => mod.sortHostersByPriority(
 
 beforeEach(() => store.clear());
 
-test('« Mon ordre » par défaut : la qualité ne change rien', () => {
+test('« Auto » par défaut : la qualité ne change rien', () => {
   assert.equal(currentSort(), 'manual');
   assert.equal(mod.pickAutoSelectedSource(available), 'nexus_hls');
   assert.deepEqual(sortNexus([{ url: 'a', label: '480p' }, { url: 'b', label: '1080p' }]), ['a', 'b']);
@@ -70,6 +72,14 @@ test('à qualité égale, l’ordre enregistré départage', () => {
   assert.equal(mod.pickAutoSelectedSource([
     source('darkino', { quality: '1080p' }), source('nexus_hls', { label: '1080p' }),
   ]), 'nexus_hls');
+});
+
+test('une langue non annoncée passe après la langue préférée, avant une langue éteinte', () => {
+  setSort('best');
+  update((cat) => ({ languageOrder: cat.languageOrder.map((l) => ({ ...l, enabled: l.id === 'vf' })) }));
+  assert.deepEqual(sortNexus([
+    { url: 'vostfr', label: 'VOSTFR 4K' }, { url: 'x', label: '1080p' }, { url: 'vf', label: 'VF 720p' }, { url: 'multi', label: 'MULTI 480p' },
+  ]), ['vf', 'multi', 'x', 'vostfr']);
 });
 
 test('la hauteur mesurée prime sur le libellé, un lien illisible passe après', () => {
@@ -116,4 +126,60 @@ test('le choix est relu, remis à zéro par « Reset », et une valeur inconnue 
   assert.equal(currentSort(), 'lowest');
   store.set(KEY, store.get(KEY).replace('"lowest"', '"autre"'));
   assert.equal(currentSort(), 'manual');
+});
+
+test('qualité maximale : la meilleure sous la limite, sinon la plus basse au-dessus', () => {
+  setSort('best');
+  mod.setMaxQuality(1080);
+  assert.equal(mod.pickAutoSelectedSource(available), 'nexus_hls');
+  mod.rememberHeight('mort', 0);
+  assert.deepEqual(sortNexus([
+    { url: 'mort', label: '1080p' }, { url: '4k', label: '4K' }, { url: '2k', label: '1440p' }, { url: 'x' },
+    { url: 'a', label: '720p' }, { url: 'b', label: '1080p' },
+  ]), ['b', 'a', 'x', '2k', '4k', 'mort']);
+  assert.deepEqual(sortNexus([{ url: 'vostfr', label: 'VOSTFR 1080p' }, { url: 'vf', label: 'VF 2160p' }]), ['vf', 'vostfr']);
+});
+
+test('qualité maximale avec « Auto » : seules les sources trop grandes reculent', () => {
+  mod.setMaxQuality(1080);
+  update((cat) => ({ sourceOrder: [...cat.sourceOrder].sort((a, b) => Number(b.id === 'darkino') - Number(a.id === 'darkino')) }));
+  const pick = (...items) => mod.pickAutoSelectedSource(items);
+  assert.equal(pick(source('darkino', { quality: '2160p' }), source('mp4', { label: '480p' }), source('nexus_hls', { label: '720p' })), 'nexus_hls');
+  assert.equal(pick(source('darkino', { quality: '2160p' })), 'darkino');
+  assert.equal(pick(source('darkino', { language: 'VF', quality: '2160p' }), source('mp4', { language: 'VOSTFR', label: '1080p' })), 'darkino');
+  mod.setRememberLastPlayer(true);
+  mod.setLastPlayer('darkino');
+  assert.equal(pick(source('darkino', { quality: '2160p' }), source('mp4', { label: '480p' })), 'mp4');
+});
+
+test('un flux à plusieurs hauteurs compte pour celle que la limite laisse lire', () => {
+  assert.equal(mod.playedHeight([480, 2160, 1088]), 2160);
+  mod.setMaxQuality(1080);
+  assert.equal(mod.playedHeight([480, 2160, 1088]), 1088);
+  assert.equal(mod.playedHeight([2160, 1440]), 1440);
+});
+
+test('la limite reste sur l’appareil et une valeur inconnue est ignorée', () => {
+  mod.setMaxQuality(720);
+  assert.equal(mod.getMaxQuality(), 720);
+  assert.ok([...store.keys()].every((key) => !mod.isSyncableStorageKey(key)));
+  store.set('movix_max_quality', '999');
+  assert.equal(mod.getMaxQuality(), 0);
+});
+
+test('cas partagés avec les applis télé', () => {
+  const { order, played } = JSON.parse(readFileSync('tests/fixtures/sources.json', 'utf8'));
+  for (const c of order) {
+    setSort(c.quality);
+    mod.setMaxQuality(c.max);
+    const items = c.sources.map(({ id, language, height, dead }) => {
+      if (height || dead) mod.rememberHeight(id, dead ? 0 : height);
+      return { url: id, language: language === 'UNKNOWN' ? undefined : language };
+    });
+    assert.deepEqual(sortNexus(items), c.expected, c.name);
+  }
+  for (const c of played) {
+    mod.setMaxQuality(c.max);
+    assert.equal(mod.playedHeight(c.heights), c.expected, c.name);
+  }
 });

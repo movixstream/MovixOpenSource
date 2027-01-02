@@ -40,6 +40,7 @@ import com.movix.tv.container
 import com.movix.tv.data.tmdb.MediaItem
 import com.movix.tv.data.tmdb.MediaType
 import com.movix.tv.data.tmdb.RowRegistry
+import com.movix.tv.data.tmdb.RowSpec
 import com.movix.tv.ui.components.Badge
 import com.movix.tv.ui.components.PivotBringIntoViewSpec
 import com.movix.tv.ui.theme.MovixColors
@@ -62,9 +63,10 @@ fun CollectionScreen(
     session: String,
     onOpen: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
+    saga: RowSpec? = null,
 ) {
     val context = LocalContext.current
-    val spec = remember(rowId) { RowRegistry.find(rowId) }
+    val spec = remember(rowId) { saga ?: RowRegistry.find(rowId) }
     // Une seule grille « Voir tout » en mémoire, quelle que soit la rangée ouverte.
     val vm: TitlePagerViewModel = viewModel(key = "collection") { TitlePagerViewModel(context.container.catalog) }
     // Ouverte avant la première lecture de l'état : pas une image de la grille précédente.
