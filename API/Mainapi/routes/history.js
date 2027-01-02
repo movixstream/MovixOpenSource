@@ -175,9 +175,10 @@ function importOptions() {
   return typeof resyncProfileMarks === 'function' ? { afterImport: resyncProfileMarks } : {};
 }
 
-// Réglage « Faire revenir les séries terminées » du profil, désactivé par défaut.
+// Réglage « Faire revenir les séries terminées » du profil, activé sauf choix
+// contraire. Profil illisible (null) : ce choix est inconnu, rien ne revient.
 function returnsFinishedSeries(profileData) {
-  return Boolean(profileData) && profileData.settings_return_finished_series === 'true';
+  return Boolean(profileData) && profileData.settings_return_finished_series !== 'false';
 }
 
 // Série finie revenue (son épisode suivant est sorti) encore marquée « Vu »
@@ -223,7 +224,7 @@ router.get('/history/continue', historyRateLimit, handle('lecture de « Reprendr
   const { getHistoryStore, readProfileData, readProfileImportData } = getSyncModule();
   // Historique désactivé dans les réglages : rangée vide pour tous les
   // clients, même si une progression recopiée a fait revenir un titre.
-  const profileData = await readProfileData(owner.userType, owner.userId, owner.profileId);
+  const profileData = await readProfileData(owner.userType, owner.userId, owner.profileId, { nullIfUnreadable: true });
   if (profileData && profileData.settings_disable_history === 'true') {
     return res.status(200).json({ items: [], complete: true });
   }
@@ -401,7 +402,7 @@ router.delete('/history/continue', historyRateLimit, handle('vidage de « Repren
   if (!owner) return;
 
   const { getHistoryStore, readProfileData } = getSyncModule();
-  const profileData = await readProfileData(owner.userType, owner.userId, owner.profileId);
+  const profileData = await readProfileData(owner.userType, owner.userId, owner.profileId, { nullIfUnreadable: true });
   await getHistoryStore().hideAll(owner, { onlyCards: true, returnFinishedSeries: returnsFinishedSeries(profileData) });
   return res.status(204).end();
 }));

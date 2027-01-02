@@ -27,6 +27,20 @@ test('le périmètre V1 exclut WatchParty, VIP, admin, Wrapped et CineGraph', ()
   }
 });
 
+test("la TV en direct, France TV et chaque page WatchParty sont fermées aux profils avec limite d'âge", () => {
+  const routes = source.split('\n').filter((line) => /\{ path: '\/(watchparty\/|live-tv'|ftv)/.test(line));
+  assert.equal(routes.length, 9);
+  for (const route of routes) assert.match(route, /guard: 'ageUnrestricted'/);
+});
+
+test("le menu masque la TV en direct et France TV aux profils avec limite d'âge", async () => {
+  const header = await readFile(new URL('../src/components/Header.tsx', import.meta.url), 'utf8');
+  for (const path of ['/live-tv', '/ftv']) {
+    const link = header.split('\n').find((l) => l.includes(`path: '${path}'`));
+    assert.match(link ?? '', /ageUnrestricted \? \[/);
+  }
+});
+
 test('le cœur du produit reste accessible sur TV', () => {
   const included = [
     '/movies', '/tv-shows', '/anime', '/search', '/settings',

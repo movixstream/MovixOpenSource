@@ -11,8 +11,9 @@ export interface ProfileContextType {
   currentProfile: Profile | null;
   profiles: Profile[];
   selectProfile: (profileId: string) => Promise<boolean>;
-  createProfile: (name: string, avatar: string, ageRestriction?: number) => Promise<void>;
-  updateProfile: (profileId: string, updates: Partial<Profile>) => Promise<void>;
-  deleteProfile: (profileId: string) => Promise<void>;
+  /** Ces trois actions répondent `false` si le code parental a été demandé puis refusé. */
+  createProfile: (name: string, avatar: string, ageRestriction?: number) => Promise<boolean>;
+  updateProfile: (profileId: string, updates: Partial<Profile>) => Promise<boolean>;
+  deleteProfile: (profileId: string) => Promise<boolean>;
   isLoading: boolean;
 }

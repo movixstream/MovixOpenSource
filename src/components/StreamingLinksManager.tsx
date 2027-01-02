@@ -2,14 +2,10 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from './ui/select';
+import { Select } from './ui/select';
+import { Checkbox } from './ui/checkbox';
 import ReusableModal from './ui/reusable-modal';
+import { useConfirm } from '../hooks/useConfirm';
 import { getTmdbLanguage } from '../i18n';
 import { DOWNLOAD_HOSTS, resolveHostIcon } from '@/data/downloadHosts';
 import {
@@ -54,6 +50,7 @@ type StreamingLink =
 
 const StreamingLinksManager: React.FC = () => {
   const { t } = useTranslation();
+  const [confirm, confirmDialog] = useConfirm();
   const [currentMedia, setCurrentMedia] = useState<'movie' | 'tv'>('movie');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<MovieResult[]>([]);
@@ -305,7 +302,7 @@ const StreamingLinksManager: React.FC = () => {
   };
 
   const deleteAllLinks = async () => {
-    if (!confirm(t('streamingLinks.confirmDeleteAll'))) return;
+    if (!(await confirm(t('streamingLinks.confirmDeleteAll')))) return;
     if (!selectedItem) return;
 
     try {
@@ -372,7 +369,7 @@ const StreamingLinksManager: React.FC = () => {
 
   const deleteDownloadLinkFromList = async (url: string, fullSeasonFlag: boolean) => {
     if (!selectedItem) return;
-    if (!confirm('Supprimer ce lien ?')) return;
+    if (!(await confirm('Supprimer ce lien ?'))) return;
     try {
       const params: any = {
         type: currentMedia,
@@ -396,7 +393,7 @@ const StreamingLinksManager: React.FC = () => {
   };
 
   const deleteSpecificLink = async (index: number) => {
-    if (!confirm(t('streamingLinks.confirmDeleteOne'))) return;
+    if (!(await confirm(t('streamingLinks.confirmDeleteOne')))) return;
     if (!selectedItem) return;
 
     // Delete the single link by URL. The backend enforces ownership (uploaders
@@ -588,13 +585,13 @@ const StreamingLinksManager: React.FC = () => {
       <div className="flex justify-center space-x-4">
         <button
           onClick={() => setMode('streaming')}
-          className={`px-6 py-3 rounded-lg font-semibold transition-colors ${mode === 'streaming' ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}
+          className={`px-6 py-3 rounded-[14px] font-semibold transition-colors ${mode === 'streaming' ? 'bg-red-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}
         >
           Liens Streaming
         </button>
         <button
           onClick={() => setMode('download')}
-          className={`px-6 py-3 rounded-lg font-semibold transition-colors ${mode === 'download' ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}
+          className={`px-6 py-3 rounded-[14px] font-semibold transition-colors ${mode === 'download' ? 'bg-red-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}
         >
           Liens Téléchargement
         </button>
@@ -605,7 +602,7 @@ const StreamingLinksManager: React.FC = () => {
         <button
           onClick={() => setCurrentMedia('movie')}
           className={`px-6 py-3 rounded-lg font-semibold transition-colors ${currentMedia === 'movie'
-              ? 'bg-blue-600 text-white'
+              ? 'bg-red-600 text-white'
               : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
             }`}
         >
@@ -614,7 +611,7 @@ const StreamingLinksManager: React.FC = () => {
         <button
           onClick={() => setCurrentMedia('tv')}
           className={`px-6 py-3 rounded-lg font-semibold transition-colors ${currentMedia === 'tv'
-              ? 'bg-blue-600 text-white'
+              ? 'bg-red-600 text-white'
               : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
             }`}
         >
@@ -629,13 +626,13 @@ const StreamingLinksManager: React.FC = () => {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder={t('streamingLinks.searchPlaceholder')}
-          className="flex-1 px-4 py-3 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-blue-500"
+          className="flex-1 px-4 py-3 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-white/50"
           onKeyPress={(e) => e.key === 'Enter' && searchContent(1)}
         />
         <button
           onClick={() => searchContent(1)}
           disabled={isLoading}
-          className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-6 py-3 bg-red-600 text-white rounded-[14px] hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isLoading ? t('streamingLinks.searching') : t('streamingLinks.searchBtn')}
         </button>
@@ -714,7 +711,7 @@ const StreamingLinksManager: React.FC = () => {
                       onClick={() => goToPage(pageNumber)}
                       disabled={isLoading}
                       className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${currentPage === pageNumber
-                          ? 'bg-blue-600 text-white'
+                          ? 'bg-red-600 text-white'
                           : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
                         } disabled:opacity-50 disabled:cursor-not-allowed`}
                     >
@@ -826,32 +823,21 @@ const StreamingLinksManager: React.FC = () => {
                   </label>
                   <Select
                     value={selectedSeason}
-                    onValueChange={(value) => setSelectedSeason(value)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder={t('streamingLinks.selectSeasonPlaceholder')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {seasons.map((season) => (
-                        <SelectItem key={season.season_number} value={season.season_number.toString()}>
-                          {t('streamingLinks.seasonLabel', { number: season.season_number })}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    onChange={(value) => setSelectedSeason(value)}
+                    placeholder={t('streamingLinks.selectSeasonPlaceholder')}
+                    options={seasons.map((season) => ({ value: season.season_number.toString(), label: t('streamingLinks.seasonLabel', { number: season.season_number }) }))}
+                  />
                 </div>
 
                 {selectedSeason && mode === 'download' && (
                   <div className="flex items-center gap-2 text-gray-200">
-                    <input
+                    <Checkbox
                       id="full-season-checkbox"
-                      type="checkbox"
                       checked={isFullSeason}
-                      onChange={(e) => {
-                        setIsFullSeason(e.target.checked);
-                        if (e.target.checked) setSelectedEpisode('');
+                      onCheckedChange={(checked) => {
+                        setIsFullSeason(checked);
+                        if (checked) setSelectedEpisode('');
                       }}
-                      className="w-4 h-4"
                     />
                     <label htmlFor="full-season-checkbox" className="text-sm cursor-pointer">
                       {t('streamingLinks.fullSeason')}
@@ -867,19 +853,10 @@ const StreamingLinksManager: React.FC = () => {
                     </label>
                     <Select
                       value={selectedEpisode}
-                      onValueChange={(value) => setSelectedEpisode(value)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder={t('streamingLinks.selectEpisodePlaceholder')} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {episodes.map((episode) => (
-                          <SelectItem key={episode.episode_number} value={episode.episode_number.toString()}>
-                            {t('streamingLinks.episodeLabel', { number: episode.episode_number, name: episode.name })}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      onChange={(value) => setSelectedEpisode(value)}
+                      placeholder={t('streamingLinks.selectEpisodePlaceholder')}
+                      options={episodes.map((episode) => ({ value: episode.episode_number.toString(), label: t('streamingLinks.episodeLabel', { number: episode.episode_number, name: episode.name }) }))}
+                    />
                   </div>
                 )}
 
@@ -888,7 +865,7 @@ const StreamingLinksManager: React.FC = () => {
                   <div className="mt-4">
                     <button
                       onClick={showMassAddInterface}
-                      className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-semibold"
+                      className="px-4 py-2 bg-red-600 text-white rounded-[14px] hover:bg-red-700 font-semibold"
                     >
                       {t('streamingLinks.massAdd')}
                     </button>
@@ -911,7 +888,7 @@ const StreamingLinksManager: React.FC = () => {
                           {canDeleteStreamingLink(link) && (
                             <button
                               onClick={() => deleteSpecificLink(index)}
-                              className="ml-3 px-3 py-1 bg-red-600 text-white text-xs rounded hover:bg-red-700"
+                              className="ml-3 px-3 py-1 bg-red-600 text-white text-xs rounded-[10px] hover:bg-red-700"
                             >
                               {t('streamingLinks.deleteLink')}
                             </button>
@@ -933,12 +910,12 @@ const StreamingLinksManager: React.FC = () => {
                           value={link}
                           onChange={(e) => updateLink(index, e.target.value)}
                           placeholder={t('streamingLinks.linkPlaceholder')}
-                          className="flex-1 px-3 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-blue-500"
+                          className="flex-1 px-3 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-white/50"
                         />
                         {links.length > 1 && (
                           <button
                             onClick={() => removeLinkInput(index)}
-                            className="px-3 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+                            className="px-3 py-2 bg-red-600 text-white rounded-[14px] hover:bg-red-700"
                           >
                             -
                           </button>
@@ -947,7 +924,7 @@ const StreamingLinksManager: React.FC = () => {
                     ))}
                     <button
                       onClick={addLinkInput}
-                      className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+                      className="px-4 py-2 bg-red-600 text-white rounded-[14px] hover:bg-red-700"
                     >
                       {t('streamingLinks.addLink')}
                     </button>
@@ -958,13 +935,13 @@ const StreamingLinksManager: React.FC = () => {
                 <div className="flex space-x-4">
                   <button
                     onClick={saveLinks}
-                    className="flex-1 px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 font-semibold"
+                    className="flex-1 px-4 py-3 bg-red-600 text-white rounded-[14px] hover:bg-red-700 font-semibold"
                   >
                     {t('streamingLinks.saveLinks')}
                   </button>
                   <button
                     onClick={deleteAllLinks}
-                    className="flex-1 px-4 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 font-semibold"
+                    className="flex-1 px-4 py-3 bg-red-600 text-white rounded-[14px] hover:bg-red-700 font-semibold"
                   >
                     {t('streamingLinks.deleteAllLinks')}
                   </button>
@@ -984,27 +961,21 @@ const StreamingLinksManager: React.FC = () => {
                     onChange={e => setDownloadForm({ ...downloadForm, url: e.target.value })}
                     className="col-span-2 px-3 py-2 rounded bg-gray-800 text-white"
                   />
-                  <select
+                  <Select
                     value={downloadForm.language}
-                    onChange={e => setDownloadForm({ ...downloadForm, language: e.target.value })}
-                    className="px-3 py-2 rounded bg-gray-800 text-white"
-                  >
-                    <option>VF</option><option>VOSTFR</option><option>VO</option><option>MULTI</option>
-                  </select>
-                  <select
+                    onChange={language => setDownloadForm({ ...downloadForm, language })}
+                    options={['VF', 'VOSTFR', 'VO', 'MULTI'].map(value => ({ value, label: value }))}
+                  />
+                  <Select
                     value={downloadForm.quality}
-                    onChange={e => setDownloadForm({ ...downloadForm, quality: e.target.value })}
-                    className="px-3 py-2 rounded bg-gray-800 text-white"
-                  >
-                    <option>480p</option><option>720p</option><option>1080p</option><option>4K</option>
-                  </select>
-                  <select
+                    onChange={quality => setDownloadForm({ ...downloadForm, quality })}
+                    options={['480p', '720p', '1080p', '4K'].map(value => ({ value, label: value }))}
+                  />
+                  <Select
                     value={downloadForm.host}
-                    onChange={e => setDownloadForm({ ...downloadForm, host: e.target.value })}
-                    className="px-3 py-2 rounded bg-gray-800 text-white"
-                  >
-                    {DOWNLOAD_HOSTS.map(h => <option key={h}>{h}</option>)}
-                  </select>
+                    onChange={host => setDownloadForm({ ...downloadForm, host })}
+                    options={DOWNLOAD_HOSTS.map(value => ({ value, label: value }))}
+                  />
                   {downloadForm.host === 'Autre' && (
                     <input
                       type="text"
@@ -1022,17 +993,16 @@ const StreamingLinksManager: React.FC = () => {
                     className="px-3 py-2 rounded bg-gray-800 text-white"
                   />
                   <label className="flex items-center gap-2 text-white">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={downloadForm.sub ?? false}
-                      onChange={e => setDownloadForm({ ...downloadForm, sub: e.target.checked })}
+                      onCheckedChange={(sub) => setDownloadForm({ ...downloadForm, sub })}
                     />
                     Sous-titres
                   </label>
                 </div>
                 <button
                   onClick={saveDownloadLink}
-                  className="px-4 py-2 rounded bg-green-600 text-white"
+                  className="px-4 py-2 rounded-[14px] bg-red-600 text-white hover:bg-red-700"
                 >
                   Ajouter le lien
                 </button>
@@ -1101,7 +1071,7 @@ const StreamingLinksManager: React.FC = () => {
               value={startEpisode}
               onChange={(e) => setStartEpisode(parseInt(e.target.value) || 1)}
               min="1"
-              className="w-20 px-3 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-blue-500"
+              className="w-20 px-3 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-white/50"
             />
           </div>
 
@@ -1113,14 +1083,14 @@ const StreamingLinksManager: React.FC = () => {
               value={massLinksText}
               onChange={(e) => setMassLinksText(e.target.value)}
               placeholder={t('streamingLinks.pasteLinksPlaceholder')}
-              className="w-full h-48 px-3 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-blue-500 font-mono text-sm"
+              className="w-full h-48 px-3 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-white/50 font-mono text-sm"
             />
           </div>
 
           <div className="flex space-x-4">
             <button
               onClick={processMassEpisodeLinks}
-              className="flex-1 px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 font-semibold"
+              className="flex-1 px-4 py-3 bg-red-600 text-white rounded-[14px] hover:bg-red-700 font-semibold"
             >
               {t('streamingLinks.addEpisodes')}
             </button>
@@ -1133,6 +1103,7 @@ const StreamingLinksManager: React.FC = () => {
           </div>
         </div>
       </ReusableModal>
+      {confirmDialog}
     </div>
   );
 };

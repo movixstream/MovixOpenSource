@@ -69,19 +69,22 @@ class VipManager(
     suspend fun refresh() {
         val key = _state.value.key ?: return
         val check = runCatching { api.checkVip(key) }.getOrNull() ?: return
+        if (_state.value.key != key) return
         if (check.vip) {
             _state.value = VipState(key, true, check.expiresAtText, checked = true)
-        } else if (_state.value.key == key) {
+        } else {
             write(null)
             _state.value = VipState()
         }
     }
 
-    suspend fun submit(raw: String): VipSubmitResult {
+    /** [wanted] : relu après la réponse, pour ne pas ranger la clé d'un compte déconnecté entre-temps. */
+    suspend fun submit(raw: String, wanted: () -> Boolean = { true }): VipSubmitResult {
         val key = raw.trim()
         if (key.isEmpty()) return VipSubmitResult.INVALID
         val check = runCatching { api.checkVip(key) }.getOrNull() ?: return VipSubmitResult.NETWORK
         if (!check.vip) return VipSubmitResult.INVALID
+        if (!wanted()) return VipSubmitResult.INVALID
         write(key)
         _state.value = VipState(key, true, check.expiresAtText, checked = true)
         return VipSubmitResult.OK

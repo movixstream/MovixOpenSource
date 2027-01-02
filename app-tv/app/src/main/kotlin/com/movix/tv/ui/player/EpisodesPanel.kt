@@ -1,5 +1,7 @@
 package com.movix.tv.ui.player
 
+import com.movix.tv.ui.components.MaskedImage
+import com.movix.tv.data.local.AntiSpoiler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,6 +57,7 @@ import com.movix.tv.R
 import com.movix.tv.container
 import com.movix.tv.data.local.Library
 import com.movix.tv.data.tmdb.Episode
+import com.movix.tv.data.tmdb.EpisodeDates
 import com.movix.tv.data.tmdb.TmdbImage
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.components.ProgressLine
@@ -93,6 +96,7 @@ fun EpisodesPanel(c: PlayerController, onClose: () -> Unit) {
     var hasFocus by remember { mutableStateOf(false) }
     val episodes = c.cachedEpisodes(season).orEmpty()
     val watched = Library.watchedEpisodes(values, tvId)
+    val spoiler = remember(values[AntiSpoiler.KEY]) { AntiSpoiler.read(values) }
 
     // Épisode qui reçoit le focus en descendant des saisons : le dernier visité, sinon l'épisode en cours, sinon le premier.
     var lastFocused by remember(season) { mutableStateOf<Int?>(null) }
@@ -139,7 +143,8 @@ fun EpisodesPanel(c: PlayerController, onClose: () -> Unit) {
             ) {
                 itemsIndexed(seasons, key = { _, n -> n }) { i, n ->
                     SeasonPill(
-                        c.seasonLabels[n] ?: context.getString(R.string.season_n, n), selected = n == season,
+                        c.seasonLabels[n] ?: context.getString(R.string.season_n, n).let { if (n in c.upcomingSeasons) context.getString(R.string.season_upcoming, it) else it },
+                        selected = n == season,
                         onFocused = { season = n },
                         modifier = Modifier.focusRequester(seasonRequesters.getValue(n))
                             .stopAtRowEnds(first = i == 0, last = i == seasons.lastIndex),
@@ -173,6 +178,8 @@ fun EpisodesPanel(c: PlayerController, onClose: () -> Unit) {
                         watched = !isCurrent && "S${season}E${ep.number}" in watched,
                         current = isCurrent,
                         anime = c.isAnimeMode,
+                        nameHidden = !c.isAnimeMode && spoiler.hides(spoiler.episodeNames, watched, season, ep.number),
+                        imageHidden = !c.isAnimeMode && spoiler.hides(spoiler.episodeImages, watched, season, ep.number),
                         onFocused = { lastFocused = ep.number },
                         onClick = {
                             if (!isCurrent) c.playEpisode(season, ep.number)
@@ -236,6 +243,8 @@ private fun EpisodeCard(
     current: Boolean,
     /** Épisode d'anime-sama : son nom (« Episode 62 ») suffit, sans rang devant. */
     anime: Boolean,
+    nameHidden: Boolean,
+    imageHidden: Boolean,
     onFocused: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier,
@@ -252,7 +261,7 @@ private fun EpisodeCard(
                 .border(if (focused) 3.dp else 0.dp, if (focused) MovixColors.Text else Color.Transparent, RoundedCornerShape(8.dp))
                 .clickable(interactionSource = source, indication = null, onClick = onClick),
         ) {
-            TmdbImage(imageUrl, CARD_W, CARD_H, Modifier.fillMaxSize())
+            if (imageHidden) MaskedImage() else TmdbImage(imageUrl, CARD_W, CARD_H, Modifier.fillMaxSize())
             if (!anime) Text(
                 context.getString(R.string.episode_short, ep.number),
                 style = MovixType.Badge,
@@ -276,13 +285,15 @@ private fun EpisodeCard(
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            if (anime) ep.title.ifBlank { context.getString(R.string.episode_short, ep.number) }
+            if (nameHidden) context.getString(R.string.episode_n, ep.number)
+            else if (anime) ep.title.ifBlank { context.getString(R.string.episode_short, ep.number) }
             else context.getString(R.string.player_eps_number, ep.number, ep.title.ifBlank { context.getString(R.string.episode_short, ep.number) }),
             style = MovixType.CardTitle.copy(fontSize = 13.sp, color = if (focused || current) MovixColors.Text else MovixColors.Soft),
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        ep.runtime?.let {
-            Text(context.getString(R.string.duration_min, it), style = MovixType.CardSub, modifier = Modifier.padding(top = 2.dp))
+        val sub = listOfNotNull(EpisodeDates.label(context, ep.airDate), ep.runtime?.let { context.getString(R.string.duration_min, it) })
+        if (sub.isNotEmpty()) {
+            Text(sub.joinToString(" · "), style = MovixType.CardSub, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }

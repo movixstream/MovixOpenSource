@@ -85,7 +85,7 @@ interface AnimatedCollapsibleProps {
   summaryClassName?: string;
   defaultOpen?: boolean;
 }
-const AnimatedCollapsible: React.FC<AnimatedCollapsibleProps> = ({
+export const AnimatedCollapsible: React.FC<AnimatedCollapsibleProps> = ({
   summary, children, className, summaryClassName, defaultOpen = false,
 }) => {
   const [open, setOpen] = useState(defaultOpen);
@@ -124,7 +124,7 @@ const AnimatedCollapsible: React.FC<AnimatedCollapsibleProps> = ({
   );
 };
 
-const AnimatedChevron: React.FC<{ open: boolean; size?: number; className?: string }> = ({
+export const AnimatedChevron: React.FC<{ open: boolean; size?: number; className?: string }> = ({
   open, size = 16, className,
 }) => (
   <ChevronDown
@@ -568,7 +568,7 @@ export const HosterRegexEditor: React.FC = () => {
   return (
     <section className="rounded-lg border border-white/10 bg-white/[0.02]">
       <AnimatedCollapsible
-        summaryClassName="flex items-center justify-between gap-2 px-4 py-3 cursor-pointer select-none hover:bg-white/5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+        summaryClassName="flex items-center justify-between gap-2 px-4 py-3 cursor-pointer select-none hover:bg-white/5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         summary={(open) => (
           <>
             <div className="flex flex-col">
@@ -620,7 +620,7 @@ export const HosterRegexEditor: React.FC = () => {
                   <AnimatedCollapsible
                     key={id}
                     className="rounded-md border border-white/10 bg-white/[0.03]"
-                    summaryClassName="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer select-none hover:bg-white/5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+                    summaryClassName="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer select-none hover:bg-white/5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                     summary={(open) => (
                       <>
                         <div className="flex items-center gap-2 min-w-0">
@@ -744,14 +744,14 @@ export const HosterRegexEditor: React.FC = () => {
                   <AnimatedCollapsible
                     key={c.id}
                     className="rounded-md border border-white/10 bg-white/[0.03]"
-                    summaryClassName="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer select-none hover:bg-white/5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+                    summaryClassName="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer select-none hover:bg-white/5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                     summary={(open) => (
                       <>
                         <div className="flex items-center gap-2 min-w-0">
                           <AnimatedChevron open={open} size={14} className="text-white opacity-50 shrink-0" />
                           <span className="text-sm text-white truncate">{c.name}</span>
                           <span
-                            className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30 shrink-0"
+                            className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/80 border border-white/20 shrink-0"
                             title={t('settings.sourcePriority.customHosterBadgeIframeTitle')}
                           >
                             [{t('settings.sourcePriority.customHosterBadgeIframe')}]

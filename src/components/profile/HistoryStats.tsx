@@ -29,7 +29,7 @@ function WatchedTimeDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           {t('profilePage.history.watchedInfo.positions', 'Le petit additionne l’endroit où tu t’es arrêté dans chaque film et épisode : il grimpe quand tu avances dans la vidéo ou reprends ailleurs, et ne compte pas les revisionnages.')}
         </p>
         <div className="flex justify-end">
-          <Button variant="light" onClick={() => onOpenChange(false)}>{t('profilePage.history.watchedInfo.ok', 'Compris')}</Button>
+          <Button variant="default" onClick={() => onOpenChange(false)}>{t('profilePage.history.watchedInfo.ok', 'Compris')}</Button>
         </div>
       </DialogContent>
     </Dialog>

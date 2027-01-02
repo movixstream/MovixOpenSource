@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { SyncMode, storeRoomToken } from '../utils/watchparty';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select } from '@/components/ui/select';
 import { Users, Lock, Globe, Film, Tv, Play, Info } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { WATCHPARTY_API } from '../config/runtime';
@@ -387,7 +387,7 @@ const WatchPartyCreate: React.FC = () => {
 
                     {mediaInfo.mediaType === 'tv' && (
                       <Badge variant="default" className="border border-white/20 text-white/80 bg-white/5 hover:bg-white/10">
-                        S{mediaInfo.seasonNumber || 1} E{mediaInfo.episodeNumber || 1}
+                        {t('watch.seasonEpisodeShort', { season: mediaInfo.seasonNumber || 1, episode: mediaInfo.episodeNumber || 1 })}
                       </Badge>
                     )}
 
@@ -570,24 +570,10 @@ const WatchPartyCreate: React.FC = () => {
                             </label>
                             <Select
                               value={group.selectedValue}
-                              onValueChange={(value) => handleDefaultSourceChange(group.id, value)}
-                            >
-                              <SelectTrigger className="h-auto min-h-12 rounded-lg border-white/10 bg-white/5 px-3 py-3 text-sm text-white hover:bg-white/10 focus:ring-red-500/30">
-                                <SelectValue
-                                  placeholder={
-                                    group.options.find((option) => option.value === group.selectedValue)?.label
-                                    || group.options[0]?.label
-                                  }
-                                />
-                              </SelectTrigger>
-                              <SelectContent className="max-h-72">
-                                {group.options.map((option) => (
-                                  <SelectItem key={option.value} value={option.value}>
-                                    {option.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              onChange={(value) => handleDefaultSourceChange(group.id, value)}
+                              placeholder={group.options.find((option) => option.value === group.selectedValue)?.label || group.options[0]?.label}
+                              options={group.options.map((option) => ({ value: option.value, label: option.label }))}
+                            />
                           </div>
                         ))}
                       </div>

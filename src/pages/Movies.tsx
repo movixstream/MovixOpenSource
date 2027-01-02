@@ -14,6 +14,7 @@ import { useWrappedTracker } from '../hooks/useWrappedTracker';
 import { getTmdbLanguage } from '../i18n';
 import { readSessionStorage, writeSessionStorage } from '../utils/browserStorage';
 import { getMinimumCarouselCategoryItems, makeExclusiveCategories } from '../utils/exclusiveCategories';
+import { genreName } from '@/utils/genreNames';
 import { genreSearchHref } from '@/utils/genreSearchLink';
 import { pickGenrePosters } from '@/utils/genreTiles';
 
@@ -35,29 +36,6 @@ const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
 const MAIN_API = import.meta.env.VITE_MAIN_API;
 const BACKUP_API = import.meta.env.VITE_BACKUP_API;
 const ITEMS_PER_PAGE = 20;
-
-// Genre IDs from TMDB
-const GENRES: Record<number, string> = {
-  28: 'Action',
-  12: 'Aventure',
-  16: 'Animation',
-  35: 'Comédie',
-  80: 'Crime',
-  99: 'Documentaire',
-  18: 'Drame',
-  10751: 'Famille',
-  14: 'Fantastique',
-  36: 'Histoire',
-  27: 'Horreur',
-  10402: 'Musique',
-  9648: 'Mystère',
-  10749: 'Romance',
-  878: 'Science-Fiction',
-  10770: 'Téléfilm',
-  53: 'Thriller',
-  10752: 'Guerre',
-  37: 'Western'
-};
 
 interface Category {
   id: string;
@@ -94,60 +72,6 @@ const heroSliderStyles = `
 
 .slide-in-left {
   animation: slideInFromLeft 0.7s ease-out forwards;
-}
-
-.section-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  position: relative;
-  background: linear-gradient(90deg, #ffffff, #e2e2e2);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  text-shadow: 0px 2px 4px rgba(0, 0, 0, 0.3);
-  letter-spacing: 0.5px;
-  padding-bottom: 0.5rem;
-  text-transform: uppercase;
-  display: inline-block;
-  animation: fadeInTitle 0.8s ease-out forwards;
-  transition: all 0.3s ease;
-}
-
-.section-title:hover {
-  background: linear-gradient(90deg, #ff3333, #ff9999);
-  -webkit-background-clip: text;
-  background-clip: text;
-  transform: translateY(-2px);
-  text-shadow: 0px 4px 8px rgba(255, 51, 51, 0.4);
-}
-
-@keyframes fadeInTitle {
-  0% { opacity: 0; transform: translateY(10px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-
-.section-title::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 40px;
-  height: 3px;
-  background: linear-gradient(90deg, #f11 0%, #f66 100%);
-  border-radius: 3px;
-  animation: expandWidth 0.6s ease-out forwards 0.3s;
-  transform-origin: left;
-  transition: all 0.3s ease;
-}
-
-.section-title:hover::after {
-  width: 100%;
-  background: linear-gradient(90deg, #ff3333, #ff9999);
-}
-
-@keyframes expandWidth {
-  0% { width: 0; }
-  100% { width: 40px; }
 }
 
 .content-row-container {
@@ -304,26 +228,26 @@ const Movies: React.FC = () => {
   const observer = useRef<IntersectionObserver>();
   const [isTop10CardHovered, setIsTop10CardHovered] = React.useState(false);
   const top10RowRef = React.useRef<HTMLDivElement>(null);
-  const [genreItems, setGenreItems] = useState<{ id: number; name: string; route: string; posters?: string[] }[]>([
-    { id: 28, name: 'Action', route: genreSearchHref('movie', 28) },
-    { id: 12, name: 'Aventure', route: genreSearchHref('movie', 12) },
-    { id: 16, name: 'Animation', route: genreSearchHref('movie', 16) },
-    { id: 35, name: 'Comédie', route: genreSearchHref('movie', 35) },
-    { id: 80, name: 'Crime', route: genreSearchHref('movie', 80) },
-    { id: 99, name: 'Documentaire', route: genreSearchHref('movie', 99) },
-    { id: 18, name: 'Drame', route: genreSearchHref('movie', 18) },
-    { id: 10751, name: 'Famille', route: genreSearchHref('movie', 10751) },
-    { id: 14, name: 'Fantastique', route: genreSearchHref('movie', 14) },
-    { id: 36, name: 'Histoire', route: genreSearchHref('movie', 36) },
-    { id: 27, name: 'Horreur', route: genreSearchHref('movie', 27) },
-    { id: 10402, name: 'Musique', route: genreSearchHref('movie', 10402) },
-    { id: 9648, name: 'Mystère', route: genreSearchHref('movie', 9648) },
-    { id: 10749, name: 'Romance', route: genreSearchHref('movie', 10749) },
-    { id: 878, name: 'Science-Fiction', route: genreSearchHref('movie', 878) },
-    { id: 10770, name: 'Téléfilm', route: genreSearchHref('movie', 10770) },
-    { id: 53, name: 'Thriller', route: genreSearchHref('movie', 53) },
-    { id: 10752, name: 'Guerre', route: genreSearchHref('movie', 10752) },
-    { id: 37, name: 'Western', route: genreSearchHref('movie', 37) },
+  const [genreItems, setGenreItems] = useState<{ id: number; route: string; posters?: string[] }[]>([
+    { id: 28, route: genreSearchHref('movie', 28) },
+    { id: 12, route: genreSearchHref('movie', 12) },
+    { id: 16, route: genreSearchHref('movie', 16) },
+    { id: 35, route: genreSearchHref('movie', 35) },
+    { id: 80, route: genreSearchHref('movie', 80) },
+    { id: 99, route: genreSearchHref('movie', 99) },
+    { id: 18, route: genreSearchHref('movie', 18) },
+    { id: 10751, route: genreSearchHref('movie', 10751) },
+    { id: 14, route: genreSearchHref('movie', 14) },
+    { id: 36, route: genreSearchHref('movie', 36) },
+    { id: 27, route: genreSearchHref('movie', 27) },
+    { id: 10402, route: genreSearchHref('movie', 10402) },
+    { id: 9648, route: genreSearchHref('movie', 9648) },
+    { id: 10749, route: genreSearchHref('movie', 10749) },
+    { id: 878, route: genreSearchHref('movie', 878) },
+    { id: 10770, route: genreSearchHref('movie', 10770) },
+    { id: 53, route: genreSearchHref('movie', 53) },
+    { id: 10752, route: genreSearchHref('movie', 10752) },
+    { id: 37, route: genreSearchHref('movie', 37) },
   ]);
 
   // Track page visit for Movix Wrapped
@@ -739,9 +663,6 @@ const Movies: React.FC = () => {
     }
   }, [currentPage]);
 
-
-
-
   const getWatchStatus = (movieId: number) => {
     const watchlistItems = JSON.parse(localStorage.getItem('watchlist_movie') || '[]');
     const favoriteItems = JSON.parse(localStorage.getItem('favorite_movie') || '[]');
@@ -810,7 +731,7 @@ const Movies: React.FC = () => {
 
         return {
           id: genreId,
-          title: GENRES[Number(genreId)] || `Category ${genreId}`,
+          title: genreName(t, genreId, `Category ${genreId}`),
           items: uniqueItems.slice(0, 15) // Réduit de 40 à 15 pour de meilleures performances
         };
       })
@@ -941,7 +862,7 @@ const Movies: React.FC = () => {
         <div className="w-full bg-black py-6 relative px-4 md:px-8">
           <EmblaCarouselGenres
             title={genresTitle}
-            items={genreItems}
+            items={genreItems.map((genre) => ({ ...genre, name: genreName(t, genre.id) }))}
           />
         </div>
 

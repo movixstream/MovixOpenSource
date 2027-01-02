@@ -151,7 +151,7 @@ export const SettingsSearchBar = ({ contentRootRef, onNavigate }: SettingsSearch
           aria-expanded={isExpanded}
           aria-autocomplete="list"
           aria-activedescendant={isExpanded && results.length ? `settings-search-option-${activeResultIndex}` : undefined}
-          className="h-12 w-full rounded-2xl border border-white/10 bg-[#0d0d13]/95 pl-14 pr-12 text-sm text-white shadow-xl backdrop-blur-xl outline-none focus:border-red-500/50"
+          className="h-12 w-full rounded-2xl border border-white/10 bg-[#0d0d13]/95 pl-14 pr-12 text-sm text-white shadow-xl backdrop-blur-xl outline-none focus:border-white/50"
         />
         {query && (
           <button

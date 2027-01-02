@@ -97,7 +97,7 @@ export function TvDemoVideo({ calm }: TvDemoVideoProps) {
 
   const showBigPlay = !failed && !playing && (calm || userChoice === 'pause');
   const smallButton =
-    'flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/15 backdrop-blur-sm transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500';
+    'flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/15 backdrop-blur-sm transition-colors hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
 
   return (
     <div className="relative aspect-video overflow-hidden rounded-xl bg-zinc-900 ring-1 ring-white/10">
@@ -137,7 +137,7 @@ export function TvDemoVideo({ calm }: TvDemoVideoProps) {
               type="button"
               onClick={togglePlay}
               aria-label={t('tvApp.video.play')}
-              className="absolute inset-0 m-auto flex h-16 w-16 items-center justify-center rounded-full bg-white text-zinc-950 shadow-lg shadow-black/40 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95 sm:h-20 sm:w-20"
+              className="absolute inset-0 m-auto flex h-16 w-16 items-center justify-center rounded-full bg-white text-zinc-950 shadow-lg shadow-black/40 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-95 sm:h-20 sm:w-20"
             >
               <Play className="ml-1 h-7 w-7 fill-current sm:h-8 sm:w-8" aria-hidden="true" />
             </button>

@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { ArrowLeft, AlertCircle, Crown, Settings, Volume2, VolumeX, Volume1, Play, Pause, Maximize, Minimize, Rewind, FastForward, PictureInPicture, X } from 'lucide-react';
+import { SmoothRange } from '@/components/ui/SmoothRange';
+import { Tabs } from '@/components/ui/Tabs';
+import { formatVolumePercent } from '@/utils/playerVolume';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -465,10 +468,9 @@ const FranceTVPlayer: React.FC = () => {
     video.currentTime = pct * duration;
   }, [duration]);
 
-  const handleVolumeChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleVolumeChange = useCallback((val: number) => {
     const video = videoRef.current;
     if (!video) return;
-    const val = parseFloat(e.target.value);
     video.volume = val;
     setVolume(val);
     setIsMuted(val === 0);
@@ -585,7 +587,7 @@ const FranceTVPlayer: React.FC = () => {
     const clampVolume = (v: number) => Math.max(0, Math.min(1, Math.round(v * 100) / 100));
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.defaultPrevented || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
       switch (e.code) {
         case 'Space':
@@ -993,19 +995,8 @@ const FranceTVPlayer: React.FC = () => {
                   </button>
 
                   <div className="overflow-hidden transition-all duration-200 flex items-center h-full w-0 group-hover/volume:w-[112px] ml-0 group-hover/volume:ml-2">
-                    <div className="w-[100px] mx-[6px] flex items-center h-full">
-                      <input
-                        type="range"
-                        min="0"
-                        max="1"
-                        step="0.01"
-                        value={isMuted ? 0 : volume}
-                        onChange={handleVolumeChange}
-                        className="w-full accent-red-600 appearance-none h-1 rounded-full cursor-pointer"
-                        style={{
-                          background: `linear-gradient(to right, #dc2626 ${(isMuted ? 0 : volume) * 100}%, rgba(255, 255, 255, 0.2) ${(isMuted ? 0 : volume) * 100}%)`
-                        }}
-                      />
+                    <div className="w-[92px] mx-[10px] flex items-center h-full">
+                      <SmoothRange size="sm" label={t('watch.volume')} min={0} max={1} step={0.01} value={isMuted ? 0 : volume} formatValue={formatVolumePercent} animateExternalValue={false} onPreview={handleVolumeChange} />
                     </div>
                   </div>
                 </div>
@@ -1055,46 +1046,18 @@ const FranceTVPlayer: React.FC = () => {
               </button>
             </div>
 
-            {/* Tabs with red underline (layoutId) */}
-            <div className="flex border-b border-gray-800 px-2">
-              {qualities.length > 1 && (
-                <motion.button
-                  onClick={() => setSettingsTab('quality')}
-                  className={`relative py-2 px-3 text-sm font-medium transition-colors cursor-pointer ${settingsTab === 'quality' ? 'text-white' : 'text-gray-400 hover:text-gray-200'}`}
-                  whileTap={{ scale: 0.97 }}
-                >
-                  {t('francetv.qualityTab')}
-                  {settingsTab === 'quality' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-                </motion.button>
-              )}
-              {audioTracks.length > 1 && (
-                <motion.button
-                  onClick={() => setSettingsTab('audio')}
-                  className={`relative py-2 px-3 text-sm font-medium transition-colors cursor-pointer ${settingsTab === 'audio' ? 'text-white' : 'text-gray-400 hover:text-gray-200'}`}
-                  whileTap={{ scale: 0.97 }}
-                >
-                  Audio
-                  {settingsTab === 'audio' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-                </motion.button>
-              )}
-              {subtitles.length > 1 && (
-                <motion.button
-                  onClick={() => setSettingsTab('subtitles')}
-                  className={`relative py-2 px-3 text-sm font-medium transition-colors cursor-pointer ${settingsTab === 'subtitles' ? 'text-white' : 'text-gray-400 hover:text-gray-200'}`}
-                  whileTap={{ scale: 0.97 }}
-                >
-                  {t('francetv.subtitlesTab')}
-                  {settingsTab === 'subtitles' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-                </motion.button>
-              )}
-              <motion.button
-                onClick={() => setSettingsTab('speed')}
-                className={`relative py-2 px-3 text-sm font-medium transition-colors cursor-pointer ${settingsTab === 'speed' ? 'text-white' : 'text-gray-400 hover:text-gray-200'}`}
-                whileTap={{ scale: 0.97 }}
-              >
-                {t('watch.speedTab', 'Vitesse')}
-                {settingsTab === 'speed' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-              </motion.button>
+            <div className="border-b border-gray-800 px-2">
+              <Tabs
+                label={t('watch.settingsTitle')}
+                active={settingsTab}
+                onChange={setSettingsTab}
+                tabs={[
+                  ...(qualities.length > 1 ? [{ id: 'quality' as const, label: t('francetv.qualityTab') }] : []),
+                  ...(audioTracks.length > 1 ? [{ id: 'audio' as const, label: 'Audio' }] : []),
+                  ...(subtitles.length > 1 ? [{ id: 'subtitles' as const, label: t('francetv.subtitlesTab') }] : []),
+                  { id: 'speed', label: t('watch.speedTab', 'Vitesse') },
+                ]}
+              />
             </div>
 
             {/* Options list */}

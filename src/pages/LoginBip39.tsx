@@ -217,8 +217,8 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
 
         <div className="bg-gray-900/50 border border-gray-800 rounded-2xl p-6 backdrop-blur-sm">
           <div className="mb-6">
-            <div className="bg-gradient-to-br from-blue-500/10 to-purple-600/10 border border-blue-500/30 rounded-xl p-4 mb-6">
-              <Shield className="w-8 h-8 text-blue-400 mx-auto mb-2" />
+            <div className="bg-gradient-to-br from-white/10 to-white/5 border border-white/20 rounded-xl p-4 mb-6">
+              <Shield className="w-8 h-8 text-red-400 mx-auto mb-2" />
               <p className="text-gray-300 text-sm text-center mb-3">
                 {isLinkMode
                   ? t('auth.bip39.enter12WordsToLink', 'Entrez vos 12 mots pour lier ce compte BIP39.')
@@ -240,7 +240,7 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
                   value={mnemonic}
                   onChange={(e) => setMnemonic(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleLogin(); } }}
-                  className="w-full bg-gray-800/70 text-white px-4 py-3 pr-12 rounded-xl border border-gray-700 focus:ring-2 focus:ring-red-500 outline-none transition-all duration-300 resize-none"
+                  className="w-full bg-gray-800/70 text-white px-4 py-3 pr-12 rounded-xl border border-gray-700 focus:ring-2 focus:ring-white outline-none transition-all duration-300 resize-none"
                   placeholder={t('auth.bip39.phrasePlaceholder')}
                   rows={3}
                 />
@@ -276,7 +276,7 @@ const LoginBip39: React.FC<LoginBip39Props> = ({ mode = 'login' }) => {
               whileTap={{ scale: 0.98 }}
               onClick={handleLogin}
               disabled={!mnemonic.trim() || isLoading || (isTurnstileEnabled && !turnstileToken) || (isLinkMode && !hasLinkSession)}
-              className="w-full bg-gradient-to-r from-red-600 to-red-700 text-white py-3 rounded-xl font-medium hover:from-red-700 hover:to-red-800 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full bg-red-600 text-white py-3 rounded-[14px] font-medium hover:bg-red-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {isLoading ? (
                 <>

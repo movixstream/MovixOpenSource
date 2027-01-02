@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Clock, Film, Tv2, Users, Award, ChevronDown, Loader2, AlertCircle, Crown, Play } from 'lucide-react';
+import { ArrowLeft, Clock, Film, Tv2, Users, Award, Loader2, AlertCircle, Crown, Play } from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { isUserVip } from '../../utils/authUtils';
 import { MAIN_API } from '../../config/runtime';
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../../components/ui/select';
+import { Select } from '../../components/ui/select';
 
 // ─── Types ──────────────────────────────────────────────────────────────────────
 
@@ -151,7 +151,7 @@ const FranceTVInfo: React.FC = () => {
   if (loading) {
     return (
       <div className="min-h-screen bg-[#0a0a0f] pt-24 flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-blue-500 animate-spin" />
+        <Loader2 className="w-10 h-10 text-red-500 animate-spin" />
       </div>
     );
   }
@@ -222,7 +222,7 @@ const FranceTVInfo: React.FC = () => {
               {/* Channel + CSA badges */}
               <div className="flex items-center gap-2 mb-3">
                 {data.channel && (
-                  <span className="px-3 py-1 rounded-lg bg-blue-600/80 text-white text-xs font-semibold uppercase">
+                  <span className="px-3 py-1 rounded-lg bg-red-600 text-white text-xs font-semibold uppercase">
                     {CHANNEL_NAMES[data.channel] || data.channel}
                   </span>
                 )}
@@ -266,7 +266,7 @@ const FranceTVInfo: React.FC = () => {
               {encoded && (
                 <button
                   onClick={() => navigateToPlayer(encoded)}
-                  className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-500 rounded-xl text-white font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-6 py-3 bg-red-600 hover:bg-red-700 rounded-[14px] text-white font-semibold transition-colors cursor-pointer"
                 >
                   <Play className="w-5 h-5" fill="white" />
                   {t('francetv.watchButton')}
@@ -294,7 +294,7 @@ const FranceTVInfo: React.FC = () => {
                 {data.description.length > 160 && (
                   <button
                     onClick={() => setShowFullDescription(!showFullDescription)}
-                    className="mt-2 text-blue-400 hover:text-blue-300 text-sm font-medium transition-colors cursor-pointer"
+                    className="mt-2 text-red-400 hover:text-red-300 text-sm font-medium transition-colors cursor-pointer"
                   >
                     {showFullDescription ? t('francetv.showLess') : t('francetv.readMore')}
                   </button>
@@ -352,7 +352,7 @@ const FranceTVInfo: React.FC = () => {
                   {t('francetv.series')}
                 </span>
                 {data.channel && (
-                  <span className="px-3 py-1 rounded-lg bg-blue-600/80 text-white text-xs font-semibold uppercase">
+                  <span className="px-3 py-1 rounded-lg bg-red-600 text-white text-xs font-semibold uppercase">
                     {CHANNEL_NAMES[data.channel] || data.channel}
                   </span>
                 )}
@@ -411,7 +411,7 @@ const FranceTVInfo: React.FC = () => {
                 {data.description.length > 160 && (
                   <button
                     onClick={() => setShowFullDescription(!showFullDescription)}
-                    className="mt-2 text-blue-400 hover:text-blue-300 text-sm font-medium transition-colors cursor-pointer"
+                    className="mt-2 text-red-400 hover:text-red-300 text-sm font-medium transition-colors cursor-pointer"
                   >
                     {showFullDescription ? t('francetv.showLess') : t('francetv.readMore')}
                   </button>
@@ -432,23 +432,17 @@ const FranceTVInfo: React.FC = () => {
           {data.seasons.length > 1 && (
             <div className="mb-6 w-56">
               <Select
+                fit
                 value={String(selectedSeason)}
-                onValueChange={(val) => setSelectedSeason(parseInt(val))}
-              >
-                <SelectTrigger className="flex items-center gap-2 px-5 py-2.5 bg-zinc-800/80 border border-zinc-700/50 rounded-xl text-white font-medium hover:bg-zinc-700/80 transition-colors cursor-pointer h-auto">
-                  <SelectValue placeholder="Saison 1" />
-                </SelectTrigger>
-                <SelectContent>
-                  {data.seasons.map((season, i) => (
-                    <SelectItem
-                      key={i}
-                      value={String(i)}
-                    >
-                      {season.name} <span className="text-zinc-500 text-xs ml-1">({season.episodeCount} ép.)</span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onChange={(val) => setSelectedSeason(parseInt(val))}
+                placeholder="Saison 1"
+                options={data.seasons.map((season, i) => ({
+                  value: String(i),
+                  label: season.name,
+                  count: season.episodeCount,
+                  countLabel: `${season.episodeCount} ép.`,
+                }))}
+              />
             </div>
           )}
 
@@ -499,7 +493,7 @@ const FranceTVInfo: React.FC = () => {
                   {/* Info */}
                   <div className="flex-1 min-w-0 py-1">
                     <div className="flex items-start justify-between gap-2">
-                      <h4 className="text-white font-medium text-sm md:text-base group-hover:text-blue-400 transition-colors line-clamp-1">
+                      <h4 className="text-white font-medium text-sm md:text-base group-hover:text-red-300 transition-colors line-clamp-1">
                         {ep.title}
                       </h4>
                       {ep.csa && (

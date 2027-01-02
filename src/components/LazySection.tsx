@@ -70,7 +70,7 @@ interface LazySectionProps {
  * // Les 2 premières sections sont chargées immédiatement
  * {sections.map((section, index) => (
  *   <LazySection key={section.id} index={index} immediateLoadCount={2}>
- *     <ContentRow items={section.items} />
+ *     <EmblaCarousel items={section.items} />
  *   </LazySection>
  * ))}
  * ```

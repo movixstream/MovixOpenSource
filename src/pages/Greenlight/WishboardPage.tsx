@@ -72,7 +72,7 @@ const WishboardPage: React.FC = () => {
         t('greenlight.tagline3'),
         t('greenlight.tagline4'),
         t('greenlight.tagline5'),
-        <span>{t('greenlight.tagline6Prefix')}<ShinyText text={t('greenlight.tagline6Highlight')} speed={3} color="#ffffff" shineColor="#4ade80" className="inline-block font-medium" />.</span>
+        <span>{t('greenlight.tagline6Prefix')}<ShinyText text={t('greenlight.tagline6Highlight')} speed={3} color="#ffffff" shineColor="#ef4444" className="inline-block font-medium" />.</span>
     ];
     const [taglineIndex, setTaglineIndex] = useState(() => Math.floor(Math.random() * taglines.length));
 
@@ -270,7 +270,7 @@ const WishboardPage: React.FC = () => {
     };
 
     return (
-        <SquareBackground squareSize={48} borderColor="rgba(34, 197, 94, 0.10)" className="min-h-screen bg-black text-white">
+        <SquareBackground squareSize={48} borderColor="rgba(220, 38, 38, 0.10)" className="min-h-screen bg-black text-white">
             {/* Hero Section */}
             <div className="relative z-10 pt-24 pb-2 overflow-x-hidden">
                 <div className="container mx-auto px-6 md:px-10">
@@ -283,10 +283,10 @@ const WishboardPage: React.FC = () => {
                             {/* radial-gradient au lieu de blur-[80px] (même halo, ~0ms compositor) */}
                             <div
                                 className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] max-w-[90vw] rounded-full -z-10 pointer-events-none"
-                                style={{ background: 'radial-gradient(circle, rgba(34, 197, 94, 0.20) 0%, transparent 70%)' }}
+                                style={{ background: 'radial-gradient(circle, rgba(220, 38, 38, 0.20) 0%, transparent 70%)' }}
                             />
                             <h1 className="relative text-5xl md:text-7xl font-black tracking-tight">
-                                <ShinyText text="GREENLIGHT" speed={3} color="#ffffff" shineColor="#4ade80" className="" />
+                                <ShinyText text="GREENLIGHT" speed={3} color="#ffffff" shineColor="#ef4444" className="" />
                             </h1>
                         </motion.div>
 
@@ -304,9 +304,9 @@ const WishboardPage: React.FC = () => {
                                 </motion.p>
                             </AnimatePresence>
                             <div className="flex items-center gap-2 mt-2">
-                                <ShinyText text={t('greenlight.propose')} speed={3} color="#4ade80" shineColor="#ffffff" className="text-lg md:text-xl font-medium" />
+                                <ShinyText text={t('greenlight.propose')} speed={3} color="#ef4444" shineColor="#ffffff" className="text-lg md:text-xl font-medium" />
                                 <span className="text-white/80 text-lg md:text-xl">{t('greenlight.voteAction')}</span>
-                                <ShinyText text={t('greenlight.watchAction')} speed={3} color="#4ade80" shineColor="#ffffff" className="text-lg md:text-xl font-medium" />
+                                <ShinyText text={t('greenlight.watchAction')} speed={3} color="#ef4444" shineColor="#ffffff" className="text-lg md:text-xl font-medium" />
                             </div>
                         </div>
 
@@ -328,22 +328,22 @@ const WishboardPage: React.FC = () => {
                                 <div className="flex flex-wrap items-center justify-center gap-3">
                                     <Link to="/wishboard/new">
                                         <AnimatedBorderCard
-                                            highlightColor="34 197 94"
+                                            highlightColor="220 38 38"
                                             backgroundColor="0 0 0"
                                             className="flex items-center justify-center px-8 h-12 rounded-full cursor-pointer hover:scale-105 transition-transform group"
                                         >
-                                            <Plus className="h-5 w-5 mr-2 text-green-500 group-hover:text-green-400" />
-                                            <span className="text-base font-bold text-white group-hover:text-green-400 transition-colors">{t('greenlight.proposeProject')}</span>
+                                            <Plus className="h-5 w-5 mr-2 text-red-500 group-hover:text-red-400" />
+                                            <span className="text-base font-bold text-white group-hover:text-red-400 transition-colors">{t('greenlight.proposeProject')}</span>
                                         </AnimatedBorderCard>
                                     </Link>
                                     <Link to="/wishboard/submit-link">
                                         <AnimatedBorderCard
-                                            highlightColor="16 185 129"
+                                            highlightColor="220 38 38"
                                             backgroundColor="0 0 0"
                                             className="flex items-center justify-center px-8 h-12 rounded-full cursor-pointer hover:scale-105 transition-transform group"
                                         >
-                                            <LinkIcon className="h-4 w-4 mr-2 text-emerald-400 group-hover:text-emerald-300" />
-                                            <span className="text-base font-medium text-emerald-400 group-hover:text-emerald-300 transition-colors">{t('greenlight.submitLinkButton')}</span>
+                                            <LinkIcon className="h-4 w-4 mr-2 text-red-400 group-hover:text-red-300" />
+                                            <span className="text-base font-medium text-red-400 group-hover:text-red-300 transition-colors">{t('greenlight.submitLinkButton')}</span>
                                         </AnimatedBorderCard>
                                     </Link>
                                     <Link to="/wishboard/my-requests">
@@ -393,7 +393,7 @@ const WishboardPage: React.FC = () => {
                         {/* Grid */}
                         {loading ? (
                             <div className="flex flex-col items-center justify-center py-32 space-y-4">
-                                <Loader2 className="h-10 w-10 animate-spin text-green-500" />
+                                <Loader2 className="h-10 w-10 animate-spin text-red-500" />
                                 <p className="text-white/30 animate-pulse-soft">{t('greenlight.searchingGems')}</p>
                             </div>
                         ) : requests.length === 0 ? (
@@ -480,21 +480,21 @@ const WishboardPage: React.FC = () => {
                                     />
 
                                     {/* VIP Widget for mobile */}
-                                    <div className="p-6 rounded-2xl bg-gradient-to-br from-green-500/10 to-emerald-600/5 border border-green-500/10 relative overflow-hidden">
+                                    <div className="p-6 rounded-2xl bg-gradient-to-br from-red-500/10 to-red-600/5 border border-red-500/10 relative overflow-hidden">
                                         <div className="absolute top-0 right-0 p-4 opacity-20">
-                                            <Zap className="h-24 w-24 text-green-500 -mr-6 -mt-6" />
+                                            <Zap className="h-24 w-24 text-red-500 -mr-6 -mt-6" />
                                         </div>
                                         <ShinyText text={t('greenlight.becomeVip')} speed={3} color="#ffffff" shineColor="#facc15" className="text-lg font-bold mb-2 relative z-10 block" />
-                                        <p className="text-sm text-green-100/70 mb-4 relative z-10">
+                                        <p className="text-sm text-red-100/70 mb-4 relative z-10">
                                             {t('greenlight.vipPriorityDesc')}
                                         </p>
                                         <Link to="/vip">
                                             <AnimatedBorderCard
-                                                highlightColor="34 197 94"
+                                                highlightColor="220 38 38"
                                                 backgroundColor="23 23 23"
                                                 className="w-full flex items-center justify-center h-10 px-4 cursor-pointer hover:scale-105 active:scale-95 transition-all group rounded-xl"
                                             >
-                                                <span className="font-bold text-sm text-white group-hover:text-green-500 transition-colors">
+                                                <span className="font-bold text-sm text-white group-hover:text-red-500 transition-colors">
                                                     {t('greenlight.discoverAdvantages')}
                                                 </span>
                                             </AnimatedBorderCard>
@@ -517,21 +517,21 @@ const WishboardPage: React.FC = () => {
                             />
 
                             {/* Additional Widget */}
-                            <div className="mt-6 p-6 rounded-2xl bg-gradient-to-br from-green-500/10 to-emerald-600/5 border border-green-500/10 relative overflow-hidden">
+                            <div className="mt-6 p-6 rounded-2xl bg-gradient-to-br from-red-500/10 to-red-600/5 border border-red-500/10 relative overflow-hidden">
                                 <div className="absolute top-0 right-0 p-4 opacity-20">
-                                    <Zap className="h-24 w-24 text-green-500 -mr-6 -mt-6" />
+                                    <Zap className="h-24 w-24 text-red-500 -mr-6 -mt-6" />
                                 </div>
                                 <ShinyText text={t('greenlight.becomeVip')} speed={3} color="#ffffff" shineColor="#facc15" className="text-lg font-bold mb-2 relative z-10 block" />
-                                <p className="text-sm text-green-100/70 mb-4 relative z-10">
+                                <p className="text-sm text-red-100/70 mb-4 relative z-10">
                                     {t('greenlight.vipPriorityDesc')}
                                 </p>
                                 <Link to="/vip">
                                     <AnimatedBorderCard
-                                        highlightColor="34 197 94"
+                                        highlightColor="220 38 38"
                                         backgroundColor="23 23 23"
                                         className="w-full flex items-center justify-center h-10 px-4 cursor-pointer hover:scale-105 active:scale-95 transition-all group lg:rounded-xl"
                                     >
-                                        <span className="font-bold text-sm text-white group-hover:text-green-500 transition-colors">
+                                        <span className="font-bold text-sm text-white group-hover:text-red-500 transition-colors">
                                             {t('greenlight.discoverAdvantages')}
                                         </span>
                                     </AnimatedBorderCard>
@@ -560,7 +560,7 @@ const WishboardPage: React.FC = () => {
                 <div className="space-y-6">
                     <div>
                         <h4 className="flex items-center gap-2 text-lg font-medium text-white mb-2">
-                            <span className="h-2 w-2 rounded-full bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.5)]"></span>
+                            <span className="h-2 w-2 rounded-full bg-red-500 shadow-[0_0_10px_rgba(220,38,38,0.5)]"></span>
                             {t('greenlight.conceptTitle')}
                         </h4>
                         <p className="text-sm text-white/70 leading-relaxed">
@@ -569,8 +569,8 @@ const WishboardPage: React.FC = () => {
                     </div>
 
                     <div className="grid sm:grid-cols-2 gap-3">
-                        <div className="p-4 rounded-xl bg-white/5 border border-white/5 hover:border-green-500/30 transition-colors">
-                            <h5 className="font-bold text-green-400 mb-1 flex items-center gap-2">
+                        <div className="p-4 rounded-xl bg-white/5 border border-white/5 hover:border-red-500/30 transition-colors">
+                            <h5 className="font-bold text-red-400 mb-1 flex items-center gap-2">
                                 <Check className="h-4 w-4" /> {t('greenlight.statusGreenlighted')}
                             </h5>
                             <p className="text-xs text-white/60">{t('greenlight.statusGreenlightedDesc')}</p>
@@ -581,8 +581,8 @@ const WishboardPage: React.FC = () => {
                             </h5>
                             <p className="text-xs text-white/60">{t('greenlight.statusUnderReviewDesc')}</p>
                         </div>
-                        <div className="p-4 rounded-xl bg-white/5 border border-white/5 hover:border-blue-400/30 transition-colors">
-                            <h5 className="font-bold text-blue-400 mb-1 flex items-center gap-2">
+                        <div className="p-4 rounded-xl bg-white/5 border border-white/5 hover:border-white/30 transition-colors">
+                            <h5 className="font-bold text-red-400 mb-1 flex items-center gap-2">
                                 <Search className="h-4 w-4" /> {t('greenlight.statusScouting')}
                             </h5>
                             <p className="text-xs text-white/60">{t('greenlight.statusScoutingDesc')}</p>
@@ -595,8 +595,8 @@ const WishboardPage: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="bg-gradient-to-r from-green-500/10 to-emerald-500/10 border border-green-500/20 rounded-xl p-4">
-                        <p className="text-sm text-green-200">
+                    <div className="bg-gradient-to-r from-red-500/10 to-red-500/10 border border-red-500/20 rounded-xl p-4">
+                        <p className="text-sm text-red-200">
                             💡 <strong>{t('greenlight.tipLabel')}</strong> {t('greenlight.tipText')}
                         </p>
                     </div>

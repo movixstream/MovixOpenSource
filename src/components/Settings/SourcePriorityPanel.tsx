@@ -13,19 +13,21 @@
 // wrapper Radix à `src/components/ui/` (pas de `@radix-ui/react-tabs`
 // installé). API volontairement minimale (value + defaultValue + onValueChange)
 // pour matcher le code du plan milestone 5.
-import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RotateCcw, AlertTriangle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { Button } from '../ui/button';
+import { Tabs } from '../ui/Tabs';
+import { tabId, tabPanelId } from '../ui/tabNavigation';
 import ReusableModal from '../ui/reusable-modal';
 import { SortableList } from '../ui/SortableList';
 import { SourceCard, SourceToggleCard, SOURCE_LABELS } from './SourceCard';
 import { HosterCard } from './HosterCard';
 import { LanguageCard, LANGUAGE_FLAGS } from './LanguageCard';
 import { OverrideModal } from './OverrideModal';
-import { HosterRegexEditor } from './HosterRegexEditor';
+import { AnimatedChevron, AnimatedCollapsible, HosterRegexEditor } from './HosterRegexEditor';
 import {
   getSourcePriorityPrefs, subscribeToPriorityChanges,
   resetSourcePriorityPrefs, updateCategory,
@@ -44,7 +46,8 @@ import type {
   SourcePriorityPrefs, TopLevelSourceId, LanguageId, HosterId,
   MoviesTvPrefs, AnimePrefs,
 } from '../../types/sourcePriority';
-import { QUALITY_SORTS } from '../../types/sourcePriority';
+import { MAX_QUALITIES, QUALITY_SORTS } from '../../utils/qualityRule';
+import { getMaxQuality, setMaxQuality } from '../../utils/sourceQuality';
 
 // ─── Reset + undo helpers (M8) ─────────────────────────────────────────────
 // Union discriminée : chaque variant porte son type de snapshot spécifique
@@ -94,143 +97,54 @@ type OverrideTarget =
   | { category: 'moviesTv'; id: TopLevelSourceId; label: string }
   | { category: 'anime'; id: LanguageId; label: string };
 
-// ─── Primitives Tabs locales ────────────────────────────────────────────────
-// API inspirée de Radix (Tabs + TabsList + TabsTrigger + TabsContent).
-// Contexte interne pour synchroniser la valeur active entre trigger et content.
-
-interface TabsContextValue {
-  value: string;
-  setValue: (v: string) => void;
-}
-const TabsContext = React.createContext<TabsContextValue | null>(null);
-
-interface TabsProps {
-  defaultValue: string;
-  value?: string;
-  onValueChange?: (v: string) => void;
-  children: ReactNode;
-  className?: string;
-}
-const Tabs: React.FC<TabsProps> = ({ defaultValue, value, onValueChange, children, className }) => {
-  const [internal, setInternal] = useState(defaultValue);
-  const active = value ?? internal;
-  const setValue = (v: string) => {
-    setInternal(v);
-    onValueChange?.(v);
-  };
-  return (
-    <TabsContext.Provider value={{ value: active, setValue }}>
-      <div className={className}>{children}</div>
-    </TabsContext.Provider>
-  );
-};
-
-const TabsList: React.FC<{ children: ReactNode; className?: string }> = ({ children, className }) => (
-  <div
-    role="tablist"
-    onKeyDown={(e) => {
-      // Force nav haut/bas uniquement dans le panneau de priorité — on bloque
-      // les flèches gauche/droite qui feraient sinon switcher les tabs en
-      // accidentel (si focus sur une trigger). L'utilisateur peut toujours
-      // cliquer ou Tab pour atteindre l'autre onglet.
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    }}
-    className={`relative inline-flex items-center gap-1 rounded-lg bg-white/5 p-1 ${className ?? ''}`}
-  >
-    {children}
-  </div>
-);
-
-interface TabsTriggerProps {
-  value: string;
-  children: ReactNode;
-  className?: string;
-  /** DOM id of the associated TabsContent (for aria-controls, M9 a11y). */
-  controls?: string;
-  /** DOM id of this trigger button (so the panel can point back via aria-labelledby). */
-  id?: string;
-}
-
-/**
- * TabsTrigger avec indicateur actif animé "shadcn-style" :
- * la pastille indigo glisse entre les triggers via `layoutId` partagé de framer-motion.
- * Seul l'active rend le `motion.div` ; framer-motion anime la transition
- * entre l'ancien et le nouveau trigger automatiquement grâce au `layoutId` commun.
- */
-const TabsTrigger: React.FC<TabsTriggerProps> = ({ value, children, className, controls, id }) => {
-  const ctx = React.useContext(TabsContext);
-  if (!ctx) return null;
-  const isActive = ctx.value === value;
-  return (
-    <button
-      type="button"
-      role="tab"
-      id={id}
-      aria-selected={isActive}
-      aria-controls={controls}
-      tabIndex={isActive ? 0 : -1}
-      onClick={() => ctx.setValue(value)}
-      className={`relative px-4 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 ${
-        isActive ? 'text-white' : 'text-gray-300 hover:text-white'
-      } ${className ?? ''}`}
-    >
-      {isActive && (
-        <motion.div
-          layoutId="priority-tabs-indicator"
-          className="absolute inset-0 bg-indigo-500 rounded-md shadow"
-          transition={{ type: 'spring', bounce: 0.15, duration: 0.45 }}
-        />
-      )}
-      <span className="relative z-10">{children}</span>
-    </button>
-  );
-};
-
-interface TabsContentProps {
-  value: string;
-  children: ReactNode;
-  className?: string;
-  /** DOM id of this panel, pointed to by the matching TabsTrigger's aria-controls. */
-  id?: string;
-  /** DOM id of the matching TabsTrigger, for aria-labelledby on this panel. */
-  labelledBy?: string;
-}
-/**
- * TabsContent reste monté quelle que soit la tab active (hidden quand
- * inactive). Ça évite un remount coûteux à chaque switch (toutes les
- * SortableList + cards + listeners doivent sinon se re-créer → scroll
- * saccadé pendant le rebuild). Le panel inactif est retiré du flux layout
- * via `display: none` et marqué `aria-hidden`.
- *
- * Petite transition opacity pour que le switch se sente fluide sans
- * trop retarder l'interaction clavier/souris.
- */
-const TabsContent: React.FC<TabsContentProps> = ({ value, children, className, id, labelledBy }) => {
-  const ctx = React.useContext(TabsContext);
-  if (!ctx) return null;
-  const isActive = ctx.value === value;
+/** Choix unique en pastilles, sur toute la largeur d'un téléphone. */
+function Segmented<T extends string | number>({ label, options, value, onChange, indicatorId }: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  indicatorId: string;
+}) {
   return (
     <div
-      role="tabpanel"
-      id={id}
-      aria-labelledby={labelledBy}
-      aria-hidden={!isActive}
-      hidden={!isActive}
-      className={`${className ?? ''} transition-opacity duration-150 ${isActive ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      role="group"
+      aria-label={label}
+      className="flex w-full sm:w-fit items-stretch gap-1 rounded-lg bg-white/5 p-1"
     >
-      {children}
+      {options.map((option) => {
+        const isActive = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={isActive}
+            onClick={() => onChange(option.value)}
+            className={`relative flex-1 sm:flex-none px-2 sm:px-4 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+              isActive ? 'text-white' : 'text-gray-300 hover:text-white'
+            }`}
+          >
+            {isActive && (
+              <motion.div
+                layoutId={indicatorId}
+                className="absolute inset-0 bg-red-600 rounded-md shadow"
+                transition={{ type: 'spring', bounce: 0.15, duration: 0.45 }}
+              />
+            )}
+            <span className="relative z-10">{option.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
-};
+}
 
 // ─── Panel ─────────────────────────────────────────────────────────────────
 
 export const SourcePriorityPanel: React.FC = () => {
   const { t } = useTranslation();
+  const [activeTab, setActiveTab] = useState<'moviesTv' | 'anime'>('moviesTv');
   const [prefs, setPrefs] = useState<SourcePriorityPrefs>(() => getSourcePriorityPrefs());
+  const [maxQuality, setMaxQualityState] = useState(getMaxQuality);
   const [extractionPrefs, setExtractionPrefsState] = useState(() => getExtractionPrefs());
   const [overrideTarget, setOverrideTarget] = useState<OverrideTarget | null>(null);
 
@@ -276,25 +190,19 @@ export const SourcePriorityPanel: React.FC = () => {
       exit={{ opacity: 0, y: 8, transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } }}
       transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
     >
-      <Tabs defaultValue="moviesTv" className="space-y-4">
+      <div className="space-y-4">
         {/* Row: Tabs à gauche + bouton Reset à droite sur la même ligne */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <TabsList>
-            <TabsTrigger
-              value="moviesTv"
-              id="tab-moviesTv-trigger"
-              controls="tab-moviesTv-panel"
-            >
-              {t('settings.sourcePriority.tabMoviesTv')}
-            </TabsTrigger>
-            <TabsTrigger
-              value="anime"
-              id="tab-anime-trigger"
-              controls="tab-anime-panel"
-            >
-              {t('settings.sourcePriority.tabAnime')}
-            </TabsTrigger>
-          </TabsList>
+          <Tabs
+            id="source-priority"
+            label={t('settings.sourcePriority.title')}
+            active={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              { id: 'moviesTv', label: t('settings.sourcePriority.tabMoviesTv') },
+              { id: 'anime', label: t('settings.sourcePriority.tabAnime') },
+            ]}
+          />
           <Button
             variant="outline"
             size="sm"
@@ -305,11 +213,13 @@ export const SourcePriorityPanel: React.FC = () => {
           </Button>
         </div>
 
+        {/* Les deux zones restent montées : recréer les listes à chaque changement saccade. */}
         {/* ─── FILMS & SÉRIES ─── */}
-        <TabsContent
-          value="moviesTv"
-          id="tab-moviesTv-panel"
-          labelledBy="tab-moviesTv-trigger"
+        <div
+          role="tabpanel"
+          id={tabPanelId('source-priority', 'moviesTv')}
+          aria-labelledby={tabId('source-priority', 'moviesTv')}
+          hidden={activeTab !== 'moviesTv'}
           className="space-y-5 mt-4"
         >
           <section>
@@ -332,92 +242,153 @@ export const SourcePriorityPanel: React.FC = () => {
                 <RotateCcw size={12} className="mr-1 text-white opacity-60 group-hover/icon:opacity-100 transition-[color,opacity] duration-200" /> {t('settings.sourcePriority.resetSectionShort')}
               </Button>
             </div>
-            <div
-              role="group"
-              aria-label={t('settings.sourcePriority.qualitySortLabel')}
-              className="flex w-full sm:w-fit items-stretch gap-1 rounded-lg bg-white/5 p-1"
-            >
-              {QUALITY_SORTS.map((sort) => {
-                const isActive = moviesTv.qualitySort === sort;
-                return (
-                  <button
-                    key={sort}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => updateCategory('moviesTv', (cat) => ({ ...cat, qualitySort: sort }))}
-                    className={`relative flex-1 sm:flex-none px-2 sm:px-4 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 ${
-                      isActive ? 'text-white' : 'text-gray-300 hover:text-white'
-                    }`}
-                  >
-                    {isActive && (
-                      <motion.div
-                        layoutId="quality-sort-indicator"
-                        className="absolute inset-0 bg-indigo-500 rounded-md shadow"
-                        transition={{ type: 'spring', bounce: 0.15, duration: 0.45 }}
-                      />
-                    )}
-                    <span className="relative z-10">{t(`settings.sourcePriority.qualitySort.${sort}`)}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <Segmented
+              label={t('settings.sourcePriority.qualitySortLabel')}
+              options={QUALITY_SORTS.map((sort) => ({ value: sort, label: t(`settings.sourcePriority.qualitySort.${sort}`) }))}
+              value={moviesTv.qualitySort}
+              onChange={(sort) => updateCategory('moviesTv', (cat) => ({ ...cat, qualitySort: sort }))}
+              indicatorId="quality-sort-indicator"
+            />
             <p className="text-xs text-white/50 mt-2 mb-3">
               {t(`settings.sourcePriority.qualitySortHint.${moviesTv.qualitySort}`)}
             </p>
-            {moviesTv.qualitySort === 'manual' ? (
-              <SortableList
-                items={moviesTv.sourceOrder.map((e) => e.id)}
-                onReorder={(newOrder) => {
-                  clearPinOnDrag('moviesTv', 'source');
-                  updateCategory('moviesTv', (cat) => ({
-                    ...cat,
-                    sourceOrder: newOrder.map((id) => {
-                      const existing = cat.sourceOrder.find((e) => e.id === id);
-                      return existing ?? { id: id as TopLevelSourceId, enabled: true };
-                    }),
-                  }));
-                }}
-                renderItem={(id) => {
-                  const entry = moviesTv.sourceOrder.find((e) => e.id === id);
-                  if (!entry) return null;
-                  const pinnedId = moviesTv.pinnedSource?.id;
-                  const isFirst = moviesTv.sourceOrder[0]?.id === id;
-                  return (
-                    <SourceCard
-                      id={entry.id}
-                      enabled={entry.enabled}
-                      isPinned={pinnedId === entry.id}
-                      isFirst={isFirst}
-                      onToggle={(v) => toggleSource(entry.id, v)}
-                      onTogglePin={() =>
-                        pinnedId === entry.id ? unpinSource() : pinSource(entry.id)
-                      }
-                      onOpenOverride={() => setOverrideTarget({
-                        category: 'moviesTv',
-                        id: entry.id,
-                        label: SOURCE_LABELS[entry.id] ?? entry.id,
-                      })}
+            <h5 className="text-sm font-medium text-white mb-2">
+              {t('settings.sourcePriority.maxQuality')}
+            </h5>
+            <Segmented
+              label={t('settings.sourcePriority.maxQuality')}
+              options={MAX_QUALITIES.map((quality) => ({
+                value: quality,
+                label: quality ? `${quality}p` : t('settings.sourcePriority.maxQualityNone'),
+              }))}
+              value={maxQuality}
+              onChange={(quality) => { setMaxQuality(quality); setMaxQualityState(quality); }}
+              indicatorId="max-quality-indicator"
+            />
+            <p className="text-xs text-white/50 mt-2 mb-3">
+              {t('settings.sourcePriority.maxQualityHint')}
+            </p>
+            <AnimatedCollapsible
+              className="rounded-lg border border-white/10"
+              summaryClassName="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              summary={(open) => (
+                <>
+                  <h5 className="text-sm font-medium text-white">
+                    {t(`settings.sourcePriority.${moviesTv.qualitySort === 'manual' ? 'sourceOrderAdvanced' : 'qualitySortSources'}`)}
+                  </h5>
+                  <AnimatedChevron open={open} className="text-white/60" />
+                </>
+              )}
+            >
+              <div className="p-3 pt-1">
+                {moviesTv.qualitySort === 'manual' ? (
+                  <SortableList
+                    items={moviesTv.sourceOrder.map((e) => e.id)}
+                    onReorder={(newOrder) => {
+                      clearPinOnDrag('moviesTv', 'source');
+                      updateCategory('moviesTv', (cat) => ({
+                        ...cat,
+                        sourceOrder: newOrder.map((id) => {
+                          const existing = cat.sourceOrder.find((e) => e.id === id);
+                          return existing ?? { id: id as TopLevelSourceId, enabled: true };
+                        }),
+                      }));
+                    }}
+                    renderItem={(id) => {
+                      const entry = moviesTv.sourceOrder.find((e) => e.id === id);
+                      if (!entry) return null;
+                      const pinnedId = moviesTv.pinnedSource?.id;
+                      const isFirst = moviesTv.sourceOrder[0]?.id === id;
+                      return (
+                        <SourceCard
+                          id={entry.id}
+                          enabled={entry.enabled}
+                          isPinned={pinnedId === entry.id}
+                          isFirst={isFirst}
+                          onToggle={(v) => toggleSource(entry.id, v)}
+                          onTogglePin={() =>
+                            pinnedId === entry.id ? unpinSource() : pinSource(entry.id)
+                          }
+                          onOpenOverride={() => setOverrideTarget({
+                            category: 'moviesTv',
+                            id: entry.id,
+                            label: SOURCE_LABELS[entry.id] ?? entry.id,
+                          })}
+                        />
+                      );
+                    }}
+                  />
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {moviesTv.sourceOrder.map(({ id, enabled }) => (
+                      <SourceToggleCard
+                        key={id}
+                        id={id}
+                        enabled={enabled}
+                        onToggle={(v) => toggleSource(id, v)}
+                      />
+                    ))}
+                  </div>
+                )}
+                {moviesTv.qualitySort === 'manual' && (
+                  <section className="mt-5">
+                    <div className="flex items-center justify-between mb-2">
+                      <h4 className="font-medium text-white">{t('settings.sourcePriority.sectionHosters')}</h4>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-xs text-white/60 hover:text-white group/icon"
+                        onClick={() => doResetWithUndo(
+                          t('settings.sourcePriority.resetMoviesTvHostersLabel'),
+                          t('settings.sourcePriority.undoToastAction'),
+                          t('settings.sourcePriority.resetSectionToast', {
+                            section: t('settings.sourcePriority.resetMoviesTvHostersLabel'),
+                          }),
+                          { type: 'moviesTv', fn: resetMoviesTvHosters, restore: restoreMoviesTv },
+                        )}
+                        title={t('settings.sourcePriority.resetHostersTitle')}
+                      >
+                        <RotateCcw size={12} className="mr-1 text-white opacity-60 group-hover/icon:opacity-100 transition-[color,opacity] duration-200" /> {t('settings.sourcePriority.resetSectionShort')}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-gray-500 mb-2">
+                      {t('settings.sourcePriority.hosterToggleHint')}
+                    </p>
+                    <SortableList
+                      items={moviesTv.hosterOrder}
+                      disabledIds={moviesTv.hosterOrder.filter((id) => hosterIsDisabledInExtractors(id))}
+                      onReorder={(newOrder) => {
+                        clearPinOnDrag('moviesTv', 'hoster');
+                        updateCategory('moviesTv', (cat) => ({
+                          ...cat,
+                          hosterOrder: newOrder as HosterId[],
+                        }));
+                      }}
+                      renderItem={(id) => {
+                        const pinnedId = moviesTv.pinnedHoster?.id;
+                        const isFirst = moviesTv.hosterOrder[0] === id;
+                        const custom = prefs.customHosters.find((c) => c.id === id);
+                        return (
+                          <HosterCard
+                            id={id as HosterId}
+                            customLabel={custom?.name}
+                            isPinned={pinnedId === id}
+                            isFirst={isFirst}
+                            isDisabledInExtractors={hosterIsDisabledInExtractors(id as HosterId)}
+                            onTogglePin={() =>
+                              pinnedId === id
+                                ? unpinHoster('moviesTv')
+                                : pinHoster('moviesTv', id as HosterId)
+                            }
+                            onGoToExtractors={scrollToExtractors}
+                          />
+                        );
+                      }}
                     />
-                  );
-                }}
-              />
-            ) : (
-              <>
-                <h5 className="text-sm font-medium text-white mb-2">
-                  {t('settings.sourcePriority.qualitySortSources')}
-                </h5>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {moviesTv.sourceOrder.map(({ id, enabled }) => (
-                    <SourceToggleCard
-                      key={id}
-                      id={id}
-                      enabled={enabled}
-                      onToggle={(v) => toggleSource(id, v)}
-                    />
-                  ))}
-                </div>
-              </>
-            )}
+                  </section>
+                )}
+              </div>
+            </AnimatedCollapsible>
           </section>
 
           {/* ─── Langue préférée (Films/Séries) ────────────────────────────
@@ -480,71 +451,14 @@ export const SourcePriorityPanel: React.FC = () => {
               }}
             />
           </section>
-
-          {moviesTv.qualitySort === 'manual' && (
-            <section>
-              <div className="flex items-center justify-between mb-2">
-                <h4 className="font-medium text-white">{t('settings.sourcePriority.sectionHosters')}</h4>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-xs text-white/60 hover:text-white group/icon"
-                  onClick={() => doResetWithUndo(
-                    t('settings.sourcePriority.resetMoviesTvHostersLabel'),
-                    t('settings.sourcePriority.undoToastAction'),
-                    t('settings.sourcePriority.resetSectionToast', {
-                      section: t('settings.sourcePriority.resetMoviesTvHostersLabel'),
-                    }),
-                    { type: 'moviesTv', fn: resetMoviesTvHosters, restore: restoreMoviesTv },
-                  )}
-                  title={t('settings.sourcePriority.resetHostersTitle')}
-                >
-                  <RotateCcw size={12} className="mr-1 text-white opacity-60 group-hover/icon:opacity-100 transition-[color,opacity] duration-200" /> {t('settings.sourcePriority.resetSectionShort')}
-                </Button>
-              </div>
-              <p className="text-xs text-gray-500 mb-2">
-                {t('settings.sourcePriority.hosterToggleHint')}
-              </p>
-              <SortableList
-                items={moviesTv.hosterOrder}
-                disabledIds={moviesTv.hosterOrder.filter((id) => hosterIsDisabledInExtractors(id))}
-                onReorder={(newOrder) => {
-                  clearPinOnDrag('moviesTv', 'hoster');
-                  updateCategory('moviesTv', (cat) => ({
-                    ...cat,
-                    hosterOrder: newOrder as HosterId[],
-                  }));
-                }}
-                renderItem={(id) => {
-                  const pinnedId = moviesTv.pinnedHoster?.id;
-                  const isFirst = moviesTv.hosterOrder[0] === id;
-                  const custom = prefs.customHosters.find((c) => c.id === id);
-                  return (
-                    <HosterCard
-                      id={id as HosterId}
-                      customLabel={custom?.name}
-                      isPinned={pinnedId === id}
-                      isFirst={isFirst}
-                      isDisabledInExtractors={hosterIsDisabledInExtractors(id as HosterId)}
-                      onTogglePin={() =>
-                        pinnedId === id
-                          ? unpinHoster('moviesTv')
-                          : pinHoster('moviesTv', id as HosterId)
-                      }
-                      onGoToExtractors={scrollToExtractors}
-                    />
-                  );
-                }}
-              />
-            </section>
-          )}
-        </TabsContent>
+        </div>
 
         {/* ─── ANIMES ─── */}
-        <TabsContent
-          value="anime"
-          id="tab-anime-panel"
-          labelledBy="tab-anime-trigger"
+        <div
+          role="tabpanel"
+          id={tabPanelId('source-priority', 'anime')}
+          aria-labelledby={tabId('source-priority', 'anime')}
+          hidden={activeTab !== 'anime'}
           className="space-y-5 mt-4"
         >
           <section>
@@ -665,8 +579,8 @@ export const SourcePriorityPanel: React.FC = () => {
               }}
             />
           </section>
-        </TabsContent>
-      </Tabs>
+        </div>
+      </div>
 
       {/* Milestone 7 — Éditeur regex & hosters personnalisés. Monté une
           seule fois, hors des Tabs : le store `customHosters` et
@@ -716,6 +630,7 @@ export const SourcePriorityPanel: React.FC = () => {
               variant="destructive"
               onClick={() => {
                 resetSourcePriorityPrefs();
+                setMaxQualityState(0);
                 setResetAllOpen(false);
                 toast.success(t('settings.sourcePriority.resetAllToast'));
               }}

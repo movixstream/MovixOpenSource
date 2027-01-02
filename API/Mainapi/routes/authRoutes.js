@@ -26,6 +26,7 @@ const {
   setLink,
   removeLinksForTargetProvider,
 } = require('../utils/accountLinks');
+const parental = require('../utils/parentalCode');
 
 // Rate limiter pour les endpoints d'authentification
 // 10 tentatives par IP toutes les 15 minutes
@@ -736,6 +737,59 @@ router.delete('/links/:provider', async (req, res) => {
   } catch (error) {
     console.error('Error unlinking account:', error);
     return res.status(500).json({ success: false, error: 'Erreur lors de la suppression de la liaison' });
+  }
+});
+
+// POST /parental/reset — code parental oublié : prouver à nouveau qu'on est le
+// titulaire du compte, puis choisir un autre code. Seul le moyen de connexion
+// d'origine compte : une liaison peut être ajoutée depuis une session ouverte.
+router.post('/parental/reset', authRateLimit, authorizeAuthWrite, ...authBodyParsers, async (req, res) => {
+  try {
+    const auth = await getAuthIfValid(req);
+    if (!auth || !['oauth', 'bip39'].includes(auth.userType)) {
+      return res.status(401).json({ success: false, error: 'Non autorisé' });
+    }
+    if (auth.authMethod === 'tv') {
+      return res.status(403).json({ success: false, error: 'Réinitialisez le code depuis le site.' });
+    }
+    const { provider, code } = req.body || {};
+    if (!isSupportedProvider(provider) || !parental.isValid(code)) {
+      return res.status(400).json({ success: false, error: 'provider et code à 4 chiffres requis' });
+    }
+
+    let userId;
+    if (provider === 'bip39') {
+      // Sans getOrCreateBip39Account : une autre phrase créerait un compte.
+      userId = createBip39UserId(normalizeMnemonic(String(req.body.mnemonic || '')));
+    } else {
+      let identity;
+      try {
+        identity = await resolveProviderIdentity(provider, req.body);
+      } catch {
+        return res.status(401).json({ success: false, error: 'Connexion refusée' });
+      }
+      if (!identity.success) return res.status(identity.status).json({ success: false, error: identity.error });
+      userId = identity.providerUserId;
+    }
+    const userType = provider === 'bip39' ? 'bip39' : 'oauth';
+    if (auth.userType !== userType || String(auth.userId) !== userId) {
+      return res.status(403).json({
+        success: false,
+        error: 'Reconnectez-vous avec le moyen de connexion d’origine de ce compte.',
+        code: 'PARENTAL_RESET_OTHER_ACCOUNT',
+      });
+    }
+
+    const { readUserData, writeUserData } = getSyncModule();
+    const userData = await readUserData(auth.userType, auth.userId);
+    await parental.setCode(auth, userData, code);
+    if (!await writeUserData(auth.userType, auth.userId, userData)) {
+      return res.status(500).json({ success: false, error: 'Erreur de sauvegarde' });
+    }
+    return res.status(200).json({ success: true });
+  } catch (error) {
+    console.error('Error resetting parental code:', error);
+    return res.status(500).json({ success: false, error: 'Erreur lors de la réinitialisation du code' });
   }
 });
 

@@ -38,7 +38,7 @@ export function TvSegmented<T extends string>({ options, value, onChange, ariaLa
       aria-label={ariaLabel}
       className={cn(
         'inline-flex flex-none rounded-[10px] border p-[3px] transition-opacity duration-200 motion-reduce:transition-none',
-        accent ? 'border-violet-400/40 bg-violet-500/[.14]' : 'border-white/10 bg-white/[.08]',
+        accent ? 'border-red-500/40 bg-red-500/[.14]' : 'border-white/10 bg-white/[.08]',
         disabled && 'opacity-60',
         className,
       )}
@@ -60,7 +60,7 @@ export function TvSegmented<T extends string>({ options, value, onChange, ariaLa
               // Zone tactile de 44 px sans grossir le bouton.
               "before:absolute before:inset-x-0 before:-inset-y-[3px] before:content-[''] md:before:-inset-y-[5px]",
               'transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none disabled:cursor-wait',
-              active ? 'text-white' : cn(accent ? 'text-violet-100/80' : 'text-white/70', 'hover:text-white active:bg-white/10'),
+              active ? 'text-white' : cn(accent ? 'text-white/80' : 'text-white/70', 'hover:text-white active:bg-white/10'),
             )}
           >
             {active && (
@@ -70,7 +70,7 @@ export function TvSegmented<T extends string>({ options, value, onChange, ariaLa
                 transition={reduceMotion ? { duration: 0 } : PILL_SPRING}
                 className={cn(
                   'absolute inset-0 rounded-[7px]',
-                  accent ? 'bg-violet-500 shadow-[0_0_14px_rgba(139,92,246,.45)]' : 'bg-white/[.18]',
+                  accent ? 'bg-red-600' : 'bg-white/[.18]',
                 )}
               />
             )}

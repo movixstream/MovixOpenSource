@@ -82,7 +82,7 @@ const technologies = [
   { name: 'WebAssembly', href: 'https://webassembly.org/', logo: webassemblyLogo },
 ];
 
-const linkClassName = 'inline-flex min-h-11 items-center gap-2.5 rounded-sm py-2 text-sm text-gray-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-400 motion-reduce:transition-none';
+const linkClassName = 'inline-flex min-h-11 items-center gap-2.5 rounded-sm py-2 text-sm text-gray-400 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-reduce:transition-none';
 
 const Footer = () => {
   const { t } = useTranslation();
@@ -159,7 +159,7 @@ const Footer = () => {
                     href="https://mysticsaba.com/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-sm text-indigo-400 underline-offset-4 hover:text-indigo-300 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-400"
+                    className="rounded-sm text-red-400 underline-offset-4 hover:text-red-300 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
                   />
                 ),
               }}

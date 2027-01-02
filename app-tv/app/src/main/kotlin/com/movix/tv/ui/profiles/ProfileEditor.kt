@@ -80,7 +80,7 @@ internal class ProfileDraft(val original: LinkedProfile?, name: String, avatar: 
     /** Limites proposées : Aucune, 7+, 12+, 16+, et 18+ seulement si le profil l'a déjà. */
     val choices: List<Int> = AgeRules.choicesFor(original?.let { AgeRules.profileLimit(it.ageRestriction) })
 
-    /** Clé de la couleur des initiales : celle du profil, pour le reconnaître. */
+    /** Clé de la couleur de l'initiale : celle du profil, pour le reconnaître. */
     val colorKey: String get() = original?.id ?: "new"
 
     companion object {
@@ -235,12 +235,12 @@ private fun EditorAvatar(url: String?, name: String, colorKey: String, limit: In
 }
 
 /**
- * Nom du profil. Le cadre prend le focus sans ouvrir le clavier ; OK le passe
+ * Nom d'un profil ou d'une liste, chaîne cherchée. Le cadre prend le focus sans ouvrir le clavier ; OK le passe
  * en saisie (clavier de la télé). « Terminé » du clavier, Retour ou un
  * déplacement du focus finissent la saisie, et le focus revient au cadre.
  */
 @Composable
-private fun NameField(value: String, onChange: (String) -> Unit, placeholder: String) {
+internal fun NameField(value: String, onChange: (String) -> Unit, placeholder: String, capitals: KeyboardCapitalization = KeyboardCapitalization.Words) {
     var editing by remember { mutableStateOf(false) }
     // La saisie finie par « Terminé » ou Retour rend le focus au cadre (pas après un déplacement).
     var refocusBox by remember { mutableStateOf(false) }
@@ -281,7 +281,7 @@ private fun NameField(value: String, onChange: (String) -> Unit, placeholder: St
                 singleLine = true,
                 textStyle = MovixType.Button.copy(fontSize = 15.sp),
                 cursorBrush = SolidColor(MovixColors.Text),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done, autoCorrectEnabled = false),
+                keyboardOptions = KeyboardOptions(capitalization = capitals, imeAction = ImeAction.Done, autoCorrectEnabled = false),
                 keyboardActions = KeyboardActions(onDone = { stop(refocus = true) }),
                 modifier = Modifier
                     .fillMaxWidth()

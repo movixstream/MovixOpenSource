@@ -1,0 +1,195 @@
+package com.movix.tv.ui.explore
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Text
+import com.movix.tv.R
+import com.movix.tv.container
+import com.movix.tv.data.explore.YearReview
+import com.movix.tv.data.tmdb.MediaItem
+import com.movix.tv.data.tmdb.TmdbImage
+import com.movix.tv.ui.components.PosterCard
+import com.movix.tv.ui.components.ProgressLine
+import com.movix.tv.ui.components.TabPill
+import com.movix.tv.ui.home.ContentStart
+import com.movix.tv.ui.theme.MovixColors
+import com.movix.tv.ui.theme.MovixType
+import java.time.Month
+import java.time.format.TextStyle
+
+private fun Context.time(minutes: Int): String = YearReview.amount(minutes).let { (n, unit) -> "${count(n)} $unit" }
+
+/** « Mon année » : le bilan du site, sans son récit animé. */
+@Composable
+fun YearScreen(openedAt: Long, onOpen: (MediaItem) -> Unit, modifier: Modifier = Modifier) {
+    val container = LocalContext.current.container
+    val account by container.accounts.state.collectAsStateWithLifecycle()
+    var year by rememberSaveable { mutableIntStateOf(YearReview.defaultYear()) }
+    val focus = rememberReturnFocus()
+    val load = account?.let { a -> rememberLoad("year", openedAt, year, a.profileId) { container.asMember { container.members.year(a, year) } } }
+    LazyColumn(modifier, contentPadding = PaddingValues(bottom = 48.dp)) {
+        item(key = "title") { PageTitle(stringResource(R.string.year_title)) }
+        item(key = "years") {
+            Strip(6.dp, inset = ContentStart - 12.dp) {
+                items(YearReview.years(), key = { it }) { y -> TabPill("$y", y == year, { year = y }, modifier = focus.at("$y", default = y == year)) }
+            }
+        }
+        val answer = load?.value
+        when {
+            load == null -> item(key = "none") { Note(stringResource(R.string.year_none)) }
+            load.failed -> item(key = "failed") { Failed(R.string.year_error, load.retry) }
+            answer == null -> item(key = "loading") { Note(stringResource(R.string.grid_loading)) }
+            answer.review != null -> review(answer.review, year, focus, onOpen)
+            else -> item(key = "empty") {
+                Column(Modifier.padding(start = ContentStart, top = 30.dp)) {
+                    Text(stringResource(R.string.year_empty), style = MovixType.Panel.copy(fontSize = 19.sp))
+                    Text(stringResource(R.string.year_empty_body), style = MovixType.Body, modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
+                    ProgressLine(answer.percent / 100f, Modifier.width(210.dp))
+                }
+            }
+        }
+    }
+}
+
+private fun LazyListScope.review(r: YearReview, year: Int, focus: ReturnFocus, onOpen: (MediaItem) -> Unit) {
+    item(key = "facts") {
+        val context = LocalContext.current
+        Row(Modifier.padding(start = ContentStart, top = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.padding(end = 20.dp)) {
+                Text(context.time(r.minutes), style = MovixType.Title.copy(fontSize = 55.sp, lineHeight = 58.sp, color = MovixColors.Red), maxLines = 1)
+                Text(stringResource(R.string.year_watched, year), style = MovixType.Meta, maxLines = 1)
+            }
+            Fact(context.count(r.titles), R.string.year_titles)
+            r.days?.let { Fact(context.count(it), R.string.year_days) }
+            r.streak?.let { Fact(context.count(it), R.string.year_streak) }
+            r.rank?.let { Fact("$it %", R.string.year_rank) }
+        }
+    }
+    r.persona?.let { p ->
+        item(key = "persona") {
+            // Le serveur n'écrit ce profil qu'en français.
+            if (LocalContext.current.resources.configuration.locales[0].language != "fr") return@item
+            Row(Modifier.padding(start = ContentStart, top = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(p.emoji, fontSize = 30.sp, lineHeight = 36.sp)
+                Column {
+                    Text(p.title, style = MovixType.Panel.copy(fontSize = 19.sp))
+                    Text(p.subtitle, style = MovixType.Meta)
+                }
+            }
+        }
+    }
+    if (r.top.isNotEmpty()) {
+        item(key = "top") {
+            val context = LocalContext.current
+            Text(stringResource(R.string.year_top), style = MovixType.Row, modifier = Modifier.padding(start = ContentStart, top = 24.dp, bottom = 2.dp))
+            Strip(18.dp) {
+                items(r.top, key = { it.item.key }) { t ->
+                    Column(Modifier.width(92.dp)) {
+                        PosterCard(TmdbImage.poster(t.item.posterPath), { onOpen(t.item) }, {}, focus.at(t.item.key))
+                        Text(t.item.title, style = MovixType.CardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp))
+                        Text(context.time(t.minutes), style = MovixType.CardSub, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+    val months = r.months.any { it > 0 }
+    if (months || r.genres.isNotEmpty()) item(key = "end") { MonthsAndGenres(r, months, focus.at("end")) }
+}
+
+@Composable
+private fun Fact(value: String, label: Int) = Column(Modifier.size(129.dp, 94.dp).background(MovixColors.Panel, RoundedCornerShape(7.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(value, style = MovixType.Panel.copy(fontSize = 26.sp, lineHeight = 30.sp), maxLines = 1)
+    Text(stringResource(label), style = MovixType.Meta.copy(fontSize = 12.sp, lineHeight = 15.sp), maxLines = 2)
+}
+
+/** Se choisit à la télécommande, pour que la page défile jusqu'ici. */
+@Composable
+private fun MonthsAndGenres(r: YearReview, months: Boolean, modifier: Modifier) {
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    Row(
+        Modifier.padding(start = ContentStart - 20.dp, end = 28.dp, top = 12.dp)
+            .fillMaxWidth()
+            .then(modifier)
+            .background(if (focused) MovixColors.Panel else MovixColors.Ink, RoundedCornerShape(7.dp))
+            .focusable(interactionSource = source)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(40.dp),
+    ) {
+        if (months) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.year_months), style = MovixType.Row)
+            Months(r.months)
+        }
+        if (r.genres.isNotEmpty()) Column(Modifier.width(240.dp)) {
+            Text(stringResource(R.string.year_genres), style = MovixType.Row, modifier = Modifier.padding(bottom = 12.dp))
+            r.genres.forEach { g ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(g.name, style = MovixType.Meta.copy(fontSize = 13.sp, color = MovixColors.Text), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text("${g.percent} %", style = MovixType.Meta.copy(fontSize = 13.sp))
+                }
+                ProgressLine(g.percent / 100f, Modifier.padding(top = 4.dp, bottom = 10.dp))
+            }
+        }
+    }
+}
+
+private val PlotHeight = 140.dp
+
+@Composable
+private fun Months(months: List<Int>) {
+    val context = LocalContext.current
+    val locale = context.resources.configuration.locales[0]
+    val ticks = YearReview.axis(months)
+    val small = MovixType.CardSub.copy(fontSize = 10.sp, lineHeight = 12.sp)
+    fun at(minutes: Int) = PlotHeight * (minutes / (ticks.last() * 60f))
+    Box(Modifier.size(520.dp, PlotHeight + 32.dp)) {
+        ticks.forEach { h ->
+            Column(Modifier.align(Alignment.BottomStart).padding(bottom = 20.dp + at(h * 60))) {
+                Text("${context.count(h)} h", style = small, modifier = Modifier.padding(bottom = 2.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(MovixColors.Line))
+            }
+        }
+        Row(Modifier.fillMaxSize().padding(start = 40.dp), verticalAlignment = Alignment.Bottom) {
+            months.forEachIndexed { n, minutes ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(25.dp, at(minutes)).background(MovixColors.Red, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)))
+                    Text(Month.of(n + 1).getDisplayName(TextStyle.SHORT, locale), style = small, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.height(20.dp).padding(top = 8.dp))
+                }
+            }
+        }
+    }
+}

@@ -82,7 +82,7 @@ const IconAction: React.FC<{ icon: LucideIcon; label: string; onClick: () => voi
     aria-label={label}
     className={cn(
       'group inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors',
-      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50 disabled:pointer-events-none disabled:opacity-30',
+      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-30',
       danger
         ? 'border-red-400/25 text-red-200 hover:border-red-400/45 hover:bg-red-500/10'
         : 'border-white/10 text-white/70 hover:border-white/25 hover:bg-white/5 hover:text-white'
@@ -216,7 +216,7 @@ const HeroPromoEditor: React.FC<HeroPromoEditorProps> = ({
           aria-expanded={showBody}
           aria-controls={`${baseId}-body`}
           onClick={() => setOpen(!showBody)}
-          className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-300/25 px-3 text-xs font-semibold text-amber-100 transition-colors hover:border-amber-300/45 hover:bg-amber-300/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50"
+          className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-300/25 px-3 text-xs font-semibold text-amber-100 transition-colors hover:border-amber-300/45 hover:bg-amber-300/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           {showBody ? t('heroPromo.admin.promo.collapse') : t('heroPromo.admin.promo.expand')}
           <ChevronDown className={cn('h-4 w-4 text-amber-200 transition-transform duration-200', showBody && 'rotate-180')} aria-hidden="true" />
@@ -472,7 +472,7 @@ const HeroPromoEditor: React.FC<HeroPromoEditorProps> = ({
                     aria-label={color}
                     aria-pressed={promo.accentColor === color}
                     className={cn(
-                      'h-8 w-8 rounded-full border-2 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50 active:scale-95',
+                      'h-8 w-8 rounded-full border-2 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95',
                       promo.accentColor === color ? 'border-white' : 'border-transparent hover:border-white/40'
                     )}
                     style={{ backgroundColor: color }}
@@ -515,7 +515,7 @@ const HeroPromoEditor: React.FC<HeroPromoEditorProps> = ({
                       <button
                         type="button"
                         onClick={() => setDate(null)}
-                        className="text-[11px] font-medium text-amber-200/80 hover:text-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50"
+                        className="text-[11px] font-medium text-amber-200/80 hover:text-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                       >
                         {t('heroPromo.admin.fields.clear')}
                       </button>

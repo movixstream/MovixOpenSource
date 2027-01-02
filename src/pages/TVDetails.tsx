@@ -6,7 +6,7 @@ import type { TFunction } from 'i18next';
 import { MotionConfig } from 'framer-motion';
 import AddToListMenu from '../components/AddToListMenu';
 import DetailsSkeleton from '../components/skeletons/DetailsSkeleton';
-import { DetailsSelect } from '@/components/details/DetailsSelect';
+import { Select } from '@/components/ui/select';
 import ShareButtons from '../components/ShareButtons';
 import { useAdFreePopup } from '../context/AdFreePopupContext';
 import CharactersSection from '../components/CharactersSection';
@@ -29,6 +29,7 @@ import { getClassificationLabel, isContentAllowed } from '../utils/certification
 import { useTvAiringSchedule } from '@/hooks/useTvAiringSchedule';
 import { formatAiringDate, getAiringLabel, getEpisodeTimeline, resolveEpisodeAiring, resolveShowAiring } from '@/utils/tvAiring';
 import { genreSearchHref } from '@/utils/genreSearchLink';
+import { airedEpisodeCount, countedSeasons, seasonStarted } from '@/utils/tvSeasons';
 import type { TvEpisodeDate } from '@/types/tvAiring';
 import { useImageSlot } from '../hooks/useImageSlot';
 import { useTmdbImages } from '../hooks/useTmdbImages';
@@ -38,12 +39,12 @@ import {
   DETAILS_FOCUS, DETAILS_GRID,
   DetailsActionButton, DetailsActionRow, DetailsAgeBlocked, DetailsBarIconButton, DetailsButton, DetailsConfirmDialog,
   DetailsFacts, DetailsHero, DetailsImagesGallery, DetailsInlineLinks, DetailsKeyFigures, DetailsMediaPreview,
-  DetailsMetaLine, DetailsMovixRatingValue, DETAILS_CAROUSEL_ALIGN, DetailsCarouselTitle,
+  DetailsMetaLine, DetailsMovixRatingValue, DETAILS_CAROUSEL_ALIGN, DETAILS_CAROUSEL_TITLE,
   DetailsPeopleList, DetailsPeopleRow, DetailsPill, DetailsSection, DetailsSectionHeader, DetailsSectionNav,
   DetailsStickyBar, DetailsSynopsis, DetailsSynopsisBlock, DetailsTitle, DetailsTmdbNote, DetailsVideoGallery, sortDetailsVideos,
   DetailsVideoModal,
   detailsClassificationPill, detailsHeroImages, detailsImageStats, formatDetailsClock, formatDetailsCount,
-  formatDetailsLongDate, formatDetailsRating, pickDetailsCertification, scrollToDetailsSection, toDetailsPeople,
+  formatDetailsLongDate, formatDetailsRating, scrollToDetailsSection, toDetailsPeople,
   useDetailsImageSizing, useDetailsModal, useExpandableSections,
   type DetailsSectionLink, type DetailsVideo, type DetailsVideoGroup,
 } from '@/components/details';
@@ -103,7 +104,7 @@ const TVDetails = (): JSX.Element => {
   }, [id, resetVipStatus]);
 
   const details = useTvShowDetails(id);
-  const { tvShow, loading, error, certifications, videos, seasonVideos, cast, crew, recommendations, characters } = details;
+  const { tvShow, loading, error, certification: contentCert, videos, seasonVideos, cast, crew, recommendations, characters } = details;
   const airing = useTvAiringSchedule(id, String(tvShow?.id) === id ? tvShow?.external_ids : undefined);
   const { schedule: airingSchedule, now: airingNow } = airing;
   const lists = useTvEpisodeLists(id, tvShow, details.tmdbSeasonsDetails, airing);
@@ -295,9 +296,8 @@ const TVDetails = (): JSX.Element => {
   if (!tvShow) return <div className="min-h-screen bg-black px-4 pt-32 text-center text-white">{t('details.tvNotFound')}</div>;
 
   // Restriction d'âge du profil
-  const contentCert = pickDetailsCertification(certifications);
   const profileAgeRestriction = currentProfile?.ageRestriction ?? 0;
-  if (contentCert && profileAgeRestriction > 0 && !isContentAllowed(contentCert, profileAgeRestriction)) {
+  if (!isContentAllowed(contentCert, profileAgeRestriction)) {
     return <DetailsAgeBlocked certification={contentCert} ageRestriction={profileAgeRestriction} />;
   }
 
@@ -333,8 +333,9 @@ const TVDetails = (): JSX.Element => {
   const genres = tvShow.genres ?? [];
   const networks = tvShow.networks ?? [];
   const creators = tvShow.created_by ?? [];
-  const seasonTotal = tvShow.number_of_seasons ?? 0;
-  const episodeTotal = tvShow.number_of_episodes ?? 0;
+  const numberedSeasons = countedSeasons(tvShow);
+  const seasonTotal = numberedSeasons.length;
+  const episodeTotal = airedEpisodeCount(tvShow);
   const tmdbRating = tvShow.vote_average > 0 ? formatDetailsRating(tvShow.vote_average, language) : null;
   const movixRating = calculateLikeDislikeRating(movixVoteStats);
   const movixRatingLabel = movixRating != null ? formatDetailsRating(movixRating, language) : null;
@@ -406,11 +407,14 @@ const TVDetails = (): JSX.Element => {
       .sort((a, b) => Number(a.season_number === 0) - Number(b.season_number === 0) || a.season_number - b.season_number)
       .map((meta) => {
         const seasonDetails = seasonsDetails[meta.season_number] || meta;
-        return seasonOption(
+        const option = seasonOption(
           meta.season_number,
           getSeasonDisplayName(meta.season_number, t, seasonDetails.name),
           seasonDetails.episodes?.length ?? seasonDetails.episode_count ?? 0,
         );
+        return meta.season_number > 0 && !seasonStarted(meta, tvShow)
+          ? { ...option, episodeCountLabel: `${t('details.airing.upcoming')} · ${option.episodeCountLabel}` }
+          : option;
       });
 
   // Épisodes de la saison affichée
@@ -441,7 +445,7 @@ const TVDetails = (): JSX.Element => {
   // En grille, la taille de la vignette attend la mesure du conteneur.
   const thumbCssWidth = effectiveView !== 'grid' ? tvEpisodeRowThumbWidth(viewportWidth)
     : episodesSlot.width > 0 ? tvEpisodeCardWidth(episodesSlot.width, viewportWidth) : null;
-  const episodeName = (episode: TvEpisode) => (hideNames
+  const episodeName = (episode: TvEpisode) => (shouldHide('episodeNames', watchStates.get(episode.episode_number)?.seen)
     ? getMaskedContent(episode.name, 'episodeNames', undefined, episode.episode_number)
     : `${episode.episode_number}. ${episode.name}`);
 
@@ -555,11 +559,11 @@ const TVDetails = (): JSX.Element => {
   const averageRuntimeLabel = averageRuntime > 0 ? tvRuntimeText(averageRuntime, t) : null;
   const mainNetwork = networks[0]?.name ?? null;
   // Dernier épisode diffusé et prochain épisode, masqués par l'anti-spoil.
-  const broadcastValue = (episode: TvEpisodeDate & { name: string }, date: string | null) => (hideNames
+  const broadcastValue = (episode: TvEpisodeDate & { name: string }, date: string | null) => (shouldHide('episodeNames', watchStatus.episodeWatched[`s${episode.season_number}e${episode.episode_number}`])
     ? getMaskedContent(t('details.maskedInfo'), 'episodeNames')
     : (
       <>
-        S{episode.season_number} E{episode.episode_number} - {episode.name}
+        {t('watch.seasonEpisodeShort', { season: episode.season_number, episode: episode.episode_number })} - {episode.name}
         {date && <span className="ml-2 text-xs font-normal text-white/55">({date})</span>}
       </>
     ));
@@ -833,7 +837,7 @@ const TVDetails = (): JSX.Element => {
                 // data-reveal-grid : le titre puis le menu montent en cascade, comme les épisodes.
                 <div data-reveal-grid className="mt-3 max-w-md">
                   <p className="mb-2 text-sm font-medium text-white/60">{t('details.selectEpisode')}</p>
-                  <DetailsSelect
+                  <Select
                     options={dropdownOptions}
                     value={selectedEpisode ? selectedEpisode.toString() : ''}
                     onChange={(value) => playEpisode(Number(value))}
@@ -900,8 +904,8 @@ const TVDetails = (): JSX.Element => {
                       value: firstAirDateLong ?? t('details.dateNotAvailable'),
                     },
                     statusLabel && { key: 'status', label: t('details.statusLabel'), value: statusLabel },
-                    { key: 'seasons', label: t('details.seasonsLabel'), value: seasonTotal },
-                    { key: 'episodes', label: t('details.episodesLabel'), value: episodeTotal },
+                    seasonTotal > 0 && { key: 'seasons', label: t('details.seasonsLabel'), value: seasonTotal },
+                    episodeTotal > 0 && { key: 'episodes', label: t('details.episodesLabel'), value: episodeTotal },
                     {
                       key: 'classification',
                       label: t('details.classificationLabel'),
@@ -1059,8 +1063,8 @@ const TVDetails = (): JSX.Element => {
             />
             <DetailsKeyFigures
               items={[
-                { key: 'seasons', label: t('details.seasonsLabel'), value: seasonTotal },
-                { key: 'episodes', label: t('details.episodesLabel'), value: episodeTotal },
+                seasonTotal > 0 && { key: 'seasons', label: t('details.seasonsLabel'), value: seasonTotal },
+                episodeTotal > 0 && { key: 'episodes', label: t('details.episodesLabel'), value: episodeTotal },
                 averageRuntimeLabel && { key: 'runtime', label: t('details.averageDuration'), value: averageRuntimeLabel },
                 statusLabel && { key: 'status', label: t('details.statusLabel'), value: statusLabel, longText: true },
                 mainNetwork && {
@@ -1088,7 +1092,8 @@ const TVDetails = (): JSX.Element => {
                       label: t('details.nextEpisodeLabel'),
                       value: broadcastValue(nextBroadcastEpisode, getAiringLabel(nextBroadcastAiring, t, language, airingNow)),
                     } : null}
-                    seasons={Array.from({ length: seasonTotal }, (_, index) => index + 1).map((season) => ({
+                    episodeCount={episodeTotal}
+                    seasons={numberedSeasons.map(({ season_number: season }) => ({
                       number: season,
                       name: `${t('details.season')} ${season}`,
                       episodeCount: seasonsDetails[season]?.episodes?.length ?? null,
@@ -1126,7 +1131,8 @@ const TVDetails = (): JSX.Element => {
               ) : recommendations.length > 0 ? (
                 <div className={DETAILS_CAROUSEL_ALIGN}>
                   <EmblaCarousel
-                    title={<DetailsCarouselTitle>{t('details.similarSeries')}</DetailsCarouselTitle>}
+                    title={t('details.similarSeries')}
+                    titleClassName={DETAILS_CAROUSEL_TITLE}
                     items={recommendations.map(show => ({
                       id: Number(show.id),
                       title: show.name,

@@ -117,6 +117,13 @@ const checkVipRateLimit = rateLimit({
   validate: { xForwardedForHeader: false, ip: false }
 });
 
+// Base en panne : ni « valide » ni « refusée ». Sur un refus, le site et les
+// télés effacent la clé, et la synchro la retire de tous les profils.
+const sendVipUnavailable = (res) => res.status(503).json({
+  success: false,
+  error: 'Vérification momentanément indisponible. Réessayez plus tard.'
+});
+
 // === PUBLIC ROUTES (no authentication) ===
 
 /**
@@ -253,13 +260,21 @@ router.post('/verify-access-code', vipCodeRateLimit, async (req, res) => {
     // Clé introuvable : l'utilisateur a peut-être tapé « l » pour « I »,
     // « 0 » pour « O »… On retrouve la vraie clé et on la renvoie au site,
     // qui l'enregistre à la place de la saisie.
-    if (!vipStatus.vip && !vipStatus.reason) {
-      const resolved = await resolveLookalikeAccessKey(code);
+    if (!vipStatus.vip && !vipStatus.reason && !vipStatus.unavailable) {
+      let resolved;
+      try {
+        resolved = await resolveLookalikeAccessKey(code);
+      } catch (error) {
+        console.error('Error resolving lookalike key:', error.message);
+        return sendVipUnavailable(res);
+      }
       if (resolved && resolved !== canonicalKey) {
         canonicalKey = resolved;
         vipStatus = await verifyAccessKey(resolved);
       }
     }
+
+    if (vipStatus.unavailable) return sendVipUnavailable(res);
 
     if (!vipStatus.vip) {
       if (vipStatus.reason === 'key_expired') {
@@ -314,6 +329,7 @@ router.get('/check-vip', checkVipRateLimit, async (req, res) => {
     }
 
     const vipStatus = await verifyAccessKey(accessKey);
+    if (vipStatus.unavailable) return sendVipUnavailable(res);
 
     return res.json({
       vip: vipStatus.vip,

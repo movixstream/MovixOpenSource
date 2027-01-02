@@ -76,9 +76,16 @@ export default function UpdateScreen({
   const [bps, setBps] = useState(0);
   const [iosOpenError, setIosOpenError] = useState(false);
   const iosUpdateUrl = manifest.iosAction?.url ?? null;
+  const opensAltStore = manifest.iosAction?.altStore === true;
 
   const openIosUpdatePage = useCallback(async () => {
     setIosOpenError(false);
+    if (opensAltStore && iosUpdateUrl) {
+      // canOpenURL refuserait ce schéma, absent d'Info.plist ; openURL échoue
+      // de lui-même si AltStore n'est pas installé.
+      Linking.openURL(iosUpdateUrl).catch(() => setIosOpenError(true));
+      return;
+    }
     if (!isValidHttpsUpdateUrl(iosUpdateUrl)) {
       setIosOpenError(true);
       return;
@@ -94,7 +101,7 @@ export default function UpdateScreen({
     } catch {
       setIosOpenError(true);
     }
-  }, [iosUpdateUrl]);
+  }, [iosUpdateUrl, opensAltStore]);
 
   // Compute bytes-per-second from last 3 ticks (rolling average)
   const bpsSamples = useRef<number[]>([]);
@@ -164,19 +171,24 @@ export default function UpdateScreen({
             </View>
           )}
           <Text style={styles.statusText}>
-            La page de la version iOS s’ouvre dans votre navigateur. Le fichier
-            doit ensuite être signé et installé avec un outil externe.
+            {opensAltStore
+              ? 'Cette version est prête dans AltStore. Sur la page de Movix, touchez le bouton de mise à jour.'
+              : 'La page de la version iOS s’ouvre dans votre navigateur. Le fichier doit ensuite être signé et installé avec un outil externe.'}
           </Text>
           {iosOpenError && (
             <Text style={styles.errorText}>
-              Impossible d’ouvrir la page de mise à jour sécurisée.
+              {opensAltStore
+                ? 'Impossible d’ouvrir AltStore. Ouvrez-le vous-même pour mettre Movix à jour.'
+                : 'Impossible d’ouvrir la page de mise à jour sécurisée.'}
             </Text>
           )}
           <UpdateButton
-            title="Télécharger l’IPA"
+            title={opensAltStore ? 'Ouvrir AltStore' : 'Télécharger l’IPA'}
             primary
             link
-            systemImage="arrow.down.circle"
+            systemImage={
+              opensAltStore ? 'arrow.up.forward.square' : 'arrow.down.circle'
+            }
             onPress={openIosUpdatePage}
           />
           {!manifest.mandatory && (
@@ -365,7 +377,7 @@ const styles = StyleSheet.create({
   },
   barInner: {
     height: '100%',
-    backgroundColor: '#8b5cf6',
+    backgroundColor: '#dc2626',
     borderRadius: 5,
   },
   progressPercent: {
@@ -405,7 +417,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonPrimary: {
-    backgroundColor: '#8b5cf6',
+    backgroundColor: '#dc2626',
   },
   buttonSecondary: {
     backgroundColor: 'transparent',

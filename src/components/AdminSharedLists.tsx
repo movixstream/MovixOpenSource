@@ -2,10 +2,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-    Trash2, Loader2, RefreshCw, List, AlertCircle, CheckCircle, Sparkles, ExternalLink, Globe
+    Trash2, Loader2, RefreshCw, List, AlertCircle, CheckCircle, Sparkles, ExternalLink
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
+import { Tabs } from './ui/Tabs';
 import ReusableModal from './ui/reusable-modal';
 
 interface SharedListItem {
@@ -186,37 +187,15 @@ const AdminSharedLists: React.FC = () => {
             </div>
 
             {/* Tabs */}
-            <div className="flex items-center gap-4 bg-white/5 p-1 rounded-lg w-fit border border-white/10">
-                <button
-                    onClick={() => setActiveTab('public')}
-                    className={`group/icon px-4 py-2 rounded-md text-sm font-medium transition-all ${activeTab === 'public'
-                        ? 'bg-green-600 text-white shadow-lg'
-                        : 'text-white/60 hover:text-white hover:bg-white/5'
-                        }`}
-                >
-                    <div className="flex items-center gap-2">
-                        <Globe className={`h-4 w-4 transition-[color,opacity] ${(activeTab === 'public' ? "text-white opacity-100" : "text-white opacity-60 group-hover/icon:opacity-100")}`} />
-                        {t('admin.publicLists')}
-                    </div>
-                </button>
-                <button
-                    onClick={() => setActiveTab('moderated')}
-                    className={`group/icon px-4 py-2 rounded-md text-sm font-medium transition-all ${activeTab === 'moderated'
-                        ? 'bg-amber-600 text-white shadow-lg'
-                        : 'text-white/60 hover:text-white hover:bg-white/5'
-                        }`}
-                >
-                    <div className="flex items-center gap-2">
-                        <Sparkles className={`h-4 w-4 transition-[color,opacity] ${(activeTab === 'moderated' ? "text-white opacity-100" : "text-white opacity-60 group-hover/icon:opacity-100")}`} />
-                        {t('admin.geminiModeration')}
-                        {stats.moderatedCount > 0 && (
-                            <span className="bg-white/20 text-white px-1.5 py-0.5 rounded-full text-[10px]">
-                                {stats.moderatedCount}
-                            </span>
-                        )}
-                    </div>
-                </button>
-            </div>
+            <Tabs
+                label={t('admin.sharedLists')}
+                active={activeTab}
+                onChange={setActiveTab}
+                tabs={[
+                    { id: 'public', label: t('admin.publicLists') },
+                    { id: 'moderated', label: t('admin.geminiModeration'), count: stats.moderatedCount || undefined },
+                ]}
+            />
 
             {/* Refresh */}
             <div className="flex items-center gap-4">

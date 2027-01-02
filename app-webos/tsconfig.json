@@ -7,10 +7,12 @@
     "types": ["node"],
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
+    "allowJs": true,
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "allowArbitraryExtensions": true
+    "allowArbitraryExtensions": true,
+    "allowImportingTsExtensions": true
   },
   "include": ["src"]
 }

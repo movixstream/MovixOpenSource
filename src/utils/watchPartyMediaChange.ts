@@ -1,8 +1,5 @@
-import axios from 'axios';
 import type { NavigateFunction } from 'react-router-dom';
-import { TMDB_API_KEY, TMDB_API_URL } from '../config/config';
-import { getTmdbLanguage } from '../i18n';
-import { getTvmazeSeasonsOverride } from '../services/tvmazeEpisodeList';
+import { findNextEpisode } from '../services/nextEpisode';
 import { encodeId } from './idEncoder';
 
 /**
@@ -125,28 +122,10 @@ export interface NextEpisode {
   vote_average?: number;
 }
 
-const fetchEpisode = async (showId: string, season: number, episode: number) => {
-  // Liste TVmaze active : elle seule sait si l'épisode existe, comme sur la page de lecture.
-  const tvmazeSeasons = await getTvmazeSeasonsOverride(showId);
-  if (tvmazeSeasons) return tvmazeSeasons[season]?.find((item) => item.episode_number === episode) ?? null;
-  try {
-    const { data } = await axios.get(`${TMDB_API_URL}/tv/${showId}/season/${season}/episode/${episode}`, {
-      params: { api_key: TMDB_API_KEY, language: getTmdbLanguage() },
-    });
-    return data;
-  } catch {
-    return null;
-  }
-};
-
-/** Épisode suivant : le prochain de la saison, sinon le premier de la saison suivante. */
-export const findNextEpisode = async (showId: string, season: number, episode: number): Promise<NextEpisode | null> => {
-  for (const [seasonNumber, episodeNumber] of [[season, episode + 1], [season + 1, 1]]) {
-    const found = await fetchEpisode(showId, seasonNumber, episodeNumber);
-    if (found) {
-      const { name, overview, still_path, vote_average } = found;
-      return { seasonNumber, episodeNumber, name, overview, still_path, vote_average };
-    }
-  }
-  return null;
+/** Épisode suivant à proposer dans le salon ; rien tant qu'il n'est pas diffusé, comme sur la page de lecture. */
+export const findRoomNextEpisode = async (showId: string, season: number, episode: number): Promise<NextEpisode | null> => {
+  const found = await findNextEpisode(showId, season, episode);
+  if (!found?.aired) return null;
+  const { name, overview, still_path, vote_average } = found.details;
+  return { seasonNumber: found.season, episodeNumber: found.episode, name, overview, still_path, vote_average };
 };

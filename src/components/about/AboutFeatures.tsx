@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Switch } from '@/components/ui/switch';
 import { Check, Plus } from 'lucide-react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { ABOUT_CONTAINER } from './aboutLayout';
@@ -91,7 +92,7 @@ const AboutFeatures: React.FC<{ backdropUrl: string | null }> = ({ backdropUrl }
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Link
             to={`/watch/movie/${INTERSTELLAR_ID}`}
-            className="inline-flex h-[38px] items-center rounded-full bg-red-600 px-4 text-sm font-semibold transition-colors hover:bg-red-700"
+            className="inline-flex h-[38px] items-center rounded-[14px] bg-red-600 px-4 text-sm font-semibold transition-colors hover:bg-red-700"
           >
             {t('whatIsMovix.radar.watch')}
           </Link>
@@ -125,13 +126,7 @@ const AboutFeatures: React.FC<{ backdropUrl: string | null }> = ({ backdropUrl }
 
           <Block first title={t('whatIsMovix.features.party.title')} text={t('whatIsMovix.features.party.text')}>
             <label className="inline-flex cursor-pointer items-center gap-3 text-base">
-              <input
-                type="checkbox"
-                checked={party}
-                onChange={(event) => setParty(event.target.checked)}
-                className="peer sr-only"
-              />
-              <span className="relative h-[30px] w-[52px] rounded-full bg-[#262626] transition-colors peer-checked:bg-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-white after:absolute after:left-1 after:top-1 after:h-[22px] after:w-[22px] after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-[22px]" />
+              <Switch checked={party} onCheckedChange={setParty} />
               {t('whatIsMovix.features.party.control')}
             </label>
           </Block>

@@ -22,6 +22,7 @@ import { HERO_OVERVIEW_SLOT, HERO_TITLE_SLOT } from './heroLayout';
 import { MorphContent, type MorphFrame } from './hero/MorphContent';
 import type { MorphBackdropProps, MorphStatus } from './hero/MorphBackdrop';
 import { HeroPromoContent } from './hero/HeroPromoContent';
+import { detailsButtonClass } from './details/detailsButtonClass';
 import { HERO_PROMO_FOCUS_Y, HERO_PROMO_OBJECT_POSITIONS } from './hero/heroPromoStyle';
 import { useHeroPromos, type HeroPromoDisplay } from '@/hooks/useHeroPromos';
 import type { HeroPromoPage } from '@/services/heroPromoService';
@@ -476,16 +477,14 @@ const HeroSliderInner: React.FC<HeroSliderInnerProps> = ({ items, promos }) => {
 
                     {/* Buttons */}
                     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                      <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
-                        <Link
-                          to={`/${item.media_type}/${encodeId(item.id)}`}
-                          data-hero-cta
-                          className="inline-flex items-center justify-center gap-2 bg-white/15 hover:bg-white/25 text-white px-5 sm:px-6 md:px-7 py-3 sm:py-3 min-h-[48px] rounded-xl sm:rounded-2xl text-sm sm:text-base font-medium border border-white/20 transition-colors touch-manipulation"
-                        >
-                          <Info className="w-4 h-4 sm:w-5 sm:h-5" />
-                          {t('home.hero.moreInfo')}
-                        </Link>
-                      </motion.div>
+                      <Link
+                        to={`/${item.media_type}/${encodeId(item.id)}`}
+                        data-hero-cta
+                        className={detailsButtonClass({ size: 'compact' }, 'touch-manipulation')}
+                      >
+                        <Info aria-hidden="true" />
+                        {t('home.hero.moreInfo')}
+                      </Link>
                     </div>
                   </motion.div>
                 )}

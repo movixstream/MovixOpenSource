@@ -148,7 +148,7 @@ private fun TmdbPersonCredit.toRole(personName: String): Role? {
 private fun String?.year(): String? = this?.take(4)?.takeIf { it.length == 4 && it.all(Char::isDigit) }
 
 /** Talk-shows, journaux, télé-réalité, documentaires : on y est soi-même, on n'y joue pas. */
-private val NON_FICTION_GENRES = setOf(10767, 10763, 10764, 99)
+internal val NON_FICTION_GENRES = setOf(10767, 10763, 10764, 99)
 
 // Mêmes règles que la carte des liens du site (src/services/cineGraph/build.ts).
 private val SELF_ROLES = setOf(
@@ -161,7 +161,7 @@ private val NARRATOR_ROLES = setOf("narrator", "narration", "narrateur", "narrat
 /** Apparitions qui ne sont pas un rôle : non créditées, images d'archives, caméos. */
 private val NOT_A_ROLE = Regex("""uncredited|non crédité|archive footage|archival footage|archive sound|\(archive\)|images d'archives?|\bcameo\b""", RegexOption.IGNORE_CASE)
 private val VOICE = Regex("""\b(?:voice|voix)\b""", RegexOption.IGNORE_CASE)
-private val VOICE_MENTION = Regex("""\s*\((?:voice|voix)\)""", RegexOption.IGNORE_CASE)
+internal val VOICE_MENTION = Regex("""\s*\((?:voice|voix)\)""", RegexOption.IGNORE_CASE)
 private val PARENTHESES = Regex("""\([^)]*\)""")
 private val SEGMENTS = Regex("""\s+[-–—]\s+|\s*[/:]\s*""")
 
@@ -170,7 +170,7 @@ private val SEGMENTS = Regex("""\s+[-–—]\s+|\s*[/:]\s*""")
  * rôle (Self, Lui-même, son propre nom), présente, raconte hors champ, ou
  * n'apparaît qu'en caméo non crédité ou en images d'archives.
  */
-private fun isNotARole(character: String?, personName: String, order: Int?): Boolean {
+internal fun isNotARole(character: String?, personName: String, order: Int?): Boolean {
     if (character.isNullOrBlank()) return false
     if (NOT_A_ROLE.containsMatchIn(character)) return true
     val name = personName.trim().lowercase()

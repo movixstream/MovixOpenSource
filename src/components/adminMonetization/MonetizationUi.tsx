@@ -78,7 +78,7 @@ export interface ChoiceOption<T extends string> {
 
 const chipClass = (selected: boolean) => cn(
   'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors',
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50 disabled:pointer-events-none disabled:opacity-40',
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-40',
   selected
     ? 'border-amber-300/50 bg-amber-300/15 font-medium text-amber-100'
     : 'border-white/10 text-white/60 hover:border-white/25 hover:text-white'

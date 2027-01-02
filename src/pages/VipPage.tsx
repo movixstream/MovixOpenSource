@@ -121,7 +121,7 @@ const VipPage: React.FC = () => {
       <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-4 sm:px-6 sm:pt-8 lg:px-8">
         <Link
           to="/"
-          className="group inline-flex items-center gap-2 rounded text-sm text-white/55 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400/60"
+          className="group inline-flex items-center gap-2 rounded text-sm text-white/55 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           {/* Couleur pleine + opacité sur l'icône : avec une couleur
               translucide, ses deux traits se superposent à la pointe. */}
@@ -159,7 +159,7 @@ const VipPage: React.FC = () => {
               )}
               <Link
                 to="/frais"
-                className="rounded text-sm text-white/55 underline decoration-white/20 underline-offset-4 transition-colors hover:text-white hover:decoration-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400/60"
+                className="rounded text-sm text-white/55 underline decoration-white/20 underline-offset-4 transition-colors hover:text-white hover:decoration-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 {t('vipDonations.donate.costsLink')}
               </Link>

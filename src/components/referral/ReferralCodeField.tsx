@@ -82,7 +82,7 @@ export default function ReferralCodeField({ variant, className = '' }: ReferralC
           className={
             variant === 'menu'
               ? 'h-10 w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 pr-9 text-[15px] uppercase tracking-[0.12em] text-white placeholder:normal-case placeholder:tracking-normal placeholder:text-white/35 focus:border-white/30 focus:outline-none'
-              : 'w-full rounded-xl border border-gray-700 bg-gray-800/70 px-4 py-3 pr-11 uppercase tracking-[0.12em] text-white outline-none transition-all duration-300 placeholder:normal-case placeholder:tracking-normal focus:ring-2 focus:ring-red-500'
+              : 'w-full rounded-xl border border-gray-700 bg-gray-800/70 px-4 py-3 pr-11 uppercase tracking-[0.12em] text-white outline-none transition-all duration-300 placeholder:normal-case placeholder:tracking-normal focus:ring-2 focus:ring-white'
           }
         />
         {code && (

@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useParams } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { ArrowLeft, List, Film, Tv, Library, Share2, Copy, ExternalLink, Loader2, Flag } from 'lucide-react';
-import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { toast } from 'sonner';
 import { SquareBackground } from '../components/ui/square-background';
@@ -23,8 +22,8 @@ import {
   writeSharedListFavorites,
   type SharedListFavorite,
 } from '../utils/sharedListFavorites';
-import { getOverlayPortalRoot } from '@/utils/overlayPortal';
 import { copyText } from '@/utils/clipboard';
+import ReportDialog from '@/components/ReportDialog';
 
 const API_URL = import.meta.env.VITE_MAIN_API;
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
@@ -386,9 +385,9 @@ const SharedListPage: React.FC = () => {
 
   const getTypeBadge = (type: string) => {
     switch (type) {
-      case 'movie': return { label: t('common.film'), color: 'bg-blue-600' };
-      case 'tv': return { label: t('common.tvSeries'), color: 'bg-green-600' };
-      case 'collection': return { label: t('common.collection'), color: 'bg-purple-600' };
+      case 'movie': return { label: t('common.film'), color: 'bg-black/75' };
+      case 'tv': return { label: t('common.tvSeries'), color: 'bg-black/75' };
+      case 'collection': return { label: t('common.collection'), color: 'bg-black/75' };
       default: return { label: type, color: 'bg-gray-600' };
     }
   };
@@ -396,14 +395,14 @@ const SharedListPage: React.FC = () => {
   // État chargement
   if (loading) {
     return (
-      <SquareBackground squareSize={48} borderColor="rgba(168, 85, 247, 0.12)" className="min-h-screen bg-black text-white">
+      <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.12)" className="min-h-screen bg-black text-white">
         <div className="flex items-center justify-center min-h-screen">
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             className="flex flex-col items-center gap-4"
           >
-            <Loader2 className="w-10 h-10 text-purple-500 animate-spin" />
+            <Loader2 className="w-10 h-10 text-red-500 animate-spin" />
             <p className="text-white/50 text-sm">{t('lists.loadingList')}</p>
           </motion.div>
         </div>
@@ -414,7 +413,7 @@ const SharedListPage: React.FC = () => {
   // État erreur
   if (error || !listData) {
     return (
-      <SquareBackground squareSize={48} borderColor="rgba(168, 85, 247, 0.12)" className="min-h-screen bg-black text-white">
+      <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.12)" className="min-h-screen bg-black text-white">
         <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10">
           <Link to="/" className="inline-flex items-center text-white/50 hover:text-white transition-colors mb-8 group/icon">
             <ArrowLeft className="w-5 h-5 mr-2 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
@@ -422,15 +421,15 @@ const SharedListPage: React.FC = () => {
           </Link>
           <div className="max-w-2xl mx-auto text-center mt-20">
             <AnimatedBorderCard
-              highlightColor="168 85 247"
+              highlightColor="220 38 38"
               backgroundColor="10 10 10"
               className="p-8 backdrop-blur-sm"
             >
-              <List className="w-14 h-14 text-purple-500 opacity-50 mx-auto mb-4" />
+              <List className="w-14 h-14 text-red-500 opacity-50 mx-auto mb-4" />
               <h2 className="text-2xl font-bold text-white mb-3">{t('lists.listNotFound')}</h2>
               <p className="text-white/50 mb-6">{error || t('lists.sharedListNotExist')}</p>
               <Link to="/">
-                <Button className="bg-purple-600 hover:bg-purple-700 text-white px-6 h-11 gap-2">
+                <Button className="bg-red-600 hover:bg-red-700 text-white px-6 h-11 gap-2">
                   <ArrowLeft className="w-4 h-4" />
                   {t('common.backToHome')}
                 </Button>
@@ -452,7 +451,7 @@ const SharedListPage: React.FC = () => {
 
   return (
     <>
-    <SquareBackground squareSize={48} borderColor="rgba(168, 85, 247, 0.12)" className="min-h-screen bg-black text-white">
+    <SquareBackground squareSize={48} borderColor="rgba(255, 255, 255, 0.12)" className="min-h-screen bg-black text-white">
       <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10">
         {/* Back Button */}
         <Link to="/" className="inline-flex items-center text-white/50 hover:text-white transition-colors mb-8 group/icon">
@@ -475,7 +474,7 @@ const SharedListPage: React.FC = () => {
               className="flex items-center justify-center gap-3 mb-6"
             >
               <div className="relative">
-                <div className="w-12 h-12 rounded-full overflow-hidden ring-2 ring-purple-500/40 ring-offset-2 ring-offset-black">
+                <div className="w-12 h-12 rounded-full overflow-hidden ring-2 ring-white/20 ring-offset-2 ring-offset-black">
                   <img
                     src={listData.avatar}
                     alt={listData.username}
@@ -485,7 +484,7 @@ const SharedListPage: React.FC = () => {
                     }}
                   />
                 </div>
-                <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-purple-600 rounded-full flex items-center justify-center ring-2 ring-black">
+                <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-red-600 rounded-full flex items-center justify-center ring-2 ring-black">
                   <Share2 className="w-3 h-3 text-white" />
                 </div>
               </div>
@@ -501,7 +500,7 @@ const SharedListPage: React.FC = () => {
             </motion.div>
 
             <h1 className="text-3xl md:text-5xl font-black tracking-tight mb-4 pb-2">
-              <ShinyText text={listData.listName} speed={3} color="#ffffff" shineColor="#a855f7" className="block py-2 leading-tight" />
+              <ShinyText text={listData.listName} speed={3} color="#ffffff" shineColor="#ef4444" className="block py-2 leading-tight" />
             </h1>
 
             <BlurText
@@ -519,9 +518,9 @@ const SharedListPage: React.FC = () => {
             className="flex items-center justify-center gap-4 flex-wrap mt-4"
           >
             {stats.movies > 0 && (
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-blue-500/30 bg-blue-500/10">
-                <Film className="w-4 h-4 text-blue-400" />
-                <span className="text-blue-300 text-sm font-medium">{t('lists.movieCount', { count: stats.movies })}</span>
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/10">
+                <Film className="w-4 h-4 text-red-400" />
+                <span className="text-white/80 text-sm font-medium">{t('lists.movieCount', { count: stats.movies })}</span>
               </div>
             )}
             {stats.tv > 0 && (
@@ -531,9 +530,9 @@ const SharedListPage: React.FC = () => {
               </div>
             )}
             {stats.collections > 0 && (
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-purple-500/30 bg-purple-500/10">
-                <Library className="w-4 h-4 text-purple-400" />
-                <span className="text-purple-300 text-sm font-medium">{t('lists.collectionCount', { count: stats.collections })}</span>
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/10">
+                <Library className="w-4 h-4 text-red-400" />
+                <span className="text-white/80 text-sm font-medium">{t('lists.collectionCount', { count: stats.collections })}</span>
               </div>
             )}
           </motion.div>
@@ -557,7 +556,7 @@ const SharedListPage: React.FC = () => {
             )}
             <button
               onClick={handleCopyLink}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-purple-500/40 hover:bg-purple-500/10 transition-all text-sm text-white/60 hover:text-white group/icon"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-white/30 hover:bg-white/15 transition-all text-sm text-white/60 hover:text-white group/icon"
             >
               <Copy className="w-4 h-4 text-white opacity-60 group-hover/icon:opacity-100 transition-[color,opacity]" />
               <span>{t('common.copyLink')}</span>
@@ -594,18 +593,18 @@ const SharedListPage: React.FC = () => {
           {loadingEnrich && enrichedItems.length === 0 ? (
             <div className="flex items-center justify-center py-16">
               <div className="flex flex-col items-center gap-3">
-                <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-purple-500"></div>
+                <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-red-600"></div>
                 <p className="text-white/40 text-sm">{t('common.loadingDetails')}</p>
               </div>
             </div>
           ) : displayItems.length === 0 ? (
             <motion.div variants={itemVariants}>
               <AnimatedBorderCard
-                highlightColor="168 85 247"
+                highlightColor="220 38 38"
                 backgroundColor="12 12 12"
                 className="p-12 text-center"
               >
-                <List className="w-14 h-14 text-purple-500 opacity-30 mx-auto mb-4" />
+                <List className="w-14 h-14 text-red-500 opacity-30 mx-auto mb-4" />
                 <h3 className="text-xl font-bold text-white mb-2">{t('lists.emptyList')}</h3>
                 <p className="text-white/40">{t('lists.emptyListDesc')}</p>
               </AnimatedBorderCard>
@@ -625,7 +624,7 @@ const SharedListPage: React.FC = () => {
                     className="relative group"
                   >
                     <Link to={getItemLink(item)}>
-                      <div className="relative rounded-xl overflow-hidden bg-white/5 border border-white/10 group-hover:border-purple-500/30 transition-colors shadow-lg group-hover:shadow-purple-500/10">
+                      <div className="relative rounded-xl overflow-hidden bg-white/5 border border-white/10 group-hover:border-white/30 transition-colors shadow-lg group-hover:shadow-black/20">
                         {canWatchlistMedia && (
                           <FavoriteStarIconButton
                             active={isWatchlistMedia}
@@ -665,7 +664,7 @@ const SharedListPage: React.FC = () => {
                                 </div>
                               )}
                               {(item as any).genres && (item as any).genres.length > 0 && (
-                                <p className="text-purple-300/70 text-[10px] mt-1 line-clamp-1">
+                                <p className="text-white/80 text-[10px] mt-1 line-clamp-1">
                                   {(item as any).genres.slice(0, 2).join(' · ')}
                                 </p>
                               )}
@@ -689,7 +688,7 @@ const SharedListPage: React.FC = () => {
 
                         {/* Lien externe icon au hover */}
                         <div className="absolute bottom-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <div className="p-1.5 rounded-full bg-purple-600/80 backdrop-blur-sm">
+                          <div className="p-1.5 rounded-full bg-red-600 backdrop-blur-sm">
                             <ExternalLink className="w-3 h-3 text-white" />
                           </div>
                         </div>
@@ -711,18 +710,18 @@ const SharedListPage: React.FC = () => {
           className="max-w-2xl mx-auto text-center pb-12"
         >
           <AnimatedBorderCard
-            highlightColor="168 85 247"
+            highlightColor="220 38 38"
             backgroundColor="10 10 10"
             className="p-8 backdrop-blur-sm"
           >
-            <Share2 className="w-10 h-10 text-purple-500 mx-auto mb-4" />
+            <Share2 className="w-10 h-10 text-red-500 mx-auto mb-4" />
             <h3 className="text-xl font-bold text-white mb-2">{t('lists.wantToCreateList')}</h3>
             <p className="text-white/50 text-sm mb-6 max-w-md mx-auto">
               {t('lists.createAccountPrompt')}
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               <Link to="/profile?tab=custom-lists">
-                <Button className="bg-purple-600 hover:bg-purple-700 text-white px-6 h-11 gap-2">
+                <Button className="bg-red-600 hover:bg-red-700 text-white px-6 h-11 gap-2">
                   <List className="w-4 h-4" />
                   {t('lists.createMyList')}
                 </Button>
@@ -739,84 +738,17 @@ const SharedListPage: React.FC = () => {
       </div>
     </SquareBackground>
 
-    {/* Modal de signalement */}
-    {createPortal(
-      <AnimatePresence mode="wait">
-        {reportModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-[100000]"
-            onClick={(e) => { if (e.target === e.currentTarget) { setReportModal(false); setReportReason(''); setReportDetails(''); } }}
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 10 }}
-              transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
-              className="bg-gray-900 rounded-2xl p-6 max-w-md w-full border border-gray-700/50 shadow-2xl"
-            >
-              <div className="flex items-center gap-3 mb-5">
-                <div className="w-10 h-10 rounded-full bg-orange-500/10 flex items-center justify-center">
-                  <Flag className="w-5 h-5 text-orange-500" />
-                </div>
-                <h3 className="text-lg font-bold text-white">
-                  {t('comments.reportTitle', 'Signaler cette liste')}
-                </h3>
-              </div>
-
-              <div className="space-y-3 mb-5">
-                {REPORT_REASONS.map((r) => (
-                  <button
-                    key={r.value}
-                    onClick={() => setReportReason(r.value)}
-                    className={`w-full text-left px-4 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                      reportReason === r.value
-                        ? 'bg-orange-600/20 text-orange-400 border border-orange-500/50'
-                        : 'bg-gray-800 text-gray-300 border border-gray-700/50 hover:bg-gray-700'
-                    }`}
-                  >
-                    {r.label}
-                  </button>
-                ))}
-              </div>
-
-              <textarea
-                value={reportDetails}
-                onChange={(e) => setReportDetails(e.target.value.slice(0, 500))}
-                placeholder={t('comments.reportDetailsPlaceholder', 'Détails supplémentaires (optionnel)...')}
-                className="w-full bg-gray-800 text-white text-sm rounded-xl px-4 py-3 border border-gray-700/50 focus:border-orange-500/50 focus:outline-none resize-none mb-5"
-                rows={3}
-              />
-
-              <div className="flex gap-3">
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => { setReportModal(false); setReportReason(''); setReportDetails(''); }}
-                  className="flex-1 px-4 py-2.5 bg-gray-800 hover:bg-gray-700 text-white rounded-xl font-medium transition-colors text-sm"
-                >
-                  {t('common.cancel')}
-                </motion.button>
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={handleReport}
-                  disabled={!reportReason || reportSubmitting}
-                  className="flex-1 px-4 py-2.5 bg-orange-600 hover:bg-orange-500 disabled:bg-gray-700 disabled:text-gray-500 text-white rounded-xl font-medium transition-colors text-sm flex items-center justify-center gap-2"
-                >
-                  <Flag className="w-4 h-4" />
-                  {reportSubmitting ? t('common.loading') : t('comments.reportSubmit', 'Signaler')}
-                </motion.button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>,
-      getOverlayPortalRoot()
-    )}
+    <ReportDialog
+      isOpen={reportModal}
+      onClose={() => { setReportModal(false); setReportReason(''); setReportDetails(''); }}
+      reasons={REPORT_REASONS}
+      reason={reportReason}
+      onReasonChange={setReportReason}
+      details={reportDetails}
+      onDetailsChange={setReportDetails}
+      submitting={reportSubmitting}
+      onSubmit={handleReport}
+    />
     </>
   );
 };

@@ -170,7 +170,7 @@ const MonthGrid: React.FC<MonthGridProps> = ({ month, locale, maxDate, shown, pe
                 onFocus={() => onHover(day)}
                 className={cn(
                   'relative z-[1] flex h-9 w-9 items-center justify-center rounded-full text-sm tabular-nums transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
                   disabled
                     ? 'cursor-default text-white/20'
                     : isEdge
@@ -308,7 +308,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
 
   const navButtonClass = cn(
     'inline-flex h-8 w-8 items-center justify-center rounded-full text-white/60 transition-colors',
-    'hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70',
+    'hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
     'disabled:pointer-events-none disabled:opacity-25'
   );
 
@@ -369,7 +369,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
               onClick={() => choosePreset(preset)}
               className={cn(
                 'self-start rounded-full px-3 py-1.5 text-sm transition-colors',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
                 active ? 'bg-amber-300 font-medium text-neutral-950' : 'bg-white/[0.08] text-white/80 hover:bg-white/[0.14] hover:text-white'
               )}
             >
@@ -417,7 +417,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
         className={cn(
           'flex h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 text-left text-sm text-white',
           'transition-colors hover:border-white/20 hover:bg-white/10',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/60',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
           open && 'border-white/25 bg-white/10',
           className
         )}

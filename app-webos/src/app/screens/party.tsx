@@ -1,0 +1,264 @@
+import { ComponentChildren } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import { SyncMode } from '../../../../src/utils/watchparty';
+import { account, cachedProfiles } from '../lib/account';
+import { limit } from '../lib/age';
+import { focus, focusDefault } from '../lib/focus';
+import { t } from '../lib/i18n';
+import * as nav from '../lib/nav';
+import { EMOJIS, join, Party, publicRooms, Room, roomOf, Ticket } from '../lib/party';
+import { codeIn, gapText, requestOf } from '../lib/partyRules';
+import { HttpError, siteNow } from '../lib/service';
+import { get, set } from '../lib/store';
+import { useSides } from '../player/panels';
+import { Brackets, Button, F, Field, Icon, Message, Spinner, useLoad } from '../ui/parts';
+import { qr } from './account';
+
+/** Place prise dans un salon, à occuper dans le lecteur. */
+export interface Seat {
+  ticket: Ticket;
+  room: Room;
+}
+const NAME = 'tv_party_name';
+/** Nom proposé dans un salon : le dernier choisi, sinon celui du profil. */
+export function partyName(): string {
+  const mine = account();
+  const profile = mine && cachedProfiles().filter((p) => p.id === mine.profileId)[0];
+  return get(NAME) || (profile ? profile.name : '');
+}
+export const rememberName = (name: string) => set(NAME, name);
+export function problem(e: any): string {
+  const known = e instanceof HttpError && [400, 404, 429, 503].indexOf(e.status) >= 0;
+  return t(known ? `party_error_${e.status}` : 'party_error');
+}
+const names = (list: string[]) => (list.length < 2 ? list.join('') : t('party_and', list.slice(0, -1).join(', '), list[list.length - 1]));
+
+/** « WatchParty » : entrer dans un salon par son code, ou dans un salon public. */
+export function PartiesScreen() {
+  return limit() ? <Message title={t('live_blocked_title')} body={t('party_blocked')} /> : <Rooms />;
+}
+function Rooms() {
+  const [code, setCode] = useState('');
+  const [name, setName] = useState(partyName());
+  const [joining, setJoining] = useState('');
+  const [wrong, setWrong] = useState('');
+  const { value: rooms, error, retry } = useLoad(publicRooms, []);
+  const enter = async (wanted: string | null) => {
+    if (joining) return;
+    if (!wanted) return setWrong(t('party_bad_code'));
+    if (!name.trim()) return setWrong(t('party_no_name'));
+    setWrong('');
+    setJoining(wanted);
+    try {
+      const ticket = await join(wanted, name.trim());
+      const room = await roomOf(ticket);
+      const target = requestOf(room.media);
+      if (!target) setWrong(t('party_error_title'));
+      else {
+        rememberName(name.trim());
+        nav.open('player', { target: { ...target, title: room.media.title, backdrop: null }, seat: { ticket, room } });
+      }
+    } catch (e) {
+      setWrong(problem(e));
+    }
+    setJoining('');
+  };
+  return (
+    <div class="party" data-sy>
+      <h1 class="tt">{t('nav_party')}</h1>
+      <p class="body">{t('party_intro')}</p>
+      <div class="ent" data-row>
+        <Field auto value={code} hint={t('party_code')} onInput={setCode} />
+        <Field value={name} hint={t('party_name')} max={32} onInput={setName} />
+        <Button label={t('party_join')} onOk={() => enter(codeIn(code))} />
+      </div>
+      {wrong && <p class="body red">{wrong}</p>}
+      <h2>{t('party_public')}</h2>
+      {!rooms && !error && <Spinner />}
+      {error && <Button label={t('party_unreachable')} onOk={retry} />}
+      {rooms && !rooms.length && <p class="body">{t('party_none')}</p>}
+      <div class="grid">
+        {(rooms || []).map((r) => (
+          <F key={r.code} class={joining === r.code ? 'card prm lost' : 'card prm'} onOk={() => enter(r.code)}>
+            <div class="fw">
+              <div class="im">
+                <div class="nmb clamp">{r.title}</div>
+                <div class="mt">
+                  <Icon name="people" />
+                  <span>{r.participantCount >= r.maxParticipants ? t('party_full') : t('party_seats', r.participantCount, r.maxParticipants)}</span>
+                  {!!r.seasonNumber && !!r.episodeNumber && <span>{t('party_episode', r.seasonNumber, r.episodeNumber)}</span>}
+                </div>
+              </div>
+              <Brackets />
+            </div>
+          </F>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Salon par-dessus la vidéo : invitation, réactions, derniers messages. Rien n'y prend le focus. */
+export const PartyNotices = ({ party: r, low, invited }: { party: Party; low: boolean; invited: boolean }) => (
+  <div>
+    <div class={low ? 'pn low' : 'pn'}>
+      {r.status === 'reconnecting' && <div>{t('party_lost')}</div>}
+      {r.awaiting && <div>{t('party_awaiting')}</div>}
+      {r.gap !== null && <div>{t(r.gap > 0 ? 'party_behind' : 'party_ahead', gapText(r.gap))}</div>}
+      {r.waitingFor.length > 0 && <div>{t('party_waiting', names(r.waitingFor.map((w) => w.nickname)))}</div>}
+      {r.reaction && (
+        <div>
+          <span class="em">{r.reaction.emoji}</span>
+          {r.reaction.nickname}
+        </div>
+      )}
+      {r.isHost && r.requests.length > 0 && <div>{t('party_wants', r.requests[0].nickname)}</div>}
+      {r.recent.map((m) => (
+        <div key={m.id} class={m.type === 'system' ? 'sys' : ''}>
+          {m.type !== 'system' && <b>{m.senderNickname}</b>}
+          {m.text}
+        </div>
+      ))}
+    </div>
+    {invited && (
+      <div class="inv">
+        <div class="pt">{t('party_together')}</div>
+        <div class="qr" dangerouslySetInnerHTML={{ __html: qr(`https://${siteNow() || 'movix.online'}/watchparty/join/${r.ticket.roomCode}`) }} />
+        <div class="cd">{r.ticket.roomCode}</div>
+        <p class="mt">{t('party_scan')}</p>
+      </div>
+    )}
+  </div>
+);
+
+// Pièces du menu, hors du menu : le lecteur se redessine sans cesse, et le focus se perdrait.
+interface RowProps {
+  label: string;
+  note?: string;
+  icon?: string;
+  on?: boolean;
+  bad?: boolean;
+  onOk?: () => void;
+}
+const Row = ({ label, note, icon, on, bad, onOk }: RowProps) => (
+  <F class={`opt ${on ? 'on' : ''} ${bad ? 'bad' : ''} ${icon ? 'ico' : ''}`} onOk={onOk}>
+    <div class="l1">
+      {icon && <Icon name={icon} />}
+      <span class="nmb cut">{label}</span>
+      {on && <Icon name="check" />}
+    </div>
+    {note && (
+      <div class="l2">
+        <small class="cut">{note}</small>
+      </div>
+    )}
+  </F>
+);
+const Switch = ({ label, on, onOk }: RowProps) => (
+  <F class="opt" onOk={onOk}>
+    <div class="l1">
+      <span class="nmb cut">{label}</span>
+      <span class={on ? 'sw2 on' : 'sw2'} />
+    </div>
+  </F>
+);
+const More = ({ name, icon, label, page, open }: { name: string; icon: string; label: string; page: string; open: (page: string) => void }) => (
+  <F class={page === `party/${name}` ? 'orow on' : 'orow'} data-page={name} onOk={() => open(`party/${name}`)}>
+    <Icon name={icon} />
+    <span class="nmb">{label}</span>
+    <span class="v" />
+    <Icon name="chevron" />
+  </F>
+);
+const Group = ({ children }: { children?: ComponentChildren }) => <div class="grp">{children}</div>;
+
+const MODES: SyncMode[] = ['pro', 'lossless', 'classic'];
+const TITLES: { [page: string]: string } = { react: 'party_react', write: 'party_write', settings: 'party_settings' };
+
+interface PanelProps {
+  party: Party | null;
+  page: string;
+  open: (page: string | null) => void;
+  invited: boolean;
+  invite: (on: boolean) => void;
+  create: (mode: SyncMode) => void;
+  leave: () => void;
+}
+/** « Regarder ensemble » : ouvrir un salon, puis inviter, réagir, écrire, et pour l'hôte le régler. */
+export function PartyPanel({ party: r, page, open, invited, invite, create, leave }: PanelProps) {
+  const [draft, setDraft] = useState('');
+  const asked = page.split('/')[1];
+  // L'hôte peut fermer le chat, ou le salon disparaître, pendant que son détail est ouvert.
+  const sub = r && (asked === 'settings' ? r.isHost : asked === 'write' ? r.canChat : asked === 'react') ? asked : '';
+  const rowOf = (name: string) => main.current && main.current.querySelector<HTMLElement>(`[data-page="${name}"]`);
+  const { main, side } = useSides(sub ? page : 'party', open, () => rowOf(sub));
+  const from = useState({ name: '' })[0];
+  useEffect(() => {
+    if (sub) focusDefault(side.current!);
+    else focus(rowOf(from.name)) || focusDefault(main.current!);
+    from.name = sub;
+  }, [sub]);
+  const send = () => {
+    if (!draft.trim()) return;
+    r!.say(draft);
+    setDraft('');
+    open('party');
+  };
+  const { controlMode, isPublic, chatEnabled, syncMode } = r ? r.room : ({} as Partial<Room>);
+  return (
+    <div data-layer>
+      <div class="pv" />
+      {r && sub && (
+        <div class="side s" data-col ref={side} key={sub}>
+          <div class="pt">{t(TITLES[sub])}</div>
+          <div class="list" data-sy>
+            {sub === 'react' &&
+              EMOJIS.map((e) => (
+                <F key={e} class="opt" onOk={() => r.react(e)}>
+                  <div class="emo">{e}</div>
+                </F>
+              ))}
+            {sub === 'write' && <Field auto value={draft} hint={t('party_message')} max={500} onInput={setDraft} />}
+            {sub === 'write' && <Button label={t('party_send')} onOk={send} />}
+            {sub === 'settings' && (
+              <div>
+                <Group>{t('party_mode')}</Group>
+                {MODES.map((m) => (
+                  <Row key={m} label={t(`party_mode_${m}`)} note={t(`party_mode_${m}_hint`)} on={m === syncMode} onOk={() => r.setMode(m)} />
+                ))}
+                <Group />
+                <Switch label={t('party_shared')} on={controlMode === 'democratic'} onOk={() => r.shareControl(controlMode !== 'democratic')} />
+                <Switch label={t('party_visible')} on={isPublic} onOk={() => r.setPublic(!isPublic)} />
+                <Switch label={t('party_chat')} on={chatEnabled} onOk={() => r.setChat(!chatEnabled)} />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      <div class="side m" data-col data-sy ref={main}>
+        <div class="pt">{t('party_together')}</div>
+        {!r && MODES.slice(0, 2).map((m) => <Row key={m} label={t('party_open_mode', t(`party_mode_${m}`))} note={t(`party_mode_${m}_hint`)} onOk={() => create(m)} />)}
+        {r && (
+          <div>
+            <Row icon="qr" label={t('party_invite')} note={t('party_room', r.ticket.roomCode)} on={invited} onOk={() => invite(!invited)} />
+            {r.isHost &&
+              r.requests.map((q) => (
+                <div key={q.participantId}>
+                  <Group>{t('party_wants', q.nickname)}</Group>
+                  <Row label={t('party_accept')} onOk={() => r.answer(q.participantId, true)} />
+                  <Row label={t('party_decline')} onOk={() => r.answer(q.participantId, false)} />
+                </div>
+              ))}
+            {r.isHost && r.requests.length > 0 && <Group />}
+            <More name="react" icon="smile" label={t('party_react')} page={page} open={open} />
+            {r.canChat && <More name="write" icon="bubble" label={t('party_write')} page={page} open={open} />}
+            {r.isHost && <More name="settings" icon="sliders" label={t('party_settings')} page={page} open={open} />}
+            {!r.canControl && <Row icon="hand" label={t(r.asked ? 'party_asked' : 'party_ask')} onOk={() => r.asked || r.askControl()} />}
+            <Group>{names(r.members.map((m) => m.nickname))}</Group>
+            <Row icon="exit" bad label={t('party_leave')} onOk={leave} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

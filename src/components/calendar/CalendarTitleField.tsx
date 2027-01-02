@@ -164,7 +164,7 @@ const CalendarTitleField: React.FC<CalendarTitleFieldProps> = ({
           onFocus={() => { if (results.length > 0 && !linked) setOpen(true); }}
           placeholder={t('calendar.fieldTitlePlaceholder')}
           autoComplete="off"
-          className={`flex h-10 w-full rounded-lg border bg-white/5 px-3 pr-10 text-sm text-white placeholder:text-white/40 transition-all duration-200 hover:bg-white/[0.07] focus:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/50 ${
+          className={`flex h-10 w-full rounded-lg border bg-white/5 px-3 pr-10 text-sm text-white placeholder:text-white/40 transition-all duration-200 hover:bg-white/[0.07] focus:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
             invalid ? 'border-red-500/60' : 'border-white/10'
           }`}
         />

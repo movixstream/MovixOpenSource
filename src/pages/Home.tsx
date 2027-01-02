@@ -17,7 +17,7 @@ import { SITE_URL } from '../config/runtime';
 import { getTmdbLanguage } from '../i18n';
 import { encodeId } from '../utils/idEncoder';
 import { getPersonalizedRecommendations, isRecommendationsEnabled, PersonalizedRecommendations } from '../services/recommendationService';
-import { fetchContinueWatching, hideAllContinueWatching, hideContinueWatching, toHomeItem, type HomeContinueItem } from '../services/historyService';
+import { fetchContinueWatching, hideAllContinueWatching, hideContinueWatching, lastContinueRow, mergeRecentLocal, toHomeItem, type HomeContinueItem } from '../services/historyService';
 import CarouselTitle from '../components/CarouselTitle';
 import ConfirmDialog from '../components/ui/confirm-dialog';
 import ContentRowSkeleton from '../components/skeletons/ContentRowSkeleton';
@@ -240,70 +240,6 @@ const homeStyles = `
   z-index: 1;
 }
 
-.section-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  position: relative;
-  background: linear-gradient(90deg, #ffffff, #e2e2e2);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  text-shadow: 0px 2px 4px rgba(0, 0, 0, 0.3);
-  letter-spacing: 0.5px;
-  padding-bottom: 0.5rem;
-  text-transform: uppercase;
-  display: inline-block;
-  animation: homeFadeInTitle 0.8s ease-out forwards;
-  /* Ciblé plutôt que \`all\` : le dégradé de fond n'a rien à faire dans une
-     transition — il est découpé sur le texte et son interpolation coûte un
-     repaint à chaque frame. */
-  transition: transform 0.3s ease, text-shadow 0.3s ease;
-}
-
-.section-title:hover {
-  background: linear-gradient(90deg, #ff3333, #ff9999);
-  -webkit-background-clip: text;
-  background-clip: text;
-  transform: translateY(-2px);
-  text-shadow: 0px 4px 8px rgba(255, 51, 51, 0.4);
-}
-
-.section-title::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 40px;
-  height: 3px;
-  background: linear-gradient(90deg, #f11 0%, #f66 100%);
-  border-radius: 3px;
-  transform-origin: left;
-  /* \`backwards\` et non \`forwards\`. Une valeur figée par une animation
-     l'emporte sur toute règle normale, survol compris : le trait restait
-     bloqué à 40px une fois l'animation finie, mais s'étirait si on passait la
-     souris pendant le délai de 0.3s. D'où un comportement qui dépendait du
-     moment. \`backwards\` ne tient que l'état de départ pendant le délai,
-     puis rend la main aux règles CSS.                                      */
-  animation: homeExpandWidth 0.6s ease-out 0.3s backwards;
-  transition: width 0.3s ease, background 0.3s ease;
-}
-
-.section-title:hover::after {
-  /* Le trait court jusqu'au bout du titre, comme sur les pages Films,
-     Séries et Animes. */
-  width: 100%;
-  background: linear-gradient(90deg, #ff3333, #ff9999);
-}
-
-@keyframes homeFadeInTitle {
-  0% { opacity: 0; transform: translateY(10px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes homeExpandWidth {
-  0% { width: 0; }
-  100% { width: 40px; }
-}
 `;
 
 
@@ -353,11 +289,6 @@ interface Category {
   title: string;
   items: Media[];
 }
-
-
-
-
-
 
 interface ContinueWatching {
   id: number;
@@ -475,10 +406,6 @@ const Home: React.FC = () => {
       window.removeEventListener('storage', handleStorageChange);
     };
   }, []);
-
-
-
-
 
   const fetchRecommendations = async (watchHistory: ContinueWatching[]) => {
     if (!isRecommendationsEnabled()) {
@@ -885,15 +812,18 @@ const Home: React.FC = () => {
   useEffect(() => {
     let cancelled = false;
 
-    // Rangée lue sur le serveur ; null (invité, import pas fini, API
-    // injoignable ou pas encore déployée) → ancienne logique localStorage.
+    // Rangée lue sur le serveur, ou la dernière reçue s'il ne répond pas ;
+    // null (invité, import pas fini, jamais reçue) → logique localStorage.
     const loadServerContinueWatching = async (): Promise<ContinueWatching[] | null> => {
       const serverItems = await fetchContinueWatching(tmdbLanguage);
-      if (!serverItems) return null;
-      return serverItems
-        .map(toHomeItem)
-        .filter((item): item is HomeContinueItem => item !== null)
-        .filter((item) => item.poster_path.trim() !== '');
+      const lastRow = serverItems ? null : lastContinueRow(tmdbLanguage);
+      const items = (serverItems ?? lastRow?.items)
+        ?.map(toHomeItem)
+        .filter((item): item is HomeContinueItem => item !== null);
+      if (!items) return null;
+      return lastRow
+        ? mergeRecentLocal<ContinueWatching>(items, lastRow.askedAt, await loadLocalContinueWatching())
+        : items;
     };
 
     const loadLocalContinueWatching = async (): Promise<ContinueWatching[]> => {
@@ -997,10 +927,8 @@ const Home: React.FC = () => {
             })
           );
 
-          // Filter out failed items and items without poster_path
-          return enrichedItems
-            .filter((item): item is ContinueWatching => item !== null)
-            .filter((item) => item.poster_path && typeof item.poster_path === 'string' && item.poster_path.trim() !== '');
+          // Sans affiche, la carte prend l'image de remplacement.
+          return enrichedItems.filter((item): item is ContinueWatching => item !== null);
         }
         return [];
       } catch (error) {
@@ -1051,8 +979,6 @@ const Home: React.FC = () => {
   // NOTE perf : l'ancien setInterval de rotation du hero a été supprimé — il pilotait un state
   // (currentHeroIndex) utilisé nulle part et re-rendait tout Home toutes les 6s.
   // HeroSlider gère déjà son propre autoplay en interne.
-
-
 
   // Organize content by genres
   const organizeContentByCategories = (items: Media[]) => {
@@ -1225,7 +1151,7 @@ const Home: React.FC = () => {
 
   // Memoized carousel titles — must be before any early return (Rules of Hooks)
   const yourHistoryTitle = useMemo(
-    () => <CarouselTitle icon={History} iconClass="text-blue-500" label={t('home.yourHistory')} />,
+    () => <CarouselTitle icon={History} iconClass="text-red-500" label={t('home.yourHistory')} />,
     [t]
   );
 
@@ -1241,7 +1167,7 @@ const Home: React.FC = () => {
 
   const becauseYouWatchedTitles = useMemo(
     () => (personalizedReco?.becauseYouWatched || []).map((group) =>
-      <CarouselTitle icon={Sparkles} iconClass="text-purple-500" label={t('home.becauseYouWatched', { title: group.title })} />
+      <CarouselTitle icon={Sparkles} iconClass="text-red-500" label={t('home.becauseYouWatched', { title: group.title })} />
     ),
     [personalizedReco?.becauseYouWatched, t]
   );

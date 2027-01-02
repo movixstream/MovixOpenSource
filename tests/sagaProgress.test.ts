@@ -42,26 +42,30 @@ function localOf(ids: number[], storage: Record<string, string> = {}) {
   return saga.readSagaLocal(ids, (key) => (key in storage ? storage[key] : null));
 }
 
+// Prochain film à voir quand toute la saga est sortie.
+const next = (ids: readonly number[], result: ReturnType<Saga['computeSagaProgress']>) =>
+  saga.nextSagaFilm(ids.map((id) => ({ id, release_date: '2000-01-01' })), result.films, '2026-01-01');
+
 const WATCHED = { status: 'watched', ratio: null };
 const NOT_STARTED = { status: 'not_started', ratio: null };
 
 const SAGA = [11, 1891, 1892, 1893, 1894, 1895, 140607, 181808];
 
-test('local seul : coché « Vu », fini dans le lecteur, en cours avec son avancement ; 2 films vus sur 8', () => {
+test('local seul : coché « Vu », fini sans la marque (pas compté), en cours avec son avancement ; 1 film vu sur 8', () => {
   const local = localOf(SAGA, {
     watched_movie: marked(11, 999),
-    progress_1891: progress(7000, 7200), // 97 % : fini dans le lecteur
+    progress_1891: progress(7000, 7200), // 97 % : fini dans le lecteur, sans la marque « Vu »
     progress_1892: progress(1800, 7200), // 25 % : en cours
     progress_1893: progress(20, 7200), // moins de 30 s : pas commencé
   });
   const result = saga.computeSagaProgress(SAGA, local, null, false);
 
-  assert.equal(result.watchedCount, 2);
+  assert.equal(result.watchedCount, 1);
   assert.equal(result.total, 8);
-  assert.equal(result.nextId, 1892);
+  assert.equal(next(SAGA, result), 1891);
   assert.equal(result.loading, false);
   assert.deepEqual(result.films.get(11), WATCHED);
-  assert.deepEqual(result.films.get(1891), WATCHED);
+  assert.deepEqual(result.films.get(1891), NOT_STARTED);
   assert.deepEqual(result.films.get(1892), { status: 'in_progress', ratio: 0.25 });
   assert.deepEqual(result.films.get(1893), NOT_STARTED);
   assert.deepEqual(result.films.get(181808), NOT_STARTED);
@@ -89,7 +93,7 @@ test('serveur seul : lecture finie ou coché ailleurs, vu dans un lecteur web, e
   // Film inconnu du serveur (absent de la réponse) : pas commencé.
   assert.deepEqual(result.films.get(140607), NOT_STARTED);
   assert.equal(result.watchedCount, 3);
-  assert.equal(result.nextId, 1893);
+  assert.equal(next(SAGA, result), 1893);
 });
 
 test('vu dans un lecteur web : « Vu », comme les autres', () => {
@@ -126,7 +130,7 @@ test('en cours : seuils de la fiche film (plus de 30 s, moins de 95 %), ratio bo
   assert.deepEqual(local(30, 7200), NOT_STARTED);
   assert.deepEqual(local(31, 6200), { status: 'in_progress', ratio: 0.005 });
   assert.deepEqual(local(6800, 7200).status, 'in_progress');
-  assert.deepEqual(local(6840, 7200), WATCHED); // 95 %
+  assert.deepEqual(local(6840, 7200), NOT_STARTED); // 95 % : fini, mais pas marqué « Vu »
   // Durée inconnue : ni fini ni en cours.
   assert.deepEqual(local(600, 0), NOT_STARTED);
   // Position lue en texte ou valeur d'une autre forme : pas une reprise.
@@ -137,30 +141,42 @@ test('en cours : seuils de la fiche film (plus de 30 s, moins de 95 %), ratio bo
   assert.deepEqual(saga.sagaFilmProgress(undefined, server(11, { status: 'finished' })), WATCHED);
 });
 
-test('nextId : premier film pas vu, dans l’ordre reçu ; null si tout est vu', () => {
+test('nextSagaFilm : premier film pas vu, dans l’ordre reçu ; null si tout est vu', () => {
   const order = [3, 1, 2];
   const local = localOf(order, { watched_movie: marked(3) });
   const remote = titles(server(1, { status: 'finished', estimated: true }), server(2, { status: 'in_progress', position: 600, duration: 7200 }));
-  assert.equal(saga.computeSagaProgress(order, local, remote, false).nextId, 2);
-  assert.equal(saga.computeSagaProgress(order, local, null, false).nextId, 1);
-  assert.equal(saga.computeSagaProgress([2, 1, 3], localOf([2, 1, 3], { watched_movie: marked(3) }), remote, false).nextId, 2);
+  assert.equal(next(order, saga.computeSagaProgress(order, local, remote, false)), 2);
+  assert.equal(next(order, saga.computeSagaProgress(order, local, null, false)), 1);
+  assert.equal(next([2, 1, 3], saga.computeSagaProgress([2, 1, 3], localOf([2, 1, 3], { watched_movie: marked(3) }), remote, false)), 2);
 
   const all = saga.computeSagaProgress(order, localOf(order, { watched_movie: marked(1, 2, 3) }), null, false);
-  assert.deepEqual([all.watchedCount, all.total, all.nextId], [3, 3, null]);
+  assert.deepEqual([all.watchedCount, all.total, next(order, all)], [3, 3, null]);
 });
+
+// Mêmes cas que les télés (`fixtures/explorer.json`).
+const { sagaProgress: cases } = JSON.parse(readFileSync(new URL('./fixtures/explorer.json', import.meta.url), 'utf8'));
+for (const c of cases) {
+  test(`cas partagé : ${c.name}`, () => {
+    const films: { id: number; release_date: string }[] = c.films.map((f: { id: number; date: string }) => ({ id: f.id, release_date: f.date }));
+    const ids = films.map((f) => f.id);
+    const result = saga.computeSagaProgress(ids, localOf(ids, c.values), null, false);
+    assert.deepEqual(ids.filter((id) => result.films.get(id)?.status === 'watched'), c.watched);
+    assert.equal(saga.nextSagaFilm(films, result.films, c.now.slice(0, 10)), c.next);
+  });
+}
 
 test('liste vide : rien de vu sur 0, pas de film suivant ; `loading` rendu tel quel', () => {
   const empty = saga.computeSagaProgress([], localOf([]), titles(server(11, { status: 'finished' })), false);
-  assert.deepEqual([empty.films.size, empty.watchedCount, empty.total, empty.nextId, empty.loading], [0, 0, 0, null, false]);
+  assert.deepEqual([empty.films.size, empty.watchedCount, empty.total, next([], empty), empty.loading], [0, 0, 0, null, false]);
   // Pendant le chargement du serveur : l'état local est déjà là.
   const loading = saga.computeSagaProgress([11, 12], localOf([11, 12], { watched_movie: marked(11) }), null, true);
-  assert.deepEqual([loading.watchedCount, loading.total, loading.nextId, loading.loading], [1, 2, 12, true]);
+  assert.deepEqual([loading.watchedCount, loading.total, next([11, 12], loading), loading.loading], [1, 2, 12, true]);
 });
 
 test('identifiants : doublons et valeurs invalides écartés, ordre gardé', () => {
   assert.deepEqual(saga.uniqueMovieIds([11, 12, 11, 0, -3, 1.5, Number.NaN, '13', null, 12, 14]), [11, 12, 14]);
   const result = saga.computeSagaProgress([11, 12, 11, 0], localOf([11, 12], { watched_movie: marked(11) }), null, false);
-  assert.deepEqual([result.watchedCount, result.total, result.nextId], [1, 2, 12]);
+  assert.deepEqual([result.watchedCount, result.total, next([11, 12], result)], [1, 2, 12]);
 });
 
 test('readSagaLocal : clés de la fiche film (`watched_movie`, `progress_<id>`), valeurs abîmées sans effet', () => {

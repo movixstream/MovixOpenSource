@@ -18,7 +18,7 @@ import {
 } from '@/services/commentsAiAdminService';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Select } from './ui/select';
 import { Switch } from './ui/switch';
 import { Textarea } from './ui/textarea';
 
@@ -267,16 +267,13 @@ const AdminCommentsAiSettings: React.FC = () => {
       <label htmlFor={`comments-ai-${key}-effort`} className="block text-sm font-medium text-white/80">
         {t('comments.aiAdmin.effort')}
       </label>
-      <Select value={draft[key].effort} onValueChange={(effort) => setProvider(key, { effort })}>
-        <SelectTrigger id={`comments-ai-${key}-effort`} className="mt-1.5 bg-black/30">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {efforts.map((effort) => (
-            <SelectItem key={effort} value={effort}>{t(`comments.aiAdmin.efforts.${effort}`, effort)}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <Select
+        value={draft[key].effort}
+        onChange={(effort) => setProvider(key, { effort })}
+        className="mt-1.5"
+        id={`comments-ai-${key}-effort`}
+        options={efforts.map((effort) => ({ value: effort, label: t(`comments.aiAdmin.efforts.${effort}`, effort) }))}
+      />
       <p className="mt-1 text-xs text-white/40">{t('comments.aiAdmin.effortHint')}</p>
     </div>
   );
@@ -358,16 +355,13 @@ const AdminCommentsAiSettings: React.FC = () => {
             <label htmlFor="comments-ai-claude-model" className="block text-sm font-medium text-white/80">
               {t('comments.aiAdmin.model')}
             </label>
-            <Select value={draft.claude.model} onValueChange={(model) => setProvider('claude', { model })}>
-              <SelectTrigger id="comments-ai-claude-model" className="mt-1.5 bg-black/30">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {claudeModels.map((model) => (
-                  <SelectItem key={model.id} value={model.id}>{model.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Select
+              value={draft.claude.model}
+              onChange={(model) => setProvider('claude', { model })}
+              className="mt-1.5"
+              id="comments-ai-claude-model"
+              options={claudeModels.map((model) => ({ value: model.id, label: model.label }))}
+            />
             <p className="mt-1 text-xs text-white/40">
               {claudeChoice && claudeChoice.perComment !== null
                 ? t('comments.aiAdmin.cost', { perComment: money(claudeChoice.perComment), firstOfHour: money(claudeChoice.firstOfHour) })
@@ -434,16 +428,17 @@ const AdminCommentsAiSettings: React.FC = () => {
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div>
             <label htmlFor="comments-ai-test-type" className="block text-xs text-white/60">{t('comments.aiAdmin.testWork')}</label>
-            <Select value={testMediaType} onValueChange={(value) => setTestMediaType(value as 'none' | 'movie' | 'tv')}>
-              <SelectTrigger id="comments-ai-test-type" className="mt-1 w-[140px] bg-black/30">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">{t('comments.aiAdmin.testWorkNone')}</SelectItem>
-                <SelectItem value="movie">{t('comments.aiAdmin.movie')}</SelectItem>
-                <SelectItem value="tv">{t('comments.aiAdmin.tv')}</SelectItem>
-              </SelectContent>
-            </Select>
+            <Select
+              value={testMediaType}
+              onChange={(value) => setTestMediaType(value as 'none' | 'movie' | 'tv')}
+              className="mt-1 w-[140px]"
+              id="comments-ai-test-type"
+              options={[
+                { value: 'none', label: t('comments.aiAdmin.testWorkNone') },
+                { value: 'movie', label: t('comments.aiAdmin.movie') },
+                { value: 'tv', label: t('comments.aiAdmin.tv') },
+              ]}
+            />
           </div>
           {testMediaType !== 'none' && (
             <div>

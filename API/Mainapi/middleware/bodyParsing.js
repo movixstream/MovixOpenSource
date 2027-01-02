@@ -3,7 +3,7 @@ const express = require('express');
 const { SYNC_LIMITS } = require('../utils/syncPolicy');
 
 const parsedSizes = new WeakMap();
-const DEFERRED_POST_PATH = /^\/api\/(?:sync|auth\/(?:bip39\/(?:create|login)|(?:discord|google)\/verify|links\/[^/]+|username))\/?$/i;
+const DEFERRED_POST_PATH = /^\/api\/(?:sync|auth\/(?:bip39\/(?:create|login)|(?:discord|google)\/verify|links\/[^/]+|parental\/reset|username))\/?$/i;
 
 function shouldDeferBodyParsing(req) {
   return req.method === 'POST' && DEFERRED_POST_PATH.test(req.path);

@@ -55,7 +55,7 @@ export function EstimateInfoDialog({ open, onOpenChange }: { open: boolean; onOp
           {t('profilePage.estimate.tip', 'Avec le lecteur Movix (HLS), l’avancement est exact.')}
         </p>
         <div className="flex justify-end">
-          <Button variant="light" onClick={() => onOpenChange(false)}>{t('profilePage.estimate.ok', 'Compris')}</Button>
+          <Button variant="default" onClick={() => onOpenChange(false)}>{t('profilePage.estimate.ok', 'Compris')}</Button>
         </div>
       </DialogContent>
     </Dialog>

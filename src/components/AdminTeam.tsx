@@ -20,7 +20,7 @@ import { Button } from './ui/button';
 import ConfirmDialog from './ui/confirm-dialog';
 import { Input } from './ui/input';
 import ReusableModal from './ui/reusable-modal';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Select } from './ui/select';
 import { copyText } from '../utils/clipboard';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -466,19 +466,15 @@ const RoleSelect: React.FC<RoleSelectProps> = ({ value, onChange, disabled }) =>
   return (
     <Select
       value={value}
-      onValueChange={(next) => {
+      onChange={(next) => {
         if (ROLE_OPTIONS.includes(next as TeamRole)) onChange(next as TeamRole);
       }}
-    >
-      <SelectTrigger className="w-[140px]" disabled={disabled} aria-label={t('adminTeamRoles.roleLabel', 'Rôle')}>
-        <SelectValue placeholder={labels[value]} />
-      </SelectTrigger>
-      <SelectContent>
-        {ROLE_OPTIONS.map((role) => (
-          <SelectItem key={role} value={role}>{labels[role]}</SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      className="w-[140px]"
+      disabled={disabled}
+      aria-label={t('adminTeamRoles.roleLabel', 'Rôle')}
+      placeholder={labels[value]}
+      options={ROLE_OPTIONS.map((role) => ({ value: role, label: labels[role] }))}
+    />
   );
 };
 

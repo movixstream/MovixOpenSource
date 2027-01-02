@@ -207,7 +207,7 @@ function StepVisual({ step, device, calm, release }: StepVisualProps) {
               event.preventDefault();
               scrollToSection('relier', calm);
             }}
-            className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-zinc-950 transition-transform hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.98]"
+            className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-zinc-950 transition-transform hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.98]"
           >
             {t('tvApp.install.steps.open.cta')}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -261,7 +261,7 @@ export function TvInstallGuide({ calm, release }: TvInstallGuideProps) {
         </p>
         <Link
           to={guide}
-          className="inline-flex shrink-0 items-center gap-2 font-semibold text-white underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+          className="inline-flex shrink-0 items-center gap-2 font-semibold text-white underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           <BookOpen className="h-4 w-4" aria-hidden="true" />
           {t('tvApp.install.guide')}

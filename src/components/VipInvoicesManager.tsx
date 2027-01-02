@@ -35,7 +35,7 @@ import ReusableModal from './ui/reusable-modal';
 import AnimatedBorderCard from './ui/animated-border-card';
 import BlurText from './ui/blur-text';
 import { Button } from './ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger } from './ui/select';
+import { Select } from './ui/select';
 import ShinyText from './ui/shiny-text';
 
 const PAGE_SIZE = 20;
@@ -282,18 +282,12 @@ const VipInvoicesManager: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="h-8 w-[180px] rounded-md border-white/10 bg-transparent px-3 text-xs hover:bg-white/10">
-                  <span className="truncate">{filteredLabel}</span>
-                </SelectTrigger>
-                <SelectContent className="rounded-md border-white/10 bg-[#111111]/95">
-                  {statusOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Select
+                value={statusFilter}
+                onChange={setStatusFilter}
+                className="w-[180px]"
+                options={statusOptions.map((option) => ({ value: option.value, label: option.label }))}
+              />
               <Button size="sm" variant="outline" onClick={handleRefresh} disabled={isLoading}>
                 <RefreshCcw className={`mr-1 h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
                 {t('vipDonations.admin.refreshButton')}

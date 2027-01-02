@@ -54,60 +54,6 @@ const sliderStyles = `
   z-index: 0;
 }
 
-.section-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  position: relative;
-  background: linear-gradient(90deg, #ffffff, #e2e2e2);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  text-shadow: 0px 2px 4px rgba(0, 0, 0, 0.3);
-  letter-spacing: 0.5px;
-  padding-bottom: 0.5rem;
-  text-transform: uppercase;
-  display: inline-block;
-  animation: fadeInTitle 0.8s ease-out forwards;
-  transition: all 0.3s ease;
-}
-
-.section-title:hover {
-  background: linear-gradient(90deg, #ff3333, #ff9999);
-  -webkit-background-clip: text;
-  background-clip: text;
-  transform: translateY(-2px);
-  text-shadow: 0px 4px 8px rgba(255, 51, 51, 0.4);
-}
-
-@keyframes fadeInTitle {
-  0% { opacity: 0; transform: translateY(10px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-
-.section-title::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 40px;
-  height: 3px;
-  background: linear-gradient(90deg, #f11 0%, #f66 100%);
-  border-radius: 3px;
-  animation: expandWidth 0.6s ease-out forwards 0.3s;
-  transform-origin: left;
-  transition: all 0.3s ease;
-}
-
-.section-title:hover::after {
-  width: 100%;
-  background: linear-gradient(90deg, #ff3333, #ff9999);
-}
-
-@keyframes expandWidth {
-  0% { width: 0; }
-  100% { width: 40px; }
-}
-
 .content-row-container {
   padding-top: 5px;
   padding-bottom: 40px;
@@ -450,7 +396,7 @@ const PROVIDER_VIDEOS: Record<number, ProviderVideo> = {
   }
 };
 
-// Genre IDs from TMDB - names come from translation keys providerCatalog.genres.*
+// Genre IDs from TMDB - names come from translation keys genres.id_*
 const GENRE_IDS = [28, 12, 16, 35, 80, 99, 18, 10751, 14, 36, 27, 10402, 9648, 10749, 878, 10770, 53, 10752, 37, 10759, 10762, 10763, 10764, 10765, 10766, 10767, 10768];
 
 const inferMediaType = (item: any): 'tv' | 'movie' =>
@@ -540,7 +486,7 @@ ProviderCategoryRow.displayName = 'ProviderCategoryRow';
 const ProviderContent: React.FC = () => {
   const { providerId } = useParams<{ providerId: string }>();
   const { t } = useTranslation();
-  const getGenreName = (id: number): string => t(`providerCatalog.genres.${id}`, { defaultValue: String(id) });
+  const getGenreName = (id: number): string => t(`genres.id_${id}`, { defaultValue: String(id) });
   const [content, setContent] = useState<Media[]>([]);
   const [verifiedContent, setVerifiedContent] = useState<Media[]>([]);
   const [topContent, setTopContent] = useState<Media[]>([]);
@@ -1068,8 +1014,6 @@ const ProviderContent: React.FC = () => {
       setFeaturedContent(heroItems[currentHeroIndex]);
     }
   }, [currentHeroIndex, heroItems]);
-
-
 
   const toggleSearch = () => {
     setShowSearch(!showSearch);

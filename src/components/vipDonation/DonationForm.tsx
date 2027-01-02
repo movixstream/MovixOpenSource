@@ -83,7 +83,7 @@ const RECIPIENT_MODES: readonly VipRecipientMode[] = ['self', 'gift'];
 
 const sectionLabelClass = 'text-sm font-semibold text-white';
 const focusRingClass = 'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-yellow-400/60';
-const inputClass = 'h-12 w-full rounded-xl border bg-black/40 text-base text-white outline-none transition-colors duration-150 placeholder:text-white/30 focus:border-yellow-400/60 focus:ring-2 focus:ring-yellow-400/15';
+const inputClass = 'h-12 w-full rounded-xl border bg-black/40 text-base text-white outline-none transition-colors duration-150 placeholder:text-white/30 focus:border-white/50 focus:ring-2 focus:ring-white';
 
 const DonationForm: React.FC<DonationFormProps> = ({ settings, availability }) => {
   const { t, i18n } = useTranslation();
@@ -524,7 +524,7 @@ const DonationForm: React.FC<DonationFormProps> = ({ settings, availability }) =
                     size="lg"
                     disabled={isCreating || amount === null}
                     aria-busy={isCreating || undefined}
-                    className="h-12 w-full gap-2 rounded-xl bg-yellow-400 font-semibold text-black shadow-yellow-500/15 hover:bg-yellow-300 focus-visible:ring-yellow-300/70 active:scale-[0.98]"
+                    className="h-12 w-full gap-2 rounded-xl bg-yellow-400 font-semibold text-black shadow-yellow-500/15 hover:bg-yellow-300 focus-visible:ring-white active:scale-[0.98]"
                   >
                     {isCreating
                       ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />

@@ -54,7 +54,7 @@ const AboutClosing: React.FC = () => {
           />
           <button
             type="submit"
-            className="mt-4 h-[52px] w-full rounded-full bg-red-600 text-base font-semibold text-white transition-[background-color,transform] duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] hover:bg-red-700 active:scale-[0.98]"
+            className="mt-4 h-[52px] w-full rounded-[14px] bg-red-600 text-base font-semibold text-white transition-[background-color,transform] duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] hover:bg-red-700 active:scale-[0.98]"
           >
             {t('whatIsMovix.cta.submit')}
           </button>

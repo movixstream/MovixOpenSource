@@ -76,15 +76,15 @@ test('episodePercent : arrondi, borné à 0-100, null si total inconnu', () => {
   assert.equal(format.episodePercent(3, 0), null);
 });
 
-test('episodeCode : « S01E01 », null sans saison ni épisode valides', () => {
-  assert.equal(format.episodeCode(1, 1), 'S01E01');
-  assert.equal(format.episodeCode(12, 104), 'S12E104');
+test('episodeCode : saison et épisode, null sans saison ni épisode valides', () => {
+  assert.deepEqual(format.episodeCode(1, 1), { season: 1, episode: 1 });
+  assert.deepEqual(format.episodeCode(12, 104), { season: 12, episode: 104 });
   assert.equal(format.episodeCode(null, 3), null);
   assert.equal(format.episodeCode(0, 0), null);
 });
 
-test('episodeCode : épisodes spéciaux (saison 0) gardés, « S00E03 »', () => {
-  assert.equal(format.episodeCode(0, 3), 'S00E03');
+test('episodeCode : épisodes spéciaux (saison 0) gardés', () => {
+  assert.deepEqual(format.episodeCode(0, 3), { season: 0, episode: 3 });
   assert.equal(format.episodeCode(-1, 2), null);
   assert.equal(format.episodeCode(1, 0), null);
   assert.equal(format.episodeCode(1.5, 2), null);

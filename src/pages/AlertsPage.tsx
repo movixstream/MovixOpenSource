@@ -6,6 +6,7 @@ import { Bell, BellRing, Calendar, Clock, Trash2, Edit3, ExternalLink, ArrowLeft
 import { AlertService } from '../services/alertService';
 import { EpisodeAlert, NotifyBeforeDays } from '../types/alerts';
 import SEO from '../components/SEO';
+import { Select } from '../components/ui/select';
 
 const AlertsPage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -91,7 +92,7 @@ const AlertsPage: React.FC = () => {
       case 'soon':
         return 'text-yellow-500';
       case 'upcoming':
-        return 'text-blue-500';
+        return 'text-white/80';
       default:
         return 'text-gray-400';
     }
@@ -154,7 +155,7 @@ const AlertsPage: React.FC = () => {
             </p>
             <Link
               to="/tv-shows"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-yellow-600 hover:bg-yellow-700 text-white rounded-xl font-medium transition-colors"
+              className="inline-flex items-center gap-2 px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-[14px] font-medium transition-colors"
             >
               <ExternalLink className="w-4 h-4" />
               {t('alerts.browseShows')}
@@ -205,7 +206,7 @@ const AlertsPage: React.FC = () => {
                             dateInfo.status === 'passed' ? 'bg-gray-600/50 text-gray-400' :
                             dateInfo.status === 'today' ? 'bg-green-600/50 text-green-400' :
                             dateInfo.status === 'soon' ? 'bg-yellow-600/50 text-yellow-400' :
-                            'bg-blue-600/50 text-blue-400'
+                            'bg-white/10 text-white/80'
                           }`}>
                             {dateInfo.daysText}
                           </div>
@@ -217,23 +218,20 @@ const AlertsPage: React.FC = () => {
                           <span className="text-gray-400">{t('alerts.alertLabel')}</span>
                           {isEditing ? (
                             <div className="flex items-center gap-2">
-                              <select
-                                value={selectedDays}
-                                onChange={(e) => setSelectedDays(Number(e.target.value) as NotifyBeforeDays)}
-                                className="bg-gray-800 border border-gray-600 rounded px-2 py-1 text-white text-sm"
-                              >
-                                <option value={0}>{t('alerts.onSameDay')}</option>
-                                <option value={1}>{t('alerts.nDaysBefore', { count: 1 })}</option>
-                                <option value={2}>{t('alerts.nDaysBefore', { count: 2 })}</option>
-                                <option value={3}>{t('alerts.nDaysBefore', { count: 3 })}</option>
-                                <option value={4}>{t('alerts.nDaysBefore', { count: 4 })}</option>
-                                <option value={5}>{t('alerts.nDaysBefore', { count: 5 })}</option>
-                                <option value={6}>{t('alerts.nDaysBefore', { count: 6 })}</option>
-                                <option value={7}>{t('alerts.nDaysBefore', { count: 7 })}</option>
-                              </select>
+                              <Select
+                                value={String(selectedDays)}
+                                onChange={(value) => setSelectedDays(Number(value) as NotifyBeforeDays)}
+                                className="min-w-[180px]"
+                                searchThreshold={8}
+                                aria-label={t('alerts.alertLabel')}
+                                options={Array.from({ length: 8 }, (_, days) => ({
+                                  value: String(days),
+                                  label: days === 0 ? t('alerts.onSameDay') : t('alerts.nDaysBefore', { count: days }),
+                                }))}
+                              />
                               <button
                                 onClick={() => handleSaveEdit(alert.id)}
-                                className="px-3 py-1 bg-green-600 hover:bg-green-700 text-white rounded text-xs transition-colors"
+                                className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-[10px] text-xs transition-colors"
                               >
                                 {t('alerts.saveAlert')}
                               </button>

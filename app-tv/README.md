@@ -4,8 +4,13 @@ Appli Android TV native de Movix (Fire TV, Google TV, Android TV) : Kotlin,
 Jetpack Compose for TV et Media3.
 
 - Catalogue par genre, fiches, filmographie des acteurs, épisodes, recherche,
-  Ma liste et réglages.
+  À voir et réglages.
+- Explorer : Top 10 des membres, sagas, calendrier des sorties, titre au hasard et
+  grille filtrée ; CinéGraph, listes partagées, bilan de l'année et demandes ;
+  alerte à la sortie d'un épisode.
 - Lecteur natif avec les sources du serveur Movix, reprise et épisode suivant.
+- WatchParty : regarder à plusieurs avec les salons du site ; lecture commune,
+  messages, réactions et invitation par code ou QR.
 - Animes : lecteurs d'anime-sama pour les titres d'animation (VF et VOSTFR),
   rangées « Disponibles en VF » et « Tout le catalogue anime » sur la page Animés.
 - Qualité réelle de chaque source mesurée à la demande ; langue audio,
@@ -14,11 +19,14 @@ Jetpack Compose for TV et Media3.
   ([`ffmpeg/`](ffmpeg/README.md)).
 - Extraction des lecteurs embed directement sur la télé, sans WebView : le
   userscript Movix tourne dans QuickJS (module `extractor/`).
+- TV en direct : chaînes, favoris et rencontres sportives (avec une clé VIP).
 - Lecteur web avec bloqueur de pubs ([`adblock/`](adblock/README.md)).
 - Liaison au compte Movix par un code affiché sur la télé ; profils du compte,
   avec la restriction d'âge des profils enfant.
-- Mode enfant réglable sur la télé (Réglages › Mode enfant), avec ou sans
-  compte ; le catalogue d'un profil 7+, 12+ ou 16+ est rempli à partir des
+- Mode enfant réglable sur la télé (Paramètres › Mode enfant), avec ou sans
+  compte, et code parental facultatif, celui du compte s'il est relié
+  (oublié : en choisir un autre sur le site ; sans compte, effacer les données
+  de l'appli) ; le catalogue d'un profil 7+, 12+ ou 16+ est rempli à partir des
   classifications d'âge de TMDB.
 - Profils du compte gérés depuis « Qui regarde ? » : création, avatar, nom,
   limite d'âge, suppression. Le choix d'avatar affiche des vignettes

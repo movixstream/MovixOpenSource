@@ -47,7 +47,8 @@ export default function HistoryRow({ item, dateFormat, onExplainEstimate, onMark
   const { t, i18n } = useTranslation();
   const isTv = item.mediaType === 'tv';
   const title = item.title || t('profilePage.history.untitled', 'Titre inconnu');
-  const code = isTv ? episodeCode(item.season, item.episode) : null;
+  const numbers = isTv ? episodeCode(item.season, item.episode) : null;
+  const code = numbers && t('watch.seasonEpisodeShort', numbers);
   const date = dateFormat(item.lastWatchedAt);
   const watchedMark = <span>{t('profilePage.history.watchedMark', 'Vu')}</span>;
 

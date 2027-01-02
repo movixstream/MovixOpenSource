@@ -63,8 +63,16 @@ export interface HttpOptions {
   timeoutMs?: number;
 }
 export class HttpError extends Error {
-  constructor(readonly status: number) {
+  /** [reason] : `code` de la réponse, quand le serveur explique son refus. */
+  constructor(readonly status: number, readonly reason?: string) {
     super(`HTTP ${status}`);
+  }
+}
+function reasonOf(body: string): string | undefined {
+  try {
+    return JSON.parse(body).code;
+  } catch (e) {
+    return undefined;
   }
 }
 /** Requête par le service ; réponse JSON. */
@@ -76,7 +84,7 @@ export async function getJson(url: string, o: HttpOptions = {}): Promise<any> {
     headers: o.body ? { 'Content-Type': 'application/json; charset=utf-8', ...o.headers } : o.headers,
     body: typeof o.body === 'string' ? o.body : o.body ? JSON.stringify(o.body) : null,
   });
-  if (r.status < 200 || r.status >= 300) throw new HttpError(r.status);
+  if (r.status < 200 || r.status >= 300) throw new HttpError(r.status, reasonOf(r.body));
   return r.body ? JSON.parse(r.body) : null;
 }
 export const api = (path: string, o?: HttpOptions) => getJson(API + path, o);
@@ -107,6 +115,7 @@ export async function sources(req: SourceRequest, found: (l: Source[]) => void):
     lines.filter(Boolean).forEach((l) => found(JSON.parse(l)));
   }
 }
+export const address = async (url: string) => (await call<{ url: string }>('address', { url })).url;
 export const embedTypes = (urls: string[]) => call<{ [url: string]: string }>('embedTypes', { urls });
 export const extract = (url: string) => call<ExtractionResult>('extract', { url });
 export const voltaflux = (request: SourceRequest, deviceId: string) => call<{ url: string | null }>('voltaflux', { request, deviceId });

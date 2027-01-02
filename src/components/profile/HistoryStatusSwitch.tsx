@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { HistoryListResponse, HistoryStatus } from '@/services/historyService';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { nextTabIndex } from './tabNavigation';
+import { nextTabIndex } from '@/components/ui/tabNavigation';
 
 const STATUSES: HistoryStatus[] = ['in_progress', 'finished', 'not_started'];
 

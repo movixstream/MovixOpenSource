@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion';
 import { Camera, Check, Crown, Pencil, Repeat, Settings, X } from 'lucide-react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
-import { buttonClass } from './ui';
+import { buttonClass } from '@/components/ui/buttonClass';
 
 export interface MemberCardProps {
   name: string;
@@ -203,12 +203,12 @@ export default function MemberCard({
             )}
             <div className="flex gap-1.5">
               {profileCount > 0 && (
-                <Link to="/profile-selection" className={buttonClass('ghost', 'sm', 'text-white/90 hover:bg-black/20')}>
+                <Link to="/profile-selection" className={buttonClass({ variant: 'ghost', size: 'sm' }, 'gap-2 text-white/90 hover:bg-black/20')}>
                   <Repeat className="h-4 w-4" aria-hidden="true" />
                   {t('profilePage.card.switchProfile', 'Changer')}
                 </Link>
               )}
-              <Link to="/settings" className={buttonClass('ghost', 'sm', 'text-white/90 hover:bg-black/20')} aria-label={t('settings.title', 'Paramètres')}>
+              <Link to="/settings" className={buttonClass({ variant: 'ghost', size: 'sm' }, 'gap-2 text-white/90 hover:bg-black/20')} aria-label={t('settings.title', 'Paramètres')}>
                 <Settings className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>

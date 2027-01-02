@@ -46,7 +46,7 @@ export {
 } from './DetailsSectionNav';
 export { scrollToDetailsSection, useActiveSection } from './useActiveSection';
 export {
-  DETAILS_CAROUSEL_ALIGN, DetailsCarouselTitle, DetailsSection, DetailsSectionHeader,
+  DETAILS_CAROUSEL_ALIGN, DETAILS_CAROUSEL_TITLE, DetailsSection, DetailsSectionHeader,
   type DetailsSectionHeaderProps, type DetailsSectionProps,
 } from './DetailsSection';
 export { DetailsFacts, type DetailsFact, type DetailsFactsProps } from './DetailsFacts';
@@ -77,7 +77,7 @@ export {
   type DetailsCastMember, type DetailsCrewMember, type DetailsGroupedCrewMember, type DetailsProfileUrl,
 } from './credits';
 export {
-  detailsClassificationPill, pickDetailsCertification, type DetailsCertifications,
+  detailsClassificationPill,
 } from './certification';
 export { detailsHeroImages, detailsImageStats, useDetailsImageSizing, type DetailsImageSizing } from './images';
 export { readStoredMediaList, updateStoredMediaList, type DetailsStoredMedia } from './storedLists';

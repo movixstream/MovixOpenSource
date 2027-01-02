@@ -85,8 +85,8 @@ const COUNTDOWN_TICK_MS = 15000;
 const POLL_INTERVAL_MS = 30000;
 
 const PANEL_CLASS = 'rounded-2xl border border-white/10 bg-[#0a0a0a]/90';
-const GOLD_BUTTON_CLASS = 'bg-yellow-500 text-black shadow-yellow-500/20 hover:bg-yellow-400 focus-visible:ring-yellow-400/50';
-const GOLD_LINK_CLASS = 'inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-500 px-5 text-sm font-semibold text-black shadow-lg shadow-yellow-500/20 transition-colors hover:bg-yellow-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400/50';
+const GOLD_BUTTON_CLASS = 'bg-yellow-500 text-black shadow-yellow-500/20 hover:bg-yellow-400 focus-visible:ring-white';
+const GOLD_LINK_CLASS = 'inline-flex items-center justify-center gap-2 rounded-lg bg-yellow-500 px-5 text-sm font-semibold text-black shadow-lg shadow-yellow-500/20 transition-colors hover:bg-yellow-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
 const OUTLINE_LINK_CLASS = 'inline-flex items-center justify-center gap-2 rounded-lg border border-white/15 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30';
 
 const toCryptoUnits = (value: number | null | undefined) => (
@@ -142,7 +142,7 @@ const CopyIconButton: React.FC<{ label: string; onClick: () => void }> = ({ labe
     onClick={onClick}
     aria-label={label}
     title={label}
-    className="group/icon shrink-0 rounded-lg border border-white/10 p-2 transition-colors hover:border-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400/50"
+    className="group/icon shrink-0 rounded-lg border border-white/10 p-2 transition-colors hover:border-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
   >
     <Copy className="h-4 w-4 text-white opacity-60 transition-[color,opacity] group-hover/icon:opacity-100" />
   </button>
@@ -920,7 +920,7 @@ const VipInvoicePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleCopy(pageUrl, t('vipDonations.track.linkCopied'))}
-                  className="group/icon mt-1 inline-flex items-center gap-1.5 rounded text-xs font-semibold text-yellow-300/90 transition-colors hover:text-yellow-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400/50"
+                  className="group/icon mt-1 inline-flex items-center gap-1.5 rounded text-xs font-semibold text-yellow-300/90 transition-colors hover:text-yellow-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   <Copy className="h-3.5 w-3.5 text-yellow-300 opacity-90 transition-[color,opacity] group-hover/icon:text-yellow-200 group-hover/icon:opacity-100" />
                   {t('vipDonations.track.keepLink.copy')}

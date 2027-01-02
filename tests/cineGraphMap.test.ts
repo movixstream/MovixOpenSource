@@ -3,6 +3,7 @@
 // dédoublonnage, les exclusions (talk-shows, « Self ») et les liens croisés,
 // sur de petites fixtures et sans réseau.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   buildPersonMap,
@@ -571,4 +572,42 @@ test('recherche : œuvres et artistes, sans contenu adulte', () => {
     { type: 'movie', id: 27205, title: 'Inception', year: '2010', img: 'https://img.test/w185/inc.jpg', rating: 8.4 },
     { type: 'tv', id: 1396, title: 'Breaking Bad', year: '2008', img: undefined, rating: undefined },
   ]);
+});
+
+// Mêmes cas que les applis télé, qui portent ce calcul dans leur langage.
+const shared = JSON.parse(readFileSync(new URL('./fixtures/cinegraph.json', import.meta.url), 'utf8'));
+type Brief = { title: string; zones: { kind: string; items: string[] }[]; items: Record<string, { reasons: { type: string }[]; related: string[] }> };
+const brief = (map: CineMap) => ({
+  title: map.root.title,
+  zones: map.zones.map((zone) => [zone.kind, zone.items]),
+  items: Object.keys(map.items).sort().map((key) => [key, reasonTypes(map, key), map.items[key].related]),
+});
+const wanted = (map: Brief) => ({
+  title: map.title,
+  zones: map.zones.map((zone) => [zone.kind, zone.items]),
+  items: Object.keys(map.items).sort().map((key) => [key, map.items[key].reasons.map((reason) => reason.type), map.items[key].related]),
+});
+for (const c of shared.works) {
+  test(`cas partagé : ${c.name}`, () => {
+    assert.deepEqual(pickMoodCandidates(c.input.type, c.input.details).map((candidate) => candidate.key), c.candidates);
+    assert.deepEqual(brief(buildWorkMap(c.input, options)), wanted(c.map));
+  });
+}
+for (const c of shared.people) {
+  test(`cas partagé : ${c.name}`, () => {
+    assert.deepEqual(pickPersonSources(c.input.person).map((source) => source.key), c.sources);
+    assert.deepEqual(brief(buildPersonMap(c.input, options)), wanted(c.map));
+  });
+}
+for (const c of shared.keywords) {
+  test(`cas partagé : ${c.name}`, () => assert.deepEqual([keywordLabel(c.word, c.lang), isMetaKeyword(c.word)], [c.label, c.meta]));
+}
+
+test('mots-clés exportés vers Android TV : à jour (app-tv/scripts/export-keywords.py)', () => {
+  const exported = JSON.parse(readFileSync(new URL('../app-tv/app/src/main/assets/cinegraph/keywords.json', import.meta.url), 'utf8'));
+  const source = readFileSync(new URL('../src/services/cineGraph/keywords.ts', import.meta.url), 'utf8');
+  for (const name of exported.ignored) assert.equal(isMetaKeyword(name), true, name);
+  for (const [name, label] of Object.entries(exported.fr)) assert.equal(keywordLabel(name, 'fr-FR'), label);
+  const labels = source.slice(source.indexOf('const FR_LABELS'), source.indexOf('const ROMAN'));
+  assert.equal(Object.keys(exported.fr).length, new Set(labels.match(/^ {2}\[(['"]).+?\1,/gm)).size);
 });

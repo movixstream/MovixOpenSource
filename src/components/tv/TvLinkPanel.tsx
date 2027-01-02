@@ -221,7 +221,7 @@ export function TvLinkPanel({ calm }: TvLinkPanelProps) {
   const minutesLeft = secondsLeft !== null ? Math.max(1, Math.ceil(secondsLeft / 60)) : null;
   const fade = { duration: calm ? 0 : 0.25, ease: TV_EASE };
 
-  const pillBase = 'inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-full px-5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50';
+  const pillBase = 'inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-full px-5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50';
 
   return (
     <AnimatePresence mode="wait" initial={false}>
@@ -358,7 +358,7 @@ export function TvLinkPanel({ calm }: TvLinkPanelProps) {
                               setSelectedProfileId(profile.id);
                               if (errorCode === 'profile_not_owned') setErrorCode(null);
                             }}
-                            className="group flex min-w-0 flex-col items-center gap-2 rounded-xl p-1.5 text-center outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:opacity-60"
+                            className="group flex min-w-0 flex-col items-center gap-2 rounded-xl p-1.5 text-center outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-60"
                           >
                             <span
                               className={cn(

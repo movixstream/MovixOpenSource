@@ -269,7 +269,7 @@ const discoverAll = async (
 };
 
 const episodeLabel = (season: number, episode: number): string =>
-  `S${season}E${String(episode).padStart(2, '0')}`;
+  i18n.t('watch.seasonEpisodeShort', { season: season, episode: episode });
 
 /**
  * Fiches de séries déjà récupérées pendant cette construction. La watchlist et
@@ -398,7 +398,7 @@ const episodesOf = async (
     const last = sorted[sorted.length - 1];
     const label = first === last
       ? episodeLabel(first.season, first.episode)
-      : `${episodeLabel(first.season, first.episode)}–E${String(last.episode).padStart(2, '0')}`;
+      : `${episodeLabel(first.season, first.episode)}–${i18n.t('uhd.episodeShort', { list: last.episode })}`;
     const detail = first === last
       ? first.name
       : i18n.t('calendar.episodeBatch', { count: sorted.length });

@@ -2,14 +2,9 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from './ui/select';
+import { Select } from './ui/select';
 import ReusableModal from './ui/reusable-modal';
+import { useConfirm } from '../hooks/useConfirm';
 import { copyText } from '../utils/clipboard';
 
 interface VipKey {
@@ -28,6 +23,7 @@ const PAGE_SIZE = 30;
 
 const VipKeysManager: React.FC = () => {
   const { t, i18n } = useTranslation();
+  const [confirm, confirmDialog] = useConfirm();
   const [newKey, setNewKey] = useState('');
   const [dureeValidite, setDureeValidite] = useState('');
   const [keys, setKeys] = useState<VipKey[]>([]);
@@ -197,7 +193,7 @@ const VipKeysManager: React.FC = () => {
   };
 
   const deleteKey = async (key: string) => {
-    if (!confirm(t('admin.confirmDeleteKey'))) return;
+    if (!(await confirm(t('admin.confirmDeleteKey')))) return;
 
     try {
       await axios.delete(`${API_URL}/api/admin/vip-keys/${encodeURIComponent(key)}`, {
@@ -276,35 +272,33 @@ const VipKeysManager: React.FC = () => {
               onChange={(e) => setNewKey(e.target.value)}
               placeholder={t('admin.enterOrGenerateKey')}
               maxLength={255}
-              className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-blue-500"
+              className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-white/50"
             />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-2">
               {t('admin.validityDuration')}
             </label>
-            <Select value={dureeValidite} onValueChange={setDureeValidite}>
-              <SelectTrigger className="bg-gray-700 border-gray-600">
-                <SelectValue placeholder={t('admin.noExpiration')} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">{t('admin.noExpiration')}</SelectItem>
-                {durationOptions.map((opt) => (
-                  <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Select
+              value={dureeValidite}
+              onChange={setDureeValidite}
+              placeholder={t('admin.noExpiration')}
+              options={[
+                { value: 'none', label: t('admin.noExpiration') },
+                ...durationOptions.map((opt) => ({ value: opt, label: opt })),
+              ]}
+            />
           </div>
           <div className="flex space-x-2">
             <button
               onClick={generateKey}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold"
+              className="px-4 py-2 bg-white/10 text-white rounded-[14px] hover:bg-white/20 font-semibold"
             >
               {t('admin.generate')}
             </button>
             <button
               onClick={addKey}
-              className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-semibold"
+              className="px-4 py-2 bg-red-600 text-white rounded-[14px] hover:bg-red-700 font-semibold"
             >
               {t('admin.add')}
             </button>
@@ -320,7 +314,7 @@ const VipKeysManager: React.FC = () => {
             placeholder={t('admin.searchKeys')}
             value={searchQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-blue-500 text-sm"
+            className="w-full pl-9 pr-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-white/50 text-sm"
           />
           <svg className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -338,7 +332,7 @@ const VipKeysManager: React.FC = () => {
               key={filter.id}
               onClick={() => filterKeys(filter.id as FilterType)}
               className={`px-4 py-2 rounded-lg font-semibold transition-colors ${currentFilter === filter.id
-                  ? 'bg-blue-600 text-white'
+                  ? 'bg-red-600 text-white'
                   : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
                 }`}
             >
@@ -421,13 +415,13 @@ const VipKeysManager: React.FC = () => {
                       </button>
                       <button
                         onClick={() => openEditModal(key)}
-                        className="px-3 py-1 bg-yellow-600 text-white text-sm rounded hover:bg-yellow-700"
+                        className="px-3 py-1 bg-white/10 text-white text-sm rounded-[10px] hover:bg-white/20"
                       >
                         {t('admin.edit')}
                       </button>
                       <button
                         onClick={() => deleteKey(key.key_value)}
-                        className="px-3 py-1 bg-red-600 text-white text-sm rounded hover:bg-red-700"
+                        className="px-3 py-1 bg-red-600 text-white text-sm rounded-[10px] hover:bg-red-700"
                       >
                         {t('admin.delete')}
                       </button>
@@ -457,7 +451,7 @@ const VipKeysManager: React.FC = () => {
                       onClick={() => setPage(pageNumber)}
                       className={`px-3 py-2 text-sm rounded-lg transition-colors ${
                         pageNumber === page
-                          ? 'bg-blue-600 text-white'
+                          ? 'bg-red-600 text-white'
                           : 'bg-gray-700 text-white hover:bg-gray-600'
                       } disabled:opacity-30 disabled:cursor-not-allowed`}
                     >
@@ -490,13 +484,13 @@ const VipKeysManager: React.FC = () => {
           <div className="flex rounded-xl bg-white/5 border border-white/10 p-1">
             <button
               onClick={() => setEditMode('duration')}
-              className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all ${editMode === 'duration' ? 'bg-green-600 text-white' : 'text-gray-400 hover:text-white'}`}
+              className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all ${editMode === 'duration' ? 'bg-red-600 text-white' : 'text-gray-400 hover:text-white'}`}
             >
               {t('admin.relativeDuration', 'Durée relative')}
             </button>
             <button
               onClick={() => setEditMode('date')}
-              className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all ${editMode === 'date' ? 'bg-green-600 text-white' : 'text-gray-400 hover:text-white'}`}
+              className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-all ${editMode === 'date' ? 'bg-red-600 text-white' : 'text-gray-400 hover:text-white'}`}
             >
               {t('admin.preciseDate', 'Date précise')}
             </button>
@@ -507,17 +501,15 @@ const VipKeysManager: React.FC = () => {
               <label className="block text-sm font-medium text-gray-300 mb-2">
                 {t('admin.newValidityDuration')}
               </label>
-              <Select value={editDuration} onValueChange={setEditDuration}>
-                <SelectTrigger className="bg-gray-700 border-gray-600">
-                  <SelectValue placeholder={t('admin.noExpiration')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">{t('admin.noExpiration')}</SelectItem>
-                  {durationOptions.map((opt) => (
-                    <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Select
+                value={editDuration}
+                onChange={setEditDuration}
+                placeholder={t('admin.noExpiration')}
+                options={[
+                  { value: 'none', label: t('admin.noExpiration') },
+                  ...durationOptions.map((opt) => ({ value: opt, label: opt })),
+                ]}
+              />
               <p className="text-xs text-gray-500 mt-2">
                 {t('admin.durationHint', 'La durée sera calculée à partir de maintenant')}
               </p>
@@ -531,7 +523,7 @@ const VipKeysManager: React.FC = () => {
                 type="datetime-local"
                 value={editExpiresAt}
                 onChange={(e) => setEditExpiresAt(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-none focus:border-green-500/50 transition-colors [color-scheme:dark]"
+                className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-none focus:border-white/50 transition-colors [color-scheme:dark]"
               />
               {editExpiresAt && (
                 <p className="text-xs text-gray-500 mt-2">
@@ -544,7 +536,7 @@ const VipKeysManager: React.FC = () => {
           <div className="flex space-x-4">
             <button
               onClick={handleEditSubmit}
-              className="flex-1 px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 font-semibold"
+              className="flex-1 px-4 py-3 bg-red-600 text-white rounded-[14px] hover:bg-red-700 font-semibold"
             >
               {t('admin.save')}
             </button>
@@ -557,6 +549,7 @@ const VipKeysManager: React.FC = () => {
           </div>
         </div>
       </ReusableModal>
+      {confirmDialog}
     </div>
   );
 };

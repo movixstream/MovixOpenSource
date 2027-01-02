@@ -111,7 +111,7 @@ const TvGooglePage: React.FC = () => {
 
   return (
     <TutoLayout
-      icon={<MonitorPlay className="w-10 h-10 text-blue-400" />}
+      icon={<MonitorPlay className="w-10 h-10 text-red-400" />}
       title={t('help.tvGoogle.title')}
       heroSub={t('help.tvGoogle.heroSub')}
       sections={sections}

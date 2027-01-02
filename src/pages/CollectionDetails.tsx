@@ -7,6 +7,8 @@ import AddToListMenu from '../components/AddToListMenu';
 import { getTmdbLanguage } from '../i18n';
 import { useAgeRestrictedContent } from '../hooks/useAgeRestrictedContent';
 import { useSagaProgress } from '@/hooks/useSagaProgress';
+import { toDateKey } from '@/utils/calendarEntries';
+import { nextSagaFilm } from '@/utils/sagaProgress';
 import { useMediaQuery } from '@/components/cinegraph/useMediaQuery';
 import { cn } from '@/lib/utils';
 import { encodeId } from '@/utils/idEncoder';
@@ -467,18 +469,17 @@ const CollectionDetails: React.FC = () => {
   // au lecteur. Rien de vu ni d'entamé : le premier film. Tout vu : revoir le
   // premier. Sinon : le film à suivre, avec son numéro et son titre.
   const firstMovie = displayedMovies[0];
-  const nextIndex = progress.nextId === null
-    ? -1
-    : displayedMovies.findIndex((movie) => movie.id === progress.nextId);
+  const nextId = nextSagaFilm(displayedMovies, progress.films, toDateKey(new Date()));
+  const nextIndex = displayedMovies.findIndex((movie) => movie.id === nextId);
   const nextMovie = nextIndex >= 0 ? displayedMovies[nextIndex] : null;
   const hasStarted = progress.watchedCount > 0
     || (nextMovie !== null && progress.films.get(nextMovie.id)?.status === 'in_progress');
   let cta: SagaHeroCta | null = null;
   if (firstMovie && progress.total > 0) {
-    if (!nextMovie) {
+    if (!nextMovie && progress.watchedCount > 0) {
       cta = { href: `/movie/${encodeId(firstMovie.id)}`, label: t('collections.rewatchFirst') };
-    } else if (!hasStarted) {
-      cta = { href: `/movie/${encodeId(nextMovie.id)}`, label: t('collections.startFirst') };
+    } else if (!nextMovie || !hasStarted) {
+      cta = { href: `/movie/${encodeId((nextMovie ?? firstMovie).id)}`, label: t('collections.startFirst') };
     } else {
       cta = {
         href: `/movie/${encodeId(nextMovie.id)}`,
@@ -560,7 +561,7 @@ const CollectionDetails: React.FC = () => {
             viewMode={viewMode}
             wide={isWide}
             progress={progress.films}
-            nextId={progress.nextId}
+            nextId={nextId}
           />
         </SagaSection>
 

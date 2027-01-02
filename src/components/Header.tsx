@@ -33,6 +33,7 @@ import { useIsDesktopNav } from '../hooks/useIsDesktopNav';
 import { APRIL_FOOLS_ADMIN_PATH, isAprilFoolsAdminEnabled } from '../utils/aprilFools';
 import { getOverlayPortalRoot } from '../utils/overlayPortal';
 import { useAgeRestrictedContent } from '../hooks/useAgeRestrictedContent';
+import { useAgeUnrestricted } from '../hooks/useAgeUnrestricted';
 import { readLocalStorage } from '../utils/browserStorage';
 import CommunityMenu from './header/CommunityMenu';
 import { AMBIENT_TOGGLE_EVENT, readAmbientActive } from './ambient/ambientOptions';
@@ -155,6 +156,7 @@ const Header: React.FC = () => {
 
   // Groupes du mega menu — rangés par intention plutôt que par type de contenu :
   // ce que je cherche à voir / avec qui / ce qui passe maintenant / le reste.
+  const ageUnrestricted = useAgeUnrestricted();
   const exploreGroups: ExploreGroup[] = useMemo(() => [
     {
       // Trouver quoi regarder, du plus dirigé au plus sérendipitaire.
@@ -175,7 +177,7 @@ const Header: React.FC = () => {
       // Tout ce qui implique d'autres utilisateurs — Watch Party compris.
       title: t('nav.groupCommunity'),
       items: [
-        { name: t('nav.watchParty'), path: '/watchparty/list', icon: <Users size={18} />, desc: t('nav.watchPartyDesc') },
+        ...(ageUnrestricted ? [{ name: t('nav.watchParty'), path: '/watchparty/list', icon: <Users size={18} />, desc: t('nav.watchPartyDesc') }] : []),
         { name: t('nav.sharedLists'), path: '/list-catalog', icon: <List size={18} />, desc: t('nav.sharedListsDesc') },
         { name: t('nav.greenlight'), path: '/wishboard', icon: <Lightbulb size={18} />, desc: t('nav.greenlightDesc') },
       ]
@@ -184,8 +186,8 @@ const Header: React.FC = () => {
       // Ce qui passe en ce moment, puis ce qui arrive bientôt.
       title: t('nav.groupLive'),
       items: [
-        { name: t('nav.liveTV'), path: '/live-tv', icon: <Tv size={18} />, desc: t('nav.liveTVDesc') },
-        ...(isVip ? [{ name: t('nav.francetv'), path: '/ftv', icon: <Radio size={18} />, desc: t('nav.francetvDesc') }] : []),
+        ...(ageUnrestricted ? [{ name: t('nav.liveTV'), path: '/live-tv', icon: <Tv size={18} />, desc: t('nav.liveTVDesc') }] : []),
+        ...(isVip && ageUnrestricted ? [{ name: t('nav.francetv'), path: '/ftv', icon: <Radio size={18} />, desc: t('nav.francetvDesc') }] : []),
         { name: t('nav.calendar'), path: '/calendar', icon: <CalendarDays size={18} />, desc: t('nav.calendarDesc') },
       ]
     },
@@ -213,7 +215,7 @@ const Header: React.FC = () => {
     // Sur TV, les entrées hors périmètre V1 (CinéGraph, Watch Party) mèneraient
     // à <NotFound /> : on les retire, puis on écarte les groupes vidés.
     .map(g => ({ ...g, items: g.items.filter(item => !isHiddenOnTv(item.path)) }))
-    .filter(g => g.items.length > 0), [t, isVip, wrappedEntry]);
+    .filter(g => g.items.length > 0), [t, isVip, wrappedEntry, ageUnrestricted]);
 
   // Auth
   useEffect(() => {
@@ -583,7 +585,7 @@ const Header: React.FC = () => {
                     value={headerQuery}
                     onChange={handleQueryChange}
                     placeholder={t('header.searchPlaceholder')}
-                    className="w-full py-2 pl-9 pr-3 bg-white/5 text-white rounded-xl border border-white/10 focus:outline-none focus:border-red-500/50 focus:ring-1 focus:ring-red-500/30 focus:bg-white/10 placeholder-gray-500 text-sm transition-all"
+                    className="w-full py-2 pl-9 pr-3 bg-white/5 text-white rounded-xl border border-white/10 focus:outline-none focus:border-white/50 focus:ring-1 focus:ring-white focus:bg-white/10 placeholder-gray-500 text-sm transition-all"
                   />
                   <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
                   {headerQuery && (
@@ -650,7 +652,7 @@ const Header: React.FC = () => {
                   <motion.button
                     type="button"
                     data-christmas-toggle
-                    className="group flex items-center justify-center p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 max-[345px]:hidden"
+                    className="group flex items-center justify-center p-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white max-[345px]:hidden"
                     whileTap={{ scale: 0.9 }}
                     onClick={() => setChristmasTheme(!christmas)}
                     aria-label={t('settings.christmasTheme')}
@@ -832,7 +834,7 @@ const Header: React.FC = () => {
                   value={headerQuery}
                   onChange={handleQueryChange}
                   placeholder={t('header.searchPlaceholder')}
-                  className="w-full py-3 pl-10 pr-4 bg-white/10 text-white rounded-xl border border-white/15 focus:outline-none focus:border-red-500/50 placeholder-gray-500 text-sm"
+                  className="w-full py-3 pl-10 pr-4 bg-white/10 text-white rounded-xl border border-white/15 focus:outline-none focus:border-white/50 placeholder-gray-500 text-sm"
                 />
                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
               </div>

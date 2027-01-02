@@ -62,7 +62,7 @@ const TvAppPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
 
-  const pill = 'inline-flex h-12 items-center justify-center gap-2.5 rounded-full px-6 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.98]';
+  const pill = 'inline-flex h-12 items-center justify-center gap-2.5 rounded-full px-6 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.98]';
 
   return (
     // overflow-clip au lieu de overflow-hidden : même découpe du fond, sans

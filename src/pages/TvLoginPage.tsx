@@ -208,7 +208,7 @@ const TvLoginPage = () => {
 
             <div className="text-center lg:text-left">
               <p className="flex items-center justify-center gap-3 text-xl text-zinc-200 lg:justify-start">
-                <Smartphone className="h-7 w-7 shrink-0 text-purple-400" aria-hidden="true" />
+                <Smartphone className="h-7 w-7 shrink-0 text-red-400" aria-hidden="true" />
                 <span>{t('tvLink.tv.scanQr')}</span>
               </p>
               <p className="mt-4 text-base text-zinc-400">
@@ -259,7 +259,7 @@ const TvLoginPage = () => {
                 type="button"
                 autoFocus
                 onClick={restart}
-                className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-6 py-3 text-base font-semibold text-white transition-colors hover:bg-purple-500"
+                className="inline-flex items-center gap-2 rounded-[14px] bg-red-600 px-6 py-3 text-base font-semibold text-white transition-colors hover:bg-red-700"
               >
                 <RefreshCw className="h-5 w-5" aria-hidden="true" />
                 {t('tvLink.tv.newCode')}

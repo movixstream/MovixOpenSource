@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useImperativeHandle, useRef } from 'react';
+import { cn } from '@/lib/utils';
 
 const clampValue = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 export interface SmoothRangeProps {
+  /** Nom lu par les lecteurs d'écran. */
   label: string;
   min: number;
   max: number;
-  keyboardStep: number;
+  /** Écart d'une flèche du clavier ; `step` par défaut. */
+  keyboardStep?: number;
   step?: number;
   value: number;
   outputRef?: { current: HTMLElement | null };
@@ -14,10 +17,14 @@ export interface SmoothRangeProps {
   animateExternalValue?: boolean;
   disabled?: boolean;
   accentColor?: string;
+  /** `sm` : fin et bas, pour la barre d'un lecteur. */
+  size?: 'sm' | 'default';
+  className?: string;
   onFocus?: React.FocusEventHandler<HTMLDivElement>;
   onBlur?: React.FocusEventHandler<HTMLDivElement>;
   onPreview: (value: number) => void;
-  onCommit?: () => void;
+  /** Fin du geste, avec la valeur choisie. */
+  onCommit?: (value: number) => void;
 }
 
 export interface SmoothRangeHandle {
@@ -28,14 +35,16 @@ export const SmoothRange = React.forwardRef<SmoothRangeHandle, SmoothRangeProps>
   label,
   min,
   max,
-  keyboardStep,
   step,
+  keyboardStep = step ?? (max - min) / 100,
   value,
   outputRef,
   formatValue = String,
   animateExternalValue = true,
   disabled = false,
   accentColor = '#dc2626',
+  size = 'default',
+  className,
   onFocus,
   onBlur,
   onPreview,
@@ -167,7 +176,7 @@ export const SmoothRange = React.forwardRef<SmoothRangeHandle, SmoothRangeProps>
     sliderRef.current?.removeAttribute('data-dragging');
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     animateTo(currentValueRef.current);
-    onCommit?.();
+    onCommit?.(currentValueRef.current);
   }, [animateTo, flushPoint, onCommit, schedulePoint]);
 
   const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -182,7 +191,7 @@ export const SmoothRange = React.forwardRef<SmoothRangeHandle, SmoothRangeProps>
     const selected = normalizeInteraction(next);
     animateTo(selected);
     onPreview(selected);
-    onCommit?.();
+    onCommit?.(currentValueRef.current);
   }, [animateTo, disabled, keyboardStep, max, min, normalizeInteraction, onCommit, onPreview]);
 
   return (
@@ -219,10 +228,15 @@ export const SmoothRange = React.forwardRef<SmoothRangeHandle, SmoothRangeProps>
       onPointerCancel={(event) => finishInteraction(event, false)}
       onLostPointerCapture={(event) => finishInteraction(event, false)}
       onKeyDown={handleKeyDown}
-      className={`group relative flex h-11 w-full touch-none items-center outline-none focus-visible:ring-2 focus-visible:ring-[var(--smooth-range-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-gray-950 ${disabled ? 'cursor-default opacity-60' : 'cursor-pointer'}`}
+      className={cn(
+        'group relative flex w-full touch-none items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white',
+        size === 'sm' ? 'h-6' : 'h-11',
+        disabled ? 'cursor-default opacity-60' : 'cursor-pointer',
+        className,
+      )}
       style={{ '--smooth-range-accent': accentColor } as React.CSSProperties}
     >
-      <div className="pointer-events-none relative h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+      <div className={cn('pointer-events-none relative w-full overflow-hidden rounded-full bg-white/15', size === 'sm' ? 'h-1' : 'h-1.5')}>
         <div
           ref={fillRef}
           className="absolute inset-0 origin-left rounded-full bg-[var(--smooth-range-accent)] will-change-transform"
@@ -234,7 +248,10 @@ export const SmoothRange = React.forwardRef<SmoothRangeHandle, SmoothRangeProps>
         className="pointer-events-none absolute inset-x-0 top-1/2 h-0 will-change-transform"
         style={{ transform: `translate3d(${initialProgressRef.current}%, 0, 0)` }}
       >
-        <div className="absolute left-0 top-0 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--smooth-range-accent)] shadow-lg shadow-black/40 transition-[transform,box-shadow] duration-150 motion-reduce:transition-none [@media(hover:hover)]:group-hover:scale-125 group-data-[dragging=true]:scale-[1.4]" />
+        <div className={cn(
+          'absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--smooth-range-accent)] shadow-lg shadow-black/40 transition-[transform,box-shadow] duration-150 motion-reduce:transition-none [@media(hover:hover)]:group-hover:scale-125 group-data-[dragging=true]:scale-[1.4]',
+          size === 'sm' ? 'h-3.5 w-3.5' : 'h-5 w-5',
+        )} />
       </div>
     </div>
   );

@@ -1,0 +1,67 @@
+{
+  "valid": [
+    {"name": "Quatre chiffres", "code": "0420", "valid": true},
+    {"name": "Vide", "code": "", "valid": false},
+    {"name": "Trop court", "code": "123", "valid": false},
+    {"name": "Trop long", "code": "12345", "valid": false},
+    {"name": "Une lettre", "code": "12a4", "valid": false},
+    {"name": "Chiffres d'une autre écriture", "code": "١٢٣٤", "valid": false}
+  ],
+  "loosens": [
+    {"name": "12 ans vers aucune limite", "current": 12, "target": 0, "loosens": true},
+    {"name": "12 ans vers 16 ans", "current": 12, "target": 16, "loosens": true},
+    {"name": "Même limite", "current": 12, "target": 12, "loosens": false},
+    {"name": "12 ans vers 7 ans", "current": 12, "target": 7, "loosens": false},
+    {"name": "Aucune limite vers 7 ans", "current": 0, "target": 7, "loosens": false},
+    {"name": "Aucune limite vers aucune limite", "current": 0, "target": 0, "loosens": false},
+    {"name": "Limite inconnue", "current": null, "target": 7, "loosens": true}
+  ],
+  "limitAfterSignOut": [
+    {"name": "Celle du profil", "profile": 12, "local": 0, "limit": 12},
+    {"name": "La télé est plus stricte", "profile": 12, "local": 7, "limit": 7},
+    {"name": "Le profil est plus strict", "profile": 7, "local": 12, "limit": 7},
+    {"name": "Profil sans limite", "profile": 0, "local": 7, "limit": 7},
+    {"name": "Aucune limite", "profile": 0, "local": 0, "limit": 0},
+    {"name": "Limite inconnue : la plus stricte", "profile": null, "local": 0, "limit": 7}
+  ],
+  "answers": [
+    {"name": "Bon code", "status": 200, "code": null, "outcome": "ok"},
+    {"name": "Mauvais code", "status": 403, "code": "PARENTAL_CODE_WRONG", "outcome": "wrong"},
+    {"name": "Code pas donné", "status": 403, "code": "PARENTAL_CODE_REQUIRED", "outcome": "wrong"},
+    {"name": "Trop d'essais", "status": 429, "code": "PARENTAL_CODE_WAIT", "outcome": "wait"},
+    {"name": "Essais impossibles à compter", "status": 503, "code": "PARENTAL_CODE_UNAVAILABLE", "outcome": "offline"},
+    {"name": "Trop de demandes, sans lien avec le code", "status": 429, "code": null, "outcome": "offline"},
+    {"name": "Serveur en panne", "status": 500, "code": null, "outcome": "offline"}
+  ],
+  "attempts": [
+    {"name": "Cinquième erreur : pause, même avec le bon code", "tries": [
+      {"at": 0, "right": false, "outcome": "wrong"},
+      {"at": 1, "right": false, "outcome": "wrong"},
+      {"at": 2, "right": false, "outcome": "wrong"},
+      {"at": 3, "right": false, "outcome": "wrong"},
+      {"at": 4, "right": false, "outcome": "wait"},
+      {"at": 5, "right": true, "outcome": "wait"},
+      {"at": 63, "right": true, "outcome": "wait"},
+      {"at": 65, "right": true, "outcome": "ok"},
+      {"at": 66, "right": false, "outcome": "wrong"}
+    ]},
+    {"name": "Encore une erreur après la pause : nouvelle pause", "tries": [
+      {"at": 0, "right": false, "outcome": "wrong"},
+      {"at": 0, "right": false, "outcome": "wrong"},
+      {"at": 0, "right": false, "outcome": "wrong"},
+      {"at": 0, "right": false, "outcome": "wrong"},
+      {"at": 0, "right": false, "outcome": "wait"},
+      {"at": 61, "right": false, "outcome": "wait"},
+      {"at": 62, "right": true, "outcome": "wait"},
+      {"at": 122, "right": true, "outcome": "ok"}
+    ]},
+    {"name": "Horloge reculée : la pause ne dure pas sans fin", "tries": [
+      {"at": 9000, "right": false, "outcome": "wrong"},
+      {"at": 9000, "right": false, "outcome": "wrong"},
+      {"at": 9000, "right": false, "outcome": "wrong"},
+      {"at": 9000, "right": false, "outcome": "wrong"},
+      {"at": 9000, "right": false, "outcome": "wait"},
+      {"at": 100, "right": true, "outcome": "ok"}
+    ]}
+  ]
+}

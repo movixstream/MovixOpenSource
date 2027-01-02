@@ -24,7 +24,8 @@ const VIP_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
  * Vérifie si une clé d'accès est valide dans la table `access_keys` MySQL.
  * 
  * @param {string} accessKey - La clé d'accès à vérifier
- * @returns {Promise<{vip: boolean, expiresAt: string|null, duration: string|null}>}
+ * @returns {Promise<{vip: boolean, expiresAt: string|null, duration: string|null, unavailable?: boolean}>}
+ *   `unavailable` : la base n'a pas répondu, la clé n'est donc pas refusée.
  */
 async function verifyAccessKey(accessKey) {
     // Pas de clé = pas VIP
@@ -59,7 +60,7 @@ async function verifyAccessKey(accessKey) {
         const pool = getPool();
         if (!pool) {
             console.warn('[checkVip] MySQL pool not available');
-            return { vip: false, expiresAt: null, duration: null };
+            return { vip: false, expiresAt: null, duration: null, unavailable: true };
         }
 
         const [rows] = await pool.execute(
@@ -102,7 +103,7 @@ async function verifyAccessKey(accessKey) {
     } catch (error) {
         console.error('[checkVip] Error verifying access key:', error.message);
         // En cas d'erreur DB, ne pas bloquer — retourner non-VIP
-        return { vip: false, expiresAt: null, duration: null };
+        return { vip: false, expiresAt: null, duration: null, unavailable: true };
     }
 }
 
@@ -123,6 +124,7 @@ function lookalikeForm(key) {
  * @param {string} accessKey - La clé tapée
  * @returns {Promise<string|null>} La clé exacte en base, ou null si aucune
  *   ou plusieurs clés correspondent.
+ * @throws si la base ne répond pas : la clé n'est alors ni trouvée ni refusée.
  */
 async function resolveLookalikeAccessKey(accessKey) {
     if (typeof accessKey !== 'string') return null;
@@ -136,22 +138,17 @@ async function resolveLookalikeAccessKey(accessKey) {
         .replace(/[\\%_]/g, (c) => `\\${c}`)
         .replace(LOOKALIKE_CHARS, '_');
 
-    try {
-        const pool = getPool();
-        if (!pool) return null;
-        const [rows] = await pool.execute(
-            'SELECT key_value FROM access_keys WHERE key_value LIKE ? LIMIT 10',
-            [pattern]
-        );
-        const wanted = lookalikeForm(typed);
-        const matches = rows
-            .map((row) => row.key_value)
-            .filter((value) => typeof value === 'string' && lookalikeForm(value) === wanted);
-        return matches.length === 1 ? matches[0] : null;
-    } catch (error) {
-        console.error('[checkVip] Error resolving lookalike key:', error.message);
-        return null;
-    }
+    const pool = getPool();
+    if (!pool) throw new Error('MySQL pool not available');
+    const [rows] = await pool.execute(
+        'SELECT key_value FROM access_keys WHERE key_value LIKE ? LIMIT 10',
+        [pattern]
+    );
+    const wanted = lookalikeForm(typed);
+    const matches = rows
+        .map((row) => row.key_value)
+        .filter((value) => typeof value === 'string' && lookalikeForm(value) === wanted);
+    return matches.length === 1 ? matches[0] : null;
 }
 
 /**

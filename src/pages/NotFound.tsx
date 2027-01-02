@@ -157,7 +157,7 @@ const NotFound = () => {
             className="flex flex-col sm:flex-row justify-center gap-3"
           >
             <Link to="/">
-              <Button className="bg-red-600 hover:bg-red-500 text-white h-11 px-6 gap-2 w-full sm:w-auto">
+              <Button className="bg-red-600 hover:bg-red-700 text-white h-11 px-6 gap-2 w-full sm:w-auto">
                 <ArrowLeft className="w-4 h-4" />
                 {t('notFound.backHome')}
               </Button>

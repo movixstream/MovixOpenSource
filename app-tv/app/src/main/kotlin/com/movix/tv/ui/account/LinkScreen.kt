@@ -194,7 +194,7 @@ private fun Step(n: Int, text: androidx.compose.ui.text.AnnotatedString) {
 
 /** QR dessiné à la main (modules noirs sur la carte claire), recalculé seulement si l'URL change. */
 @Composable
-private fun Qr(content: String, modifier: Modifier) {
+internal fun Qr(content: String, modifier: Modifier) {
     val qr = remember(content) { runCatching { QrCode.encodeText(content, QrCode.Ecc.MEDIUM) }.getOrNull() } ?: return
     Canvas(modifier) {
         val cell = size.minDimension / qr.size
