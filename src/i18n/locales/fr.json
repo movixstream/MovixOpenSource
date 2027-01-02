@@ -9342,7 +9342,7 @@
       "checkYourselfTitle": "Vérifier le flux toi-même",
       "checkYourselfBody": "Si tu veux voir précisément ce qui passe dans l'iframe (URL du flux, résolution réelle, codec, bitrate), tu peux installer une extension de type « video stream detector » — par exemple Video DownloadHelper, Stream Detector, ou HLS Video Saver. Elle sniff les requêtes média en arrière-plan et te liste les flux avec leurs caractéristiques brutes. Ça donne l'info réelle sans dépendre de l'UI du provider.",
       "tipTitle": "Astuce",
-      "tipBody": "Si tu cherches la meilleure qualité : privilégie un lecteur HLS. Parmi les embeds, Doodstream / Seekstream / Vidplay sont les meilleurs plafonds (1080p). Uqload et Sibnet sont à éviter si tu vises 1080p."
+      "tipBody": "Si tu cherches la meilleure qualité : privilégie un lecteur HLS. Parmi les embeds, Doodstream / Seekstream / Vidplay sont les meilleurs plafonds (1080p). Uqload et Sibnet sont à éviter si tu vises 1080p. Connexion lente ou petit écran ? Choisis une « Qualité maximale » dans Paramètres → Priorité. Elle vaut pour cet appareil seulement."
     },
     "sousTitres": {
       "title": "Sous-titres",
@@ -9350,7 +9350,7 @@
       "introTitle": "Deux sources de sous-titres",
       "introBody": "Sur Movix, les sous-titres viennent soit du flux HLS directement (piste embarquée par l'uploader), soit de sources externes récupérées à la demande. Le menu engrenage du lecteur HLS est ton point de contrôle unique.",
       "hlsTitle": "En lecteur HLS",
-      "hlsBody": "Ouvre le menu engrenage, va dans la section « Sous-titres ». Tu trouves toutes les pistes natives du flux + celles téléchargées depuis les sources externes. Clique sur une piste pour l'activer. Clique à nouveau pour désactiver.",
+      "hlsBody": "Ouvre le menu engrenage, va dans la section « Sous-titres ». Tu trouves toutes les pistes natives du flux + celles téléchargées depuis les sources externes. Clique sur une piste pour l'activer. Clique à nouveau pour désactiver. Sans choix de ta part, Movix active les sous-titres français quand le son est étranger, et les cherche en ligne si la source n'en a pas (sauf en VOSTFR).",
       "externalTitle": "Sources externes (téléchargement à la demande)",
       "externalBody": "Si la source native n'a pas ta langue, Movix interroge plusieurs fournisseurs de sous-titres pour ce film ou cet épisode et affiche tout d'un coup. Filtre par langue, par source, ou tape un bout de nom de release pour retrouver la version qui colle à ta vidéo. Clique sur un résultat : la piste est téléchargée à la volée et devient active.",
       "translateTitle": "Traduction automatique",
@@ -9563,7 +9563,7 @@
       "switchTitle": "Changer de profil",
       "switchBody": "Tu peux switcher de profil sans te reconnecter : clique sur ton avatar en haut à droite → « Changer de profil » → choisis un autre profil. Ton historique et tes listes suivent le profil actif, pas le compte. La page <1>Sélection de profil</1> s'affiche aussi à chaque nouveau login.",
       "limitsTitle": "Limites",
-      "limitsBody": "Pas de PIN / mot de passe par profil pour l'instant : n'importe qui ayant accès au compte peut switcher vers n'importe quel profil. Si tu as besoin de vraiment bloquer l'accès à un profil (ex : un enfant curieux), crée un compte séparé pour lui. Les restrictions d'âge protègent contre l'affichage accidentel, pas contre un utilisateur déterminé."
+      "limitsBody": "Un code parental à 4 chiffres, facultatif, protège les limites d'âge. Crée-le dans « Gérer les profils ». Il est demandé sur tous les appareils du compte pour lever une limite, ajouter ou supprimer un profil, ou passer sur un profil moins limité. Sans code, toute personne qui a accès au compte peut changer de profil. Code oublié : reconnecte-toi au compte pour en choisir un autre."
     },
     "vip": {
       "title": "Devenir VIP",
@@ -9685,7 +9685,7 @@
       "extensionTitle": "Certaines sources exigent l'extension",
       "extensionBody": "Quelques sources Live TV (notamment WiFlix et certains flux LiveTV sport) exigent que l'<1>extension navigateur Movix</1> soit installée pour extraire le flux — sinon la page affiche un message « Extension requise ». L'app Android intègre déjà l'extension par défaut, rien à installer dans ce cas.",
       "limitsTitle": "Limites",
-      "limitsBody": "Stabilité variable : les flux TV en direct sont repris de sources tierces qui peuvent tomber sans préavis. La qualité va de 480p à 1080p selon la source. Certaines chaînes françaises (notamment sport) appliquent un géoblocage France — pas de souci si tu es en France. En dehors, utilise un VPN ou un DNS <1>1.1.1.1</1>. Les chaînes enfants n'ont pas de contrôle parental dédié sur Live TV (utilise un profil adulte/enfant Movix séparé). Les matchs en direct peuvent avoir 10-60 secondes de décalage par rapport à la diffusion officielle — c'est le coût de la rediffusion."
+      "limitsBody": "Stabilité variable : les flux TV en direct sont repris de sources tierces qui peuvent tomber sans préavis. La qualité va de 480p à 1080p selon la source. Certaines chaînes françaises (notamment sport) appliquent un géoblocage France — pas de souci si tu es en France. En dehors, utilise un VPN ou un DNS <1>1.1.1.1</1>. Les chaînes n'ont pas de classification d'âge : Live TV est masquée pour un profil limité. Les matchs en direct peuvent avoir 10-60 secondes de décalage par rapport à la diffusion officielle — c'est le coût de la rediffusion."
     },
     "extraction": {
       "title": "Contrôler les extracteurs",
@@ -9707,7 +9707,7 @@
     "prioriteSources": {
       "title": "Priorité des sources",
       "heroSub": "Réordonner les sources et les hosters, épingler tes préférés, créer des hosters perso avec regex.",
-      "introBody": "Quand tu lances un film ou un épisode, Movix essaie plusieurs sources en parallèle (FStream, Lynx, Nightflix, Omega, Multi, Frembed, Viper, Vox, Nexus, Bravo…) et auto-sélectionne la première disponible. Par défaut l'ordre est figé. Cette section te permet de définir TON ordre — pour favoriser les sources que tu trouves les plus fiables ou les plus rapides chez toi.",
+      "introBody": "Quand tu lances un film ou un épisode, Movix essaie plusieurs sources en parallèle (FStream, Lynx, Nightflix, Omega, Multi, Frembed, Viper, Vox, Nexus, Bravo…) et en choisit une : ta langue préférée d'abord, puis une source en 720p ou plus. L'ordre des sources départage, et une source épinglée passe devant. Cette section te permet de définir TON ordre — pour favoriser les sources que tu trouves les plus fiables ou les plus rapides chez toi.",
       "whereTitle": "Où ça se trouve",
       "whereBody": "Va dans Paramètres → Priorité. Deux onglets : Films & Séries d'un côté, Animés de l'autre (les animés sont triés par langue : VF, VOSTFR, VJ, VA…). Chaque onglet a une liste Sources (top-level) et une liste Ordre des hosters (Voe, Uqload, etc.).",
       "stepsTitle": "Les 4 actions principales",
@@ -9790,7 +9790,7 @@
       "link3": "Choisis le profil à utiliser sur la télé, puis appuie sur « Connecter la télé ». Le code change toutes les 10 minutes : s'il a expiré, tape celui qui s'affiche maintenant.",
       "linkBody": "Une fois reliée, la télé synchronise la reprise, l'historique et « À voir » avec le site. Elle importe aussi le VIP du profil choisi. Sans compte, l'appli marche aussi. Autre façon d'avoir le VIP : entre une clé dans Paramètres › Clé VIP. Pour déconnecter la télé, supprime-la des sessions de ton compte, dans les <1>Paramètres</1> du site. Tu peux aussi choisir « Se déconnecter » dans Paramètres › Compte, sur la télé.",
       "updateTitle": "Mettre à jour",
-      "updateBody": "Movix TV cherche seule les mises à jour, au plus une fois toutes les 12 heures. Quand une version sort, un bandeau s'affiche. Tu peux aussi vérifier dans Paramètres › Mise à jour › « Rechercher une mise à jour ». La première fois, la télé ouvre un écran pour autoriser Movix à installer des applis. Active l'option, reviens dans Movix, puis appuie de nouveau sur « Installer ».",
+      "updateBody": "Movix TV cherche seule les mises à jour, au plus une fois par jour. Quand une version sort, un bandeau s'affiche. Tu peux aussi vérifier dans Paramètres › Mise à jour › « Rechercher une mise à jour ». La première fois, la télé ouvre un écran pour autoriser Movix à installer des applis. Active l'option, reviens dans Movix, puis appuie de nouveau sur « Installer ».",
       "troubleTitle": "Ça bloque ?",
       "troubleIntro": "Trouve ton souci ou le message affiché : la solution est juste en dessous.",
       "causeOptionsTitle": "Je ne trouve pas les options",
@@ -9828,7 +9828,7 @@
       "link3": "Choisis le profil à utiliser sur la télé, puis appuie sur « Connecter la télé ». Le code change toutes les 10 minutes : s'il a expiré, tape celui qui s'affiche maintenant.",
       "linkBody": "Une fois reliée, la télé synchronise la reprise, l'historique et « À voir » avec le site. Elle importe aussi le VIP du profil choisi. Sans compte, l'appli marche aussi. Autre façon d'avoir le VIP : entre une clé dans Paramètres › Clé VIP. Pour déconnecter la télé, supprime-la des sessions de ton compte, dans les <1>Paramètres</1> du site. Tu peux aussi choisir « Se déconnecter » dans Paramètres › Compte, sur la télé.",
       "updateTitle": "Mettre à jour",
-      "updateBody": "Movix TV cherche seule les mises à jour, au plus une fois toutes les 12 heures. Quand une version sort, un bandeau s'affiche. Tu peux aussi vérifier dans Paramètres › Mise à jour › « Rechercher une mise à jour ». La première fois, la télé ouvre un écran pour autoriser Movix à installer des applis. Active l'option, reviens dans Movix, puis appuie de nouveau sur « Installer ».",
+      "updateBody": "Movix TV cherche seule les mises à jour, au plus une fois par jour. Quand une version sort, un bandeau s'affiche. Tu peux aussi vérifier dans Paramètres › Mise à jour › « Rechercher une mise à jour ». La première fois, la télé ouvre un écran pour autoriser Movix à installer des applis. Active l'option, reviens dans Movix, puis appuie de nouveau sur « Installer ».",
       "troubleTitle": "Ça bloque ?",
       "troubleIntro": "Trouve ton souci ou le message affiché : la solution est juste en dessous.",
       "causeOptionsTitle": "Je ne trouve pas « Sources inconnues »",
@@ -9866,7 +9866,7 @@
       "link3": "Choisis le profil à utiliser sur la télé, puis appuie sur « Connecter la télé ». Le code change toutes les 10 minutes : s'il a expiré, tape celui qui s'affiche maintenant.",
       "linkBody": "Une fois reliée, la télé synchronise la reprise, l'historique et « À voir » avec le site. Elle importe aussi le VIP du profil choisi. Sans compte, l'appli marche aussi. Autre façon d'avoir le VIP : entre une clé dans Paramètres › Clé VIP. Pour déconnecter la télé, supprime-la des sessions de ton compte, dans les <1>Paramètres</1> du site. Tu peux aussi choisir « Se déconnecter » dans Paramètres › Compte, sur la télé.",
       "updateTitle": "Mettre à jour",
-      "updateBody": "Movix TV cherche seule les mises à jour, au plus une fois toutes les 12 heures. Quand une version sort, un bandeau s'affiche. Tu peux aussi vérifier dans Paramètres › Mise à jour › « Rechercher une mise à jour ». La première fois, la télé ouvre un écran pour autoriser Movix à installer des applis. Active l'option, reviens dans Movix, puis appuie de nouveau sur « Installer ».",
+      "updateBody": "Movix TV cherche seule les mises à jour, au plus une fois par jour. Quand une version sort, un bandeau s'affiche. Tu peux aussi vérifier dans Paramètres › Mise à jour › « Rechercher une mise à jour ». La première fois, la télé ouvre un écran pour autoriser Movix à installer des applis. Active l'option, reviens dans Movix, puis appuie de nouveau sur « Installer ».",
       "troubleTitle": "Ça bloque ?",
       "troubleIntro": "Trouve ton souci ou le message affiché : la solution est juste en dessous.",
       "causeOptionsTitle": "Je ne trouve pas « Sources inconnues »",
