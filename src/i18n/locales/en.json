@@ -9402,7 +9402,7 @@
       "checkYourselfTitle": "Check the stream yourself",
       "checkYourselfBody": "To see exactly what's going through the embed iframe (stream URL, real resolution, codec, bitrate), install a 'video stream detector' extension — for example Video DownloadHelper, Stream Detector, or HLS Video Saver. It sniffs media requests in the background and lists the streams with their raw characteristics. This gives you the real info without depending on the provider's UI.",
       "tipTitle": "Tip",
-      "tipBody": "Want the best quality? Go HLS. Among embeds, Doodstream / Seekstream / Vidplay are the best ceilings (1080p). Avoid Uqload and Sibnet if you're targeting 1080p."
+      "tipBody": "Want the best quality? Go HLS. Among embeds, Doodstream / Seekstream / Vidplay are the best ceilings (1080p). Avoid Uqload and Sibnet if you're targeting 1080p. Slow connection or small screen? Pick a \"Maximum quality\" in Settings → Priority. It only applies to this device."
     },
     "sousTitres": {
       "title": "Subtitles",
@@ -9745,7 +9745,7 @@
       "extensionTitle": "Some sources require the extension",
       "extensionBody": "A few Live TV sources (WiFlix and some LiveTV sport streams) require the <1>Movix browser extension</1> to extract the stream — otherwise the page shows an 'Extension required' message. The Android app already embeds the extension by default, nothing to install in that case.",
       "limitsTitle": "Limits",
-      "limitsBody": "Variable stability: live TV streams are relayed from third-party sources that can drop without notice. Quality ranges from 480p to 1080p depending on source. Some French channels (particularly sport) geoblock to France — no issue if you're in France. Outside, use a VPN or a DNS like <1>1.1.1.1</1>. Kids channels have no dedicated parental control on Live TV (use a separate adult/kids Movix profile). Live matches can lag 10-60 seconds behind the official broadcast — that's the cost of rebroadcasting."
+      "limitsBody": "Variable stability: live TV streams are relayed from third-party sources that can drop without notice. Quality ranges from 480p to 1080p depending on source. Some French channels (particularly sport) geoblock to France — no issue if you're in France. Outside, use a VPN or a DNS like <1>1.1.1.1</1>. Channels have no age rating: Live TV is hidden for age-restricted profiles. Live matches can lag 10-60 seconds behind the official broadcast — that's the cost of rebroadcasting."
     },
     "extraction": {
       "title": "Control the extractors",
