@@ -148,7 +148,7 @@ Cas partagés : `watchparty-tv.json` (télés) et `watchpartySyncPolicy.json` (s
 - L'hôte change d'épisode : les autres ouvrent le même. Un invité ne passe pas à l'épisode suivant tout seul.
 - Un flux qui demande des en-têtes, ou lié à l'appareil, n'est pas proposé aux autres.
 - Un salon réunit des inconnus : les télés masquent la WatchParty pour un profil limité, et quittent le salon si la limite arrive en cours de route.
-- Restent sur le site : exclure quelqu'un, reprendre les commandes, le minuteur et le vote de pause.
+- Lancer un minuteur ou un vote de pause se fait sur le site. Les télés votent et peuvent annuler la pause.
 
 ## Passer l'intro
 
@@ -205,6 +205,15 @@ Cas partagés : `listes-partagees.json`.
 - Un code se tape seul ou avec son adresse. Chaque titre n'est montré qu'une fois.
 - Une liste vient d'un autre membre : seules les affiches de TMDB et les avatars de Movix sont chargés.
 
+## Saisons et épisodes à venir
+
+Cas partagés : `saisons.json`, `episodes-sortis.json` et `episodes-a-venir.json`. Code du site et de LG : `src/utils/tvSeasons.ts` et `src/utils/episodeDates.ts`.
+
+- Une saison sans épisode n'est pas montrée. Une saison compte dès que son premier épisode est sorti.
+- Sans heure connue, un épisode est sorti dès le jour annoncé. Avant, sa date est affichée.
+- Heure connue (`heure-de-sortie.json`) : l'épisode sort à cette heure, à l'heure de l'appareil.
+- Date absente ou impossible : rien n'est affiché.
+
 ## Mon année et Demandes
 
 Cas partagés : `annee-demandes.json`.
@@ -219,6 +228,7 @@ Cas partagés : `annee-demandes.json`.
 
 Liste unique : `src/data/rows.json`, lue par toutes les applis. Une rangée ajoutée, déplacée ou renommée l'est dans ce fichier seulement.
 
+- Cas partagés des recommandations : `recommandations.json`.
 - « Reprendre » vient toujours en premier, avant la liste `home`.
 - `params` : demande TMDB. Une valeur comme `-120` est la date d'il y a 120 jours.
 - `rank` : Top 10, dix titres numérotés. `anime` : catalogue des animés, par le serveur.
