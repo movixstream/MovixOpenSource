@@ -3914,6 +3914,10 @@
       "which": "Quelle sortie attends-tu ?",
       "home": "Sortie à la maison",
       "cinema": "Sortie au cinéma"
+    },
+    "show": {
+      "all": "Tous les nouveaux épisodes",
+      "next": "prochain : S{{season}} É{{episode}}"
     }
   },
   "introAnimation": {

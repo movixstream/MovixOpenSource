@@ -63,10 +63,14 @@ test('les jours se comptent au calendrier, pas en tranches de 24 h', (t) => {
 
 const cases = JSON.parse(readFileSync(new URL('./fixtures/alertes-films.json', import.meta.url), 'utf8'));
 
-for (const { nom, alert, server, after } of cases.dates) {
+const series = JSON.parse(readFileSync(new URL('./fixtures/alertes-series.json', import.meta.url), 'utf8'));
+
+for (const { nom, alert, server, after } of [...cases.dates, ...series.dates]) {
   test(`date relue : ${nom}`, () => {
     const next = withReleaseDate(alert, server);
-    assert.deepEqual({ airDate: next.airDate, dismissed: next.dismissed, lastNotified: next.lastNotified ?? null }, after);
+    const { season, episode } = after;
+    if (season !== undefined) assert.deepEqual([next.season, next.episode], [season, episode]);
+    assert.deepEqual({ ...('season' in after ? { season, episode } : {}), airDate: next.airDate, dismissed: next.dismissed, lastNotified: next.lastNotified ?? null }, after);
   });
 }
 
@@ -94,4 +98,31 @@ test('film : sans date, l’alerte attend ; la date arrivée, elle sonne et mèn
   assert.equal(service.checkAlertsToTrigger().alertsToShow.length, 0);
   assert.equal(service.removeAlert('movie_693134'), true);
   assert.equal(service.listAlerts().length, 1);
+});
+
+for (const { nom, now, alerts, due, kept } of series.rappels.filter((c: { fresh: boolean }) => c.fresh)) {
+  test(`rappels : ${nom}`, (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date(now) });
+    stored.clear();
+    const pick = (show: boolean) => JSON.stringify(Object.fromEntries(Object.entries(alerts).filter(([id]) => id.startsWith('show_') === show)));
+    stored.set('episodeReleaseAlerts', pick(false));
+    stored.set('showReleaseAlerts', pick(true));
+    const { alertsToShow, alertsToRemove } = service.checkAlertsToTrigger();
+    assert.deepEqual(alertsToShow.map((a) => a.id), due);
+    assert.deepEqual(Object.keys(alerts).filter((id) => !alertsToRemove.includes(id)).sort(), [...kept].sort());
+  });
+}
+
+test('série : posée sans date, prévenue quand un épisode est annoncé, puis retirée', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2027, 0, 5, 12) });
+  stored.clear();
+  service.addShowAlert(7, 'Série', null, 1);
+  assert.deepEqual(service.checkAlertsToTrigger(), { alertsToShow: [], alertsToRemove: [] });
+  service.addShowAlert(7, 'Série', { season: 2, episode: 1, airDate: '2027-01-06' }, 1);
+  assert.equal(service.listAlerts().length, 1);
+  assert.deepEqual(service.checkAlertsToTrigger().alertsToShow.map((a) => [a.path, a.title, a.message]), [['/tv/7', 'Série', 'alerts.notification.airsTomorrow']]);
+  service.dismissAlert('show_7');
+  assert.equal(service.checkAlertsToTrigger().alertsToShow.length, 0);
+  assert.equal(service.removeAlert('show_7'), true);
+  assert.equal(service.listAlerts().length, 0);
 });

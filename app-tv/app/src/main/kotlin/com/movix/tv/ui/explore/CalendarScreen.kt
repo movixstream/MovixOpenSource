@@ -41,6 +41,7 @@ import com.movix.tv.data.explore.CalendarEvent
 import com.movix.tv.data.explore.DueAlert
 import com.movix.tv.data.explore.MovieRelease
 import com.movix.tv.data.explore.ReleaseAlerts
+import com.movix.tv.data.explore.readAlerts
 import com.movix.tv.data.explore.Explore
 import com.movix.tv.data.local.ContinueHidden
 import com.movix.tv.data.tmdb.MediaItem
@@ -162,7 +163,7 @@ fun AlertBanner(active: Boolean, modifier: Modifier = Modifier) {
     val container = LocalContext.current.container
     val values by container.store.values.collectAsStateWithLifecycle()
     // Relu quand la synchro apporte les alertes posées ailleurs.
-    val raw = listOf(Explore.ALERTS, ReleaseAlerts.MOVIES).associateWith { values[it] }
+    val raw = ReleaseAlerts.KEYS.associateWith { values[it] }
     var shown by remember { mutableStateOf(emptyList<DueAlert>()) }
     // Télé laissée allumée : relu aussi au changement de jour.
     val today by produceState(LocalDate.now()) { while (true) { delay(60_000); value = LocalDate.now() } }
@@ -171,7 +172,8 @@ fun AlertBanner(active: Boolean, modifier: Modifier = Modifier) {
         // Les écritures se font hors de cet effet : elles changent `raw`, qui le relance.
         val fresh = container.appScope.async { container.alertDates.refresh() }.await()
         val now = container.store.snapshot()
-        val found = raw.keys.mapNotNull { key -> now[key]?.let { key to Explore.dueAlerts(it, fresh = fresh) } }
+        val episodes = readAlerts(now[Explore.ALERTS]).keys
+        val found = raw.keys.mapNotNull { key -> now[key]?.let { key to Explore.dueAlerts(it, fresh = fresh, episodes = episodes) } }
         shown = found.flatMap { it.second.first }.sortedWith(compareBy({ it.airDate }, { it.id }))
         val writes = found.filter { (key, result) -> runCatching { Json.parseToJsonElement(now.getValue(key)) }.getOrNull() != Json.parseToJsonElement(result.second) }
         if (writes.isNotEmpty()) container.appScope.launch { writes.forEach { (key, result) -> container.store.set(key, result.second) } }

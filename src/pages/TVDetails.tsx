@@ -26,6 +26,7 @@ import LazySection from '../components/LazySection';
 import SEO from '../components/SEO';
 import i18n from '../i18n';
 import { formatDuration } from '@/utils/duration';
+import { useShowAlert } from '@/hooks/useShowAlert';
 import { useAgeLimit } from '../hooks/useAgeUnrestricted';
 import { ageCertification, getClassificationLabel, isContentAllowed } from '../utils/certificationUtils';
 import { useTvAiringSchedule } from '@/hooks/useTvAiringSchedule';
@@ -290,6 +291,8 @@ const TVDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
       setSelectedEpisode(firstEpisode ? firstEpisode.epi : 1);
     }
   };
+
+  const showAlert = useShowAlert(Number(id), tvShow);
 
   // La route n'a plus de marge haute (l'image passe sous l'en-tête) : les
   // écrans sans image la remettent eux-mêmes (`pt-20`).
@@ -722,6 +725,7 @@ const TVDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
                 aria-haspopup="dialog"
                 onClick={() => setShowAddToList(true)}
               />
+              {showAlert.button && <DetailsActionButton {...showAlert.button} />}
               {ageLimit === 0 && (
                 <DetailsActionButton
                   icon={Network}
@@ -793,6 +797,7 @@ const TVDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
                   aria-pressed={watchStatus.favorite}
                   onClick={() => toggleSeries('favorite')}
                 />
+                {showAlert.button && <DetailsBarIconButton {...showAlert.button} />}
               </>
             ),
           }}
@@ -1212,6 +1217,7 @@ const TVDetails = ({ onRetry }: { onRetry: () => void }): JSX.Element => {
           </DetailsButton>
         </DetailsStickyBar>
 
+        {showAlert.menu}
         {showAddToList && (
           <AddToListMenu
             mediaId={Number(id)}

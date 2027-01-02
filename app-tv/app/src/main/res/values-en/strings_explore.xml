@@ -85,6 +85,7 @@
     <string name="alert_due_and_one">, and one more release</string>
     <string name="alert_due_and_more">, and %d more releases</string>
     <string name="alert_which">Which release are you waiting for?</string>
+    <string name="alert_show_all">All new episodes</string>
     <string name="alert_home">Home release</string>
     <string name="alert_cinema">Theatrical release</string>
     <string name="alert_date_unknown">Date to be announced</string>

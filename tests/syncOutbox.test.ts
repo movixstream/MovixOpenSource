@@ -159,7 +159,7 @@ test('longue coupure : la file repart par paquets que le serveur accepte', async
 const library = {
   ...Object.fromEntries(deconnexion.logout.map(({ key, value }) => [key, JSON.stringify(value)])),
   custom_lists: '[]', shared_list_favorites: '[]', live_tv_favorite_channels: '[]', movixCalendarEntries: '[]',
-  episodeReleaseAlerts: '[]', movieReleaseAlerts: '{}', favorite_movie: '[]', favorites_tv: '[]',
+  episodeReleaseAlerts: '[]', movieReleaseAlerts: '{}', showReleaseAlerts: '{}', favorite_movie: '[]', favorites_tv: '[]',
 };
 const settings = { settings_disable_history: 'true', user_language: 'fr' };
 const vip = { access_code: 'fictif', access_code_expires: 'never', is_vip: 'true' };

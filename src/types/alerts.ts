@@ -29,7 +29,30 @@ export interface MovieAlert {
   dismissed?: boolean;
 }
 
-export type ReleaseAlert = EpisodeAlert | MovieAlert;
+/** Prochain épisode daté d'une série. */
+export interface NextEpisode {
+  season: number;
+  episode: number;
+  /** Jour AAAA-MM-JJ. */
+  airDate: string;
+}
+
+/** Alerte de toute une série (clé `showReleaseAlerts`) : chaque nouvel épisode, tant qu'on ne la retire pas. */
+export interface ShowAlert {
+  id: `show_${string}`;
+  showId: string;
+  showName: string;
+  /** Prochain épisode ; null tous les trois : pas encore de date, l'alerte attend. */
+  season: number | null;
+  episode: number | null;
+  airDate: string | null;
+  notifyBeforeDays: NotifyBeforeDays;
+  createdAt: string;
+  lastNotified?: string;
+  dismissed?: boolean;
+}
+
+export type ReleaseAlert = EpisodeAlert | MovieAlert | ShowAlert;
 
 export interface AlertStorage {
   [alertId: string]: EpisodeAlert;

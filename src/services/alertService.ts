@@ -1,12 +1,13 @@
 import { MAIN_API } from '../config/runtime';
-import { EpisodeAlert, AlertStorage, MovieAlert, MovieAlertRelease, NotificationData, AlertCheckResult, NotifyBeforeDays, ReleaseAlert } from '../types/alerts';
+import { EpisodeAlert, AlertStorage, MovieAlert, MovieAlertRelease, NextEpisode, NotificationData, AlertCheckResult, NotifyBeforeDays, ReleaseAlert, ShowAlert } from '../types/alerts';
 import i18n from '../i18n';
 import { encodeId } from '../utils/idEncoder';
-import { isMovieAlert, readReleaseDates, type ReleaseDates, withReleaseDate } from '../utils/releaseAlerts';
+import { hasOwnAlert, isMovieAlert, isShowAlert, newShowAlert, readReleaseDates, type ReleaseDates, withReleaseDate } from '../utils/releaseAlerts';
 
 const STORAGE_KEY = 'episodeReleaseAlerts';
-// Clé à part : les anciennes versions des applis ne lisent que des épisodes dans la première.
+// Clés à part : les anciennes versions des applis ne lisent que des épisodes dans la première.
 const MOVIE_STORAGE_KEY = 'movieReleaseAlerts';
+const SHOW_STORAGE_KEY = 'showReleaseAlerts';
 const LAST_CHECK_KEY = 'episodeAlertsLastCheck';
 const DEBUG_ALERT_LOGS = import.meta.env.VITE_DEBUG_ALERTS === 'true';
 
@@ -51,13 +52,26 @@ export class AlertService {
     }
   }
 
-  static getMovieAlerts(): Record<string, MovieAlert> {
+  private static read<T>(key: string): Record<string, T> {
     try {
-      const alerts = JSON.parse(localStorage.getItem(MOVIE_STORAGE_KEY) || '{}');
+      const alerts = JSON.parse(localStorage.getItem(key) || '{}');
       return alerts && typeof alerts === 'object' && !Array.isArray(alerts) ? alerts : {};
     } catch {
       return {};
     }
+  }
+
+  static getMovieAlerts(): Record<string, MovieAlert> {
+    return this.read(MOVIE_STORAGE_KEY);
+  }
+
+  static getShowAlerts(): Record<string, ShowAlert> {
+    return this.read(SHOW_STORAGE_KEY);
+  }
+
+  static addShowAlert(showId: number, showName: string, next: NextEpisode | null, notifyBeforeDays: NotifyBeforeDays): boolean {
+    const alert = newShowAlert(showId, showName, next, notifyBeforeDays);
+    return this.edit(alert.id, () => alert);
   }
 
   static getMovieAlert(movieId: number): MovieAlert | null {
@@ -69,21 +83,21 @@ export class AlertService {
     return this.edit(id, () => ({ id, movieId, title, release, airDate, notifyBeforeDays, createdAt: new Date().toISOString(), dismissed: false }));
   }
 
-  /** Films et épisodes ensemble. */
+  /** Films, séries et épisodes ensemble. */
   static listAlerts(): ReleaseAlert[] {
-    return [...Object.values(this.getAllAlerts()), ...Object.values(this.getMovieAlerts())];
+    return [...Object.values(this.getAllAlerts()), ...Object.values(this.getMovieAlerts()), ...Object.values(this.getShowAlerts())];
   }
 
-  /** Change une alerte de film ou d'épisode ; `undefined` la retire. @returns faux si elle n'existe pas ou si le stockage refuse */
+  /** Change une alerte ; `undefined` la retire. @returns faux si elle n'existe pas ou si le stockage refuse */
   private static edit(alertId: string, change: (alert: ReleaseAlert | undefined) => ReleaseAlert | undefined): boolean {
-    const isMovie = alertId.startsWith('movie_');
-    const alerts: Record<string, ReleaseAlert> = isMovie ? this.getMovieAlerts() : this.getAllAlerts();
+    const key = alertId.startsWith('movie_') ? MOVIE_STORAGE_KEY : isShowAlert({ id: alertId }) ? SHOW_STORAGE_KEY : STORAGE_KEY;
+    const alerts = this.read<ReleaseAlert>(key);
     const next = change(alerts[alertId]);
     if (!next && !alerts[alertId]) return false;
     if (next) alerts[alertId] = next;
     else delete alerts[alertId];
     try {
-      localStorage.setItem(isMovie ? MOVIE_STORAGE_KEY : STORAGE_KEY, JSON.stringify(alerts));
+      localStorage.setItem(key, JSON.stringify(alerts));
       return true;
     } catch (error) {
       console.error('Error saving alerts to localStorage:', error);
@@ -189,6 +203,7 @@ export class AlertService {
    */
   static checkAlertsToTrigger(): AlertCheckResult {
     const alerts = this.listAlerts();
+    const episodes = this.getAllAlerts();
     const now = new Date();
     const alertsToShow: NotificationData[] = [];
     const alertsToRemove: string[] = [];
@@ -197,7 +212,7 @@ export class AlertService {
     debugAlertLog('All alerts:', alerts);
 
     alerts.forEach(alert => {
-      // Film sans date : l'alerte attend.
+      // Film ou série sans date : l'alerte attend.
       if (!alert.airDate) return;
       const daysDiff = daysUntil(alert.airDate, now);
 
@@ -213,9 +228,13 @@ export class AlertService {
 
       // If the episode has already aired, remove the alert
       if (daysDiff < 0) {
+        // Celle d'une série attend l'épisode suivant.
+        if (isShowAlert(alert)) return;
         alertsToRemove.push(alert.id);
         return;
       }
+
+      if (isShowAlert(alert) && hasOwnAlert(alert, episodes)) return;
 
       // Skip if user dismissed this alert permanently
       if (alert.dismissed === true) {
@@ -262,7 +281,7 @@ export class AlertService {
       const when = daysUntilAir === 0 ? 'Today' : daysUntilAir === 1 ? 'Tomorrow' : 'InDays';
       return i18n.t(`alerts.notification.${alert.release}${when}`, { title: alert.title, count: daysUntilAir });
     }
-    const episodeText = alert.episodeName 
+    const episodeText = !isShowAlert(alert) && alert.episodeName 
       ? i18n.t('alerts.notification.episodeWithName', { season: alert.season, episode: alert.episode, episodeName: alert.episodeName })
       : i18n.t('alerts.notification.episodeWithoutName', { season: alert.season, episode: alert.episode });
 

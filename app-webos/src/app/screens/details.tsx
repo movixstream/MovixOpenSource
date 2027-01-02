@@ -7,7 +7,8 @@ import { awaitedReleases, formatMovieReleaseDate } from '../../../../src/utils/m
 import { serverEpisodeMap } from '../../../../src/utils/titleHistoryMerge';
 import * as account from '../lib/account';
 import * as anime from '../lib/anime';
-import { addMovieAlert, alertId, ALERTS, alerts, movieAlertId, movieAlerts, removeMovieAlert, toggleAlert } from '../lib/explore';
+import { showAlertId } from '../../../../src/utils/releaseAlerts';
+import { addMovieAlert, addShowAlert, alertId, ALERTS, alerts, movieAlertId, movieAlerts, removeMovieAlert, removeShowAlert, showAlerts, toggleAlert } from '../lib/explore';
 import { KEY, onKeys, untouched } from '../lib/focus';
 import { episodesText, failure, genresText, lengthText, seasonName, showStatus, stars, t, tmdbLang, unreleased } from '../lib/i18n';
 import * as library from '../lib/library';
@@ -39,7 +40,7 @@ export const Blocked = ({ age }: { age: number | null }) => (
 );
 const certification = (raw: string) => (certificationAge(raw) === 0 ? t('rating_all_ages') : /^\d+$/.test(raw) ? `${raw}+` : raw);
 /** Fiche provisoire, le temps que la vraie arrive. */
-const stub = (i: Item): Details => ({ ...i, runtime: 0, genres: [], animation: false, imdb: null, seasons: [], aired: 0, status: '', lastAired: null, saga: null, makers: [], cast: [], videos: [], trailer: null, similar: [], age: null, studio: '', rated: '' });
+const stub = (i: Item): Details => ({ ...i, runtime: 0, genres: [], animation: false, imdb: null, seasons: [], aired: 0, status: '', lastAired: null, saga: null, makers: [], cast: [], videos: [], trailer: null, similar: [], age: null, studio: '', next: null, rated: '' });
 
 export function DetailsScreen({ type, id, preview }: { type: MediaType; id: number; preview?: Item }) {
   useStore();
@@ -54,8 +55,8 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   const [held, setHeld] = useState<Episode | null>(null);
   const known = useLoad(() => account.titleHistory(type, id), [type, id]).value || null;
   const history = tv ? known : null;
-  /** Alerte d'un film en cours de réglage : la sortie, puis le délai. */
-  const [asking, setAsking] = useState<MovieAlertRelease | 'which' | null>(null);
+  /** Alerte en cours de réglage : la sortie d'un film (ou toute la série), puis le délai. */
+  const [asking, setAsking] = useState<MovieAlertRelease | 'which' | 'show' | null>(null);
   const me = (account.account() || { profileId: '' }).profileId;
   /** `null` : nombres pas reçus, les pouces restent seuls. */
   const [votes, setVotes] = useState<Votes | null>(null);
@@ -160,6 +161,8 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   const listable = canWatchlist(d, known);
   const awaited = d.releases ? awaitedReleases(d.releases, toDateKey(new Date())) : [];
   const filmAlert = !tv && !!movieAlerts()[movieAlertId(id)];
+  const showAlert = tv && !!showAlerts()[showAlertId(id)];
+  const ended = d.status === 'Ended' || d.status === 'Canceled';
   const releaseDay = (r: MovieAlertRelease) => formatMovieReleaseDate(d.releases![r], tmdbLang()) || t('alert_date_unknown');
   const video = d.trailer;
   /** Une série ne se lit pas encore vue : son résumé suit celui des épisodes, comme sur le site. */
@@ -173,7 +176,7 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
   /** Pas encore sorti : on peut demander à être prévenu, pas le marquer vu. */
   const soon = !!held && !!held.airDate && held.airDate > toDateKey(new Date());
   /** Sans date dans une série en cours : pas sorti non plus, et aucun jour où prévenir. */
-  const undated = !!held && !inMode && !held.airDate && d.status !== 'Ended' && d.status !== 'Canceled';
+  const undated = !!held && !inMode && !held.airDate && !ended;
   const alerted = !!held && !!alerts()[alertId(id, season, held.number)];
   const before = held && eps.value ? eps.value.filter((e) => e.number < held.number) : [];
   return (
@@ -211,6 +214,9 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
           <Button class={listable ? '' : 'no'} icon={listed ? 'check' : 'plus'} label={t(listed ? 'action_watchlist_remove' : 'action_watchlist_add')} onOk={() => listable && shelves.toggle('watchlist', d)} />
           {(filmAlert || awaited.length > 0) && (
             <Button icon="bell" label={t(filmAlert ? 'alert_active' : 'alert_add')} onOk={() => (filmAlert ? removeMovieAlert(id) : setAsking(awaited.length > 1 ? 'which' : awaited[0]))} />
+          )}
+          {tv && (showAlert || (!!d.status && !ended)) && (
+            <Button icon="bell" label={t(showAlert ? 'alert_active' : 'alert_add')} onOk={() => (showAlert ? removeShowAlert(id) : setAsking('show'))} />
           )}
           <IconButton icon="heart" full={liked} label={t(liked ? 'action_favorite_remove' : 'action_favorite_add')} onOk={() => shelves.toggle('favorites', d)} />
           <IconButton
@@ -305,13 +311,13 @@ export function DetailsScreen({ type, id, preview }: { type: MediaType; id: numb
         <Menu
           key={asking}
           title={d.title}
-          sub={asking === 'which' ? t('alert_which') : `${t(`alert_${asking}`)} · ${releaseDay(asking)}`}
+          sub={asking === 'which' ? t('alert_which') : asking === 'show' ? t('alert_show_all') : `${t(`alert_${asking}`)} · ${releaseDay(asking)}`}
           picture={image(d.backdrop, 'w500') || image(d.poster, 'w342')}
           onClose={() => setAsking(null)}
           actions={
             asking === 'which'
               ? awaited.map((r) => ({ icon: r === 'home' ? 'home' : 'film', label: `${t(`alert_${r}`)} · ${releaseDay(r)}`, onOk: () => setAsking(r) }))
-              : ([[0, 'alert_same_day'], [1, 'alert_day_before'], [7, 'alert_week_before']] as Array<[0 | 1 | 7, string]>).map(([days, label]) => ({ icon: 'bell', label: t(label), onOk: () => addMovieAlert(d, asking, d.releases![asking], days) }))
+              : ([[0, 'alert_same_day'], [1, 'alert_day_before'], [7, 'alert_week_before']] as Array<[0 | 1 | 7, string]>).map(([days, label]) => ({ icon: 'bell', label: t(label), onOk: () => (asking === 'show' ? addShowAlert(d, days) : addMovieAlert(d, asking, d.releases![asking], days)) }))
           }
         />
       )}

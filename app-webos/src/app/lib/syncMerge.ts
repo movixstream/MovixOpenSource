@@ -4,7 +4,7 @@ import { SyncOp, computeSyncOps, getArrayItemIdentity } from '../../../../src/ut
 /** Fusion entre la bibliothèque de la télé et le profil du serveur (port de `SyncMerge.kt`). Fonctions pures. */
 type Values = { [key: string]: string };
 type Json = any;
-const SYNCED = /^(progress_\d+|progress_tv_\d+_s\d+_e\d+|continueWatching|watchlist_(movie|tv)|watched_(movie|tv)|watched_episodes_tv_\d+|anti_spoiler|favorite_(movie|collections)|favorites_tv|watchlist_collections|custom_lists|live_tv_favorite_channels|episodeReleaseAlerts|movieReleaseAlerts)$/;
+const SYNCED = /^(progress_\d+|progress_tv_\d+_s\d+_e\d+|continueWatching|watchlist_(movie|tv)|watched_(movie|tv)|watched_episodes_tv_\d+|anti_spoiler|favorite_(movie|collections)|favorites_tv|watchlist_collections|custom_lists|live_tv_favorite_channels|episodeReleaseAlerts|movieReleaseAlerts|showReleaseAlerts)$/;
 /** Réglages du compte que la télé suit sans jamais les envoyer : historique, recommandations, collecte de données, passages à sauter. */
 const RECEIVED = ['settings_disable_history', 'settings_disable_recommendations', 'privacy_data_collection', 'playerSkipSegments'];
 export const isSent = (key: string) => SYNCED.test(key) || isFollowed(key);

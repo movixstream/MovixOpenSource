@@ -166,14 +166,15 @@ object Explore {
         return (resumed.take(100) + listed.take(100)).distinct()
     }
 
-    /** Une alerte vaut pour son épisode, pas pour toute la série ; celle d'un film, pour la sortie choisie. */
+    /** L'alerte d'un épisode vaut pour lui seul ; celle d'une série, pour son prochain épisode ; celle d'un film, pour la sortie choisie. */
     fun alertEvents(values: Map<String, String>): List<CalendarEvent> = episodeEvents(values) + readAlerts(values[ReleaseAlerts.MOVIES]).values.mapNotNull { raw ->
         val alert = raw as? JsonObject ?: return@mapNotNull null
         val kind = if (alert.field("release") == MovieRelease.CINEMA.path) CalendarEvent.Kind.CINEMA else CalendarEvent.Kind.DIGITAL
         CalendarEvent(alert.field("airDate")?.take(10) ?: return@mapNotNull null, MediaType.MOVIE, alert.field("movieId")?.toIntOrNull() ?: return@mapNotNull null, kind, true)
     }
 
-    private fun episodeEvents(values: Map<String, String>): List<CalendarEvent> = readAlerts(values[ALERTS]).values.mapNotNull { raw ->
+    private fun episodeEvents(values: Map<String, String>): List<CalendarEvent> =
+        (readAlerts(values[ALERTS]).values + readAlerts(values[ReleaseAlerts.SHOWS]).values).mapNotNull { raw ->
         val alert = raw as? JsonObject ?: return@mapNotNull null
         CalendarEvent(
             alert.field("airDate")?.take(10) ?: return@mapNotNull null, MediaType.TV, alert.field("showId")?.toIntOrNull() ?: return@mapNotNull null,
@@ -258,16 +259,18 @@ object Explore {
 
     /**
      * Alertes à montrer, et la valeur à garder : un titre déjà sorti part, sauf si sa date n'a pas pu être relue
-     * ([fresh] faux) ; une alerte montrée attend 12 h.
+     * ([fresh] faux) ; une alerte montrée attend 12 h. Celle d'une série reste, et se tait si l'épisode
+     * a déjà sa cloche ([episodes] : identifiants des alertes d'épisodes).
      */
-    fun dueAlerts(raw: String?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault(), fresh: Boolean = true): Pair<List<DueAlert>, String> {
+    fun dueAlerts(raw: String?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault(), fresh: Boolean = true, episodes: Set<String> = emptySet()): Pair<List<DueAlert>, String> {
         val due = mutableListOf<DueAlert>()
         val kept = linkedMapOf<String, JsonElement>()
         for ((id, value) in readAlerts(raw).toSortedMap()) {
             kept[id] = value
             val alert = value as? JsonObject ?: continue
             val airDate = alert.field("airDate")?.take(10) ?: continue
-            if (airDate < day(now, zone)) { if (fresh) kept -= id; continue }
+            if (airDate < day(now, zone)) { if (fresh && !ReleaseAlerts.isShow(alert)) kept -= id; continue }
+            if (ReleaseAlerts.isShow(alert) && "${alert.field("showId")}_s${alert.field("season")}_e${alert.field("episode")}" in episodes) continue
             val ready = day(now + Duration.ofDays(alert.field("notifyBeforeDays")?.toLongOrNull() ?: 0), zone) >= airDate
             val recent = alert.field("lastNotified")?.let { it > iso(now - Duration.ofHours(12)) } == true
             if (!ready || recent || alert.field("dismissed") == "true") continue
