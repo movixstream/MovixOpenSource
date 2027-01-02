@@ -5,8 +5,9 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var router = Router()
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focus: RootFocusTarget?
+    /// Dernier élément choisi hors du menu, pour y revenir.
+    @State private var lastCard = FocusMemory()
     @State private var started = false
     /// Lien du Top Shelf arrivé pendant un écran plein (liaison, profils) : ouvert après.
     @State private var pendingLink: DeepLink?
@@ -33,9 +34,17 @@ struct RootView: View {
                     .onExitCommand { focus = .rail(router.section) }
 
                 Rail(section: $router.section, focus: $focus) { section in
+                    let reopened = section == router.section
                     router.show(section)
-                    // Choisie dans le rail, la recherche y laisserait le focus.
-                    if section == .search { router.focusSearch() }
+                    // Exception de tvOS : le clavier du système n'est pas à droite du menu, la flèche ne l'atteindrait pas.
+                    if section == .search {
+                        router.focusSearch()
+                    } else if reopened {
+                        returnToContent()
+                    } else {
+                        lastCard.forget()
+                        router.keepsRail = true
+                    }
                 }
                 // Recherche choisie : le rail est recréé hors d'atteinte un instant, son
                 // entrée perd le focus et le système le donne au clavier (aucune API ne
@@ -46,14 +55,19 @@ struct RootView: View {
             .ignoresSafeArea()
             .environment(\.rootFocus, $focus)
             .navigationDestination(for: Route.self) { route in
-                switch route {
-                case .details(let item):
-                    DetailsScreen(item: item)
-                case .collection(let spec):
-                    CollectionScreen(spec: spec)
-                case .person(let person):
-                    PersonScreen(person: person)
+                Group {
+                    switch route {
+                    case .details(let item):
+                        DetailsScreen(item: item)
+                    case .collection(let spec):
+                        CollectionScreen(spec: spec)
+                    case .person(let person):
+                        PersonScreen(person: person)
+                    case .explore(let page):
+                        ExploreDestination(page: page)
+                    }
                 }
+                .followsReducedMotion()
             }
         }
         .fullScreenCover(item: $router.overlay) { overlay in
@@ -61,8 +75,13 @@ struct RootView: View {
                 switch overlay {
                 case .link: LinkScreen { router.overlay = nil }
                 case .profiles: ProfilePickerScreen { router.overlay = nil }
-                case .manageProfiles: ProfilePickerScreen(startManaging: true) { router.overlay = nil }
+                case .manageProfiles: ProfilePickerScreen(startManaging: true, code: router.manageCode) {
+                    router.overlay = nil
+                    router.manageCode = nil
+                }
                 case .player(let target): PlayerScreen(target: target) { router.overlay = nil }
+                case .live(let target): LivePlayerScreen(target: target) { router.overlay = nil }
+                case .lists(let item): ListPickerScreen(item: item) { router.overlay = nil }
                 case .update:
                     if let manifest = model.updateShown {
                         UpdateNotice(manifest: manifest) {
@@ -76,18 +95,38 @@ struct RootView: View {
             .environment(model)
             .environment(router)
             .environment(\.locale, model.language.locale)
-            .transaction { if reduceMotion { $0.disablesAnimations = true } }
+            .followsReducedMotion()
         }
+        .dialog(router.upcoming?.target.request.isTv == false ? "Film à venir" : "Épisode à venir",
+                message: "\(router.upcoming?.day ?? ""). Les lecteurs peuvent être indisponibles. Tu peux quand même essayer de lancer la lecture.",
+                isPresented: $router.askingUpcoming,
+                actions: [DialogAction(label: "Annuler"), DialogAction(label: "Continuer quand même") {
+                    if let upcoming = router.upcoming { router.play(upcoming.target) }
+                }])
         .newAddressPrompt(active: router.overlay == nil)
+        .modifier(AlertBanner(active: router.overlay == nil))
         .environment(router)
         .environment(\.locale, model.language.locale)
-        // « Réduire les animations » de l'Apple TV.
-        .transaction { if reduceMotion { $0.disablesAnimations = true } }
+        .followsReducedMotion()
+        .onReceive(NotificationCenter.default.publisher(for: UIFocusSystem.didUpdateNotification)) { lastCard.moved($0) }
+        .onChange(of: focus) { old, new in
+            if case .rail = new {
+                if case .rail = old {} else { lastCard.keep() }
+            } else {
+                router.keepsRail = false
+            }
+        }
         .id(model.language)
         .task { await start() }
         // Autre restriction d'âge (profil changé, compte relié ou délié, réglage
         // changé sur le site) : les écrans de titres se rechargent.
-        .onChange(of: model.accounts.ageLimit) { model.accountChanged() }
+        .onChange(of: model.accounts.ageLimit) {
+            model.accountChanged()
+            // La TV en direct n'a pas de restriction d'âge : une chaîne ouverte se ferme pour un profil limité.
+            guard model.accounts.ageLimit != 0 else { return }
+            if case .live = router.overlay { router.overlay = nil }
+            router.leaveClosedPages()
+        }
         // Profil en cours supprimé sur le site : choisir un autre profil.
         .onChange(of: model.accounts.currentProfileGone) {
             guard model.accounts.currentProfileGone else { return profileChoicePending = false }
@@ -97,9 +136,9 @@ struct RootView: View {
         .onChange(of: model.updates.prompt?.versionCode) { showUpdateIfNeeded() }
         // « Qui regarde ? », liaison, avis de version fermés : le focus va au contenu
         // (tvOS le donnerait au rail, l'écran l'ayant demandé quand il était caché).
-        // Pas après le lecteur : le système rend le focus à la carte d'où il est parti.
+        // Pas après le lecteur ni le choix d'une liste : le système rend le focus à la carte d'où il est parti.
         .onChange(of: router.overlay) { old, new in
-            guard new == nil, let old, !old.isPlayer else { return }
+            guard new == nil, let old, !old.returnsToCard else { return }
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(450))
                 guard router.overlay == nil, router.path.isEmpty else { return }
@@ -128,6 +167,15 @@ struct RootView: View {
         }
     }
 
+    /// OK sur la page déjà ouverte : le menu se ferme, la dernière carte reprend le focus ; sans elle, l'élément principal.
+    private func returnToContent() {
+        guard lastCard.restore() else { return focus = .content }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(150))
+            if case .rail = focus { focus = .content }
+        }
+    }
+
     /// Lancement : écran de liaison proposé une fois, sinon « Qui regarde ? »
     /// si le compte a plusieurs profils (réglable).
     private func showUpdateIfNeeded() {
@@ -144,7 +192,7 @@ struct RootView: View {
         case .title(let type, let id):
             router.open(MediaItem(id: id, type: type, title: "", posterPath: nil, backdropPath: nil, overview: "", rating: nil, year: nil))
         case .play(let request):
-            router.play(PlayTarget(request: request, title: ""))
+            router.launch(PlayTarget(request: request, title: ""), model: model)
         }
     }
 
@@ -203,6 +251,12 @@ struct RootView: View {
                 router.open(MediaItem(id: id, type: type, title: "", posterPath: nil, backdropPath: nil, overview: "", rating: nil, year: nil))
             }
         }
+        // `MOVIX_PAGE=year` : une page d'« Explorer » ; `MOVIX_PARTY=AB2CD3` : entre dans ce salon.
+        let pages: [String: ExplorePage] = ["cinegraph": .cineGraph(nil), "sharedLists": .sharedLists, "year": .year, "requests": .requests]
+        if let page = pages[env["MOVIX_PAGE"] ?? ""] { router.path.append(.explore(page)) }
+        if let code = env["MOVIX_PARTY"] {
+            Task { if let target = try? await model.joinParty(code: code, name: "Télé") { router.play(target) } }
+        }
         if let id = env["MOVIX_PERSON"].flatMap({ Int($0) }) {
             router.open(CastMember(id: id, name: "", character: nil, profilePath: nil))
         }
@@ -214,8 +268,14 @@ struct RootView: View {
         switch router.section {
         case .search:
             SearchScreen()
+        case .explore:
+            ExploreScreen()
+        case .live:
+            LiveScreen()
+        case .party:
+            PartiesScreen()
         case .watchlist:
-            WatchlistScreen()
+            LibraryScreen()
         case .settings:
             SettingsScreen()
         case .home, .movies, .series, .anime:

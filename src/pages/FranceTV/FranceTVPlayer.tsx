@@ -1,5 +1,9 @@
+import { EmptyState } from '@/components/profile/ui';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { ArrowLeft, AlertCircle, Crown, Settings, Volume2, VolumeX, Volume1, Play, Pause, Maximize, Minimize, Rewind, FastForward, PictureInPicture, X } from 'lucide-react';
+import { SmoothRange } from '@/components/ui/SmoothRange';
+import { Tabs } from '@/components/ui/Tabs';
+import { formatVolumePercent } from '@/utils/playerVolume';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -465,10 +469,9 @@ const FranceTVPlayer: React.FC = () => {
     video.currentTime = pct * duration;
   }, [duration]);
 
-  const handleVolumeChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleVolumeChange = useCallback((val: number) => {
     const video = videoRef.current;
     if (!video) return;
-    const val = parseFloat(e.target.value);
     video.volume = val;
     setVolume(val);
     setIsMuted(val === 0);
@@ -585,7 +588,7 @@ const FranceTVPlayer: React.FC = () => {
     const clampVolume = (v: number) => Math.max(0, Math.min(1, Math.round(v * 100) / 100));
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.defaultPrevented || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
       switch (e.code) {
         case 'Space':
@@ -778,18 +781,18 @@ const FranceTVPlayer: React.FC = () => {
 
   if (!isVip) {
     return (
-      <div className="fixed inset-0 bg-[#0a0a0f] flex items-center justify-center px-4 z-50">
+      <div className="fixed inset-0 bg-black flex items-center justify-center px-4 z-50">
         <div className="text-center max-w-md">
           <Crown className="w-16 h-16 text-amber-400 mx-auto mb-4" />
           <h2 className="text-2xl font-bold text-white mb-2">{t('francetv.vipRequiredTitle')}</h2>
-          <p className="text-zinc-400 mb-6">{t('francetv.vipRequiredDesc')}</p>
+          <p className="text-gray-400 mb-6">{t('francetv.vipRequiredDesc')}</p>
           <div className="flex gap-3 justify-center">
             <button onClick={() => navigate(-1)}
-              className="px-5 py-2.5 bg-zinc-800 hover:bg-zinc-700 rounded-xl text-white transition-colors cursor-pointer">
+              className="px-5 py-2.5 bg-white/10 hover:bg-white/20 rounded-[14px] text-white transition-colors cursor-pointer">
               {t('common.back')}
             </button>
             <button onClick={() => navigate('/vip')}
-              className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 rounded-xl text-black font-semibold transition-colors cursor-pointer">
+              className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 rounded-[14px] text-black font-semibold transition-colors cursor-pointer">
               {t('francetv.becomeVip')}
             </button>
           </div>
@@ -846,12 +849,7 @@ const FranceTVPlayer: React.FC = () => {
       {/* Error overlay */}
       {error && (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/90 px-4">
-          <AlertCircle className="w-14 h-14 text-red-400 mb-4" />
-          <p className="text-red-400 text-center mb-6 max-w-lg text-sm">{error}</p>
-          <button onClick={() => navigate(-1)}
-            className="px-6 py-3 bg-zinc-800 hover:bg-zinc-700 rounded-xl text-white transition-colors cursor-pointer">
-            {t('common.back')}
-          </button>
+          <EmptyState icon={<AlertCircle />} title={error} action={{ label: t('common.back'), onClick: () => navigate(-1) }} />
         </div>
       )}
 
@@ -865,7 +863,7 @@ const FranceTVPlayer: React.FC = () => {
         <div className="flex items-center justify-between max-w-screen-2xl mx-auto">
           <button
             onClick={() => navigate(-1)}
-            className="p-1.5 sm:p-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-sm transition-colors cursor-pointer"
+            className="p-1.5 sm:p-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-sm transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
           </button>
@@ -993,19 +991,8 @@ const FranceTVPlayer: React.FC = () => {
                   </button>
 
                   <div className="overflow-hidden transition-all duration-200 flex items-center h-full w-0 group-hover/volume:w-[112px] ml-0 group-hover/volume:ml-2">
-                    <div className="w-[100px] mx-[6px] flex items-center h-full">
-                      <input
-                        type="range"
-                        min="0"
-                        max="1"
-                        step="0.01"
-                        value={isMuted ? 0 : volume}
-                        onChange={handleVolumeChange}
-                        className="w-full accent-red-600 appearance-none h-1 rounded-full cursor-pointer"
-                        style={{
-                          background: `linear-gradient(to right, #dc2626 ${(isMuted ? 0 : volume) * 100}%, rgba(255, 255, 255, 0.2) ${(isMuted ? 0 : volume) * 100}%)`
-                        }}
-                      />
+                    <div className="w-[92px] mx-[10px] flex items-center h-full">
+                      <SmoothRange size="sm" label={t('watch.volume')} min={0} max={1} step={0.01} value={isMuted ? 0 : volume} formatValue={formatVolumePercent} animateExternalValue={false} onPreview={handleVolumeChange} />
                     </div>
                   </div>
                 </div>
@@ -1055,46 +1042,18 @@ const FranceTVPlayer: React.FC = () => {
               </button>
             </div>
 
-            {/* Tabs with red underline (layoutId) */}
-            <div className="flex border-b border-gray-800 px-2">
-              {qualities.length > 1 && (
-                <motion.button
-                  onClick={() => setSettingsTab('quality')}
-                  className={`relative py-2 px-3 text-sm font-medium transition-colors cursor-pointer ${settingsTab === 'quality' ? 'text-white' : 'text-gray-400 hover:text-gray-200'}`}
-                  whileTap={{ scale: 0.97 }}
-                >
-                  {t('francetv.qualityTab')}
-                  {settingsTab === 'quality' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-                </motion.button>
-              )}
-              {audioTracks.length > 1 && (
-                <motion.button
-                  onClick={() => setSettingsTab('audio')}
-                  className={`relative py-2 px-3 text-sm font-medium transition-colors cursor-pointer ${settingsTab === 'audio' ? 'text-white' : 'text-gray-400 hover:text-gray-200'}`}
-                  whileTap={{ scale: 0.97 }}
-                >
-                  Audio
-                  {settingsTab === 'audio' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-                </motion.button>
-              )}
-              {subtitles.length > 1 && (
-                <motion.button
-                  onClick={() => setSettingsTab('subtitles')}
-                  className={`relative py-2 px-3 text-sm font-medium transition-colors cursor-pointer ${settingsTab === 'subtitles' ? 'text-white' : 'text-gray-400 hover:text-gray-200'}`}
-                  whileTap={{ scale: 0.97 }}
-                >
-                  {t('francetv.subtitlesTab')}
-                  {settingsTab === 'subtitles' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-                </motion.button>
-              )}
-              <motion.button
-                onClick={() => setSettingsTab('speed')}
-                className={`relative py-2 px-3 text-sm font-medium transition-colors cursor-pointer ${settingsTab === 'speed' ? 'text-white' : 'text-gray-400 hover:text-gray-200'}`}
-                whileTap={{ scale: 0.97 }}
-              >
-                {t('watch.speedTab', 'Vitesse')}
-                {settingsTab === 'speed' && <motion.div layoutId="activeSettingsTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600" />}
-              </motion.button>
+            <div className="border-b border-gray-800 px-2">
+              <Tabs
+                label={t('watch.settingsTitle')}
+                active={settingsTab}
+                onChange={setSettingsTab}
+                tabs={[
+                  ...(qualities.length > 1 ? [{ id: 'quality' as const, label: t('francetv.qualityTab') }] : []),
+                  ...(audioTracks.length > 1 ? [{ id: 'audio' as const, label: 'Audio' }] : []),
+                  ...(subtitles.length > 1 ? [{ id: 'subtitles' as const, label: t('francetv.subtitlesTab') }] : []),
+                  { id: 'speed', label: t('watch.speedTab', 'Vitesse') },
+                ]}
+              />
             </div>
 
             {/* Options list */}
@@ -1107,7 +1066,7 @@ const FranceTVPlayer: React.FC = () => {
                         key={q.value}
                         onClick={() => handleQualityChange(q.value)}
                         className={`w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors cursor-pointer ${
-                          selectedQuality === q.value ? 'bg-red-600/20 text-red-400' : 'text-gray-300 hover:bg-white/5'
+                          selectedQuality === q.value ? 'bg-red-600 text-white' : 'text-gray-300 hover:bg-white/5'
                         }`}
                       >
                         {q.label}
@@ -1123,7 +1082,7 @@ const FranceTVPlayer: React.FC = () => {
                         key={a.value}
                         onClick={() => handleAudioChange(a.value)}
                         className={`w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors cursor-pointer ${
-                          selectedAudio === a.value ? 'bg-red-600/20 text-red-400' : 'text-gray-300 hover:bg-white/5'
+                          selectedAudio === a.value ? 'bg-red-600 text-white' : 'text-gray-300 hover:bg-white/5'
                         }`}
                       >
                         {a.label}
@@ -1139,7 +1098,7 @@ const FranceTVPlayer: React.FC = () => {
                         key={s.value}
                         onClick={() => handleSubChange(s.value)}
                         className={`w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors cursor-pointer ${
-                          selectedSub === s.value ? 'bg-red-600/20 text-red-400' : 'text-gray-300 hover:bg-white/5'
+                          selectedSub === s.value ? 'bg-red-600 text-white' : 'text-gray-300 hover:bg-white/5'
                         }`}
                       >
                         {s.label}
@@ -1155,7 +1114,7 @@ const FranceTVPlayer: React.FC = () => {
                         key={speed}
                         onClick={() => handleSpeedChange(speed)}
                         className={`w-full text-left px-3 py-2.5 rounded-lg text-sm transition-colors cursor-pointer ${
-                          playbackSpeed === speed ? 'bg-red-600/20 text-red-400' : 'text-gray-300 hover:bg-white/5'
+                          playbackSpeed === speed ? 'bg-red-600 text-white' : 'text-gray-300 hover:bg-white/5'
                         }`}
                       >
                         {speed === 1 ? t('watch.normalLabel') : `${speed}x`}

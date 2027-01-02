@@ -30,7 +30,7 @@ export function UhdSoonProgress({ steps, rates, className }: { steps: UhdSteps; 
       <span className="mt-2 flex items-baseline justify-between gap-3 text-[13px]">
         <span className={cn('min-w-0 truncate', waiting ? 'text-white/55' : 'text-white/80')}>{soonText(t, steps)}</span>
         <span className="flex-none tabular-nums text-white/55">
-          {seconds !== null ? readyInText(t, seconds) : percentText(locale, percent)}
+          {seconds !== null ? readyInText(t, seconds, locale) : percentText(locale, percent)}
         </span>
       </span>
     </span>

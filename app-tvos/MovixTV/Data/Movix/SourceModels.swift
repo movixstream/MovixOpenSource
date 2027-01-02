@@ -31,6 +31,12 @@ nonisolated enum Lang: String, Sendable, CaseIterable {
     case vf = "VF", vostfr = "VOSTFR", vo = "VO", unknown
 
     var label: String? { self == .unknown ? nil : rawValue }
+
+    /// Vrai s'il faut dire « Pas de VF, lecture en VOSTFR. », avec la règle du site (`missingLanguage.ts`) :
+    /// une source qui ne dit pas sa langue est peut-être dans la bonne.
+    static func missing(_ wanted: Lang, launched: Lang, known: [Lang]) -> Bool {
+        launched != wanted && launched != .unknown && !known.contains(wanted) && !known.contains(.unknown)
+    }
 }
 
 nonisolated enum StreamKind: Sendable { case hls, file }
@@ -48,6 +54,9 @@ nonisolated struct SubtitleTrack: Sendable, Hashable {
     var headers: [String: String] = [:]
     /// Sous-titres « forcés » : seuls les passages en langue étrangère sont traduits.
     var forced = false
+
+    /// Rang d'une piste contenue dans la vidéo, donné par le lecteur seul ; `nil` pour un fichier.
+    var embeddedIndex: Int?
 }
 
 /// Une source de lecture. `streamUrl` est un flux que le lecteur sait lire tout

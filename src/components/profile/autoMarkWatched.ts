@@ -1,6 +1,7 @@
-// Invités seulement (pour un compte, le serveur pose « Vu ») : marque un film
+// Invités seulement (pour un compte, le serveur le fait) : marque un film
 // ou un épisode regardé à 95 % ou plus (en dessous, il reste dans l'onglet
-// « En cours »), et garde d'accord chaque série et ses épisodes.
+// « En cours »), garde d'accord chaque série et ses épisodes, et retire
+// d'« À voir » les titres commencés ou vus.
 //
 // Repris de l'ancienne page profil, avec deux différences voulues : la passe
 // ne tourne qu'une fois par session de navigation (avant : à chaque montage,
@@ -8,8 +9,10 @@
 // fetchTmdb, mis en cache et lancés en parallèle.
 
 import { getResolvedAccountContext } from '../../utils/accountAuth';
+import { airedEpisodeCount } from '../../utils/tvSeasons';
 import { settleStoredSeries } from './seriesMarks';
 import { fetchTmdb, readJson, readStoredArray, readStoredRecord } from './storage';
+import { applyValues, settleWatchlist } from './watchMarks';
 
 const DONE_FLAG = 'profile_auto_mark_done';
 // Seuil « fini » du serveur et des lecteurs.
@@ -108,9 +111,9 @@ export async function autoMarkWatched(unknown: UnknownTitles, force = false): Pr
   const markedAt = new Map(watchedTv.map((item) => [item?.id, item?.addedAt?.slice(0, 10) ?? '']));
   const candidates = [...new Set([...showsWithEpisodes, ...markedAt.keys()])].filter((id): id is number => typeof id === 'number');
   const settled = await Promise.all(candidates.map(async (id) => {
-    const data = await fetchTmdb<{ name?: string; poster_path?: string; number_of_episodes?: number; last_episode_to_air?: { air_date?: string } | null }>(`/tv/${id}`);
+    const data = await fetchTmdb<{ name?: string; poster_path?: string } & Parameters<typeof airedEpisodeCount>[0]>(`/tv/${id}`);
     const seen = Object.keys(readStoredRecord(`watched_episodes_tv_${id}`)).length;
-    const total = data?.number_of_episodes || 0;
+    const total = data ? airedEpisodeCount(data) : 0;
     const day = markedAt.get(id);
     const outdated = day === undefined
       ? total > 0 && seen >= total
@@ -119,5 +122,8 @@ export async function autoMarkWatched(unknown: UnknownTitles, force = false): Pr
     return settleStoredSeries({ id, title: data.name || unknown.series, posterPath: data.poster_path ?? null });
   }));
 
-  return changed || settled.includes(true);
+  const left = settleWatchlist(Object.keys(localStorage), (key) => localStorage.getItem(key));
+  applyValues(localStorage, left);
+
+  return changed || settled.includes(true) || Object.keys(left).length > 0;
 }

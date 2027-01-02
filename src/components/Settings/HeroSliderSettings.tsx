@@ -41,7 +41,7 @@ export function HeroSliderSettings() {
     <div
       data-settings-search-title
       data-settings-search-keywords="hero,slider,morph,react bits,carrousel,carousel,bandeau,accueil,home,vitesse,rapidité,speed,transition"
-      className="rounded-xl border border-gray-700/40 bg-gray-800/30 p-4"
+      className="rounded-xl border border-white/10 bg-white/5 p-4"
     >
       <h4 id="hero-slider-style-title" className="text-sm font-medium text-white">
         {t('settings.heroSliderStyle')}
@@ -64,14 +64,14 @@ export function HeroSliderSettings() {
             aria-describedby={`hero-slider-${option}-description`}
             onClick={() => selectStyle(option)}
             className={`flex-1 min-w-[100px] p-3 rounded-xl text-left transition-colors border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none ${style === option
-              ? 'bg-red-600/10 border-red-500/30 text-white'
-              : 'bg-gray-700/20 border-gray-700/40 text-gray-400 hover:bg-gray-700/40 hover:text-white'
+              ? 'bg-red-600 border-red-600 text-white'
+              : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
             }`}
           >
             <span id={`hero-slider-${option}-title`} className="block text-xs font-semibold">
               {t(`settings.heroSliderStyles.${option}`)}
             </span>
-            <span id={`hero-slider-${option}-description`} className="block text-[10px] text-gray-500 mt-0.5">
+            <span id={`hero-slider-${option}-description`} className="block text-[10px] mt-0.5 opacity-80">
               {t(`settings.heroSliderStyles.${option}Desc`)}
             </span>
           </button>

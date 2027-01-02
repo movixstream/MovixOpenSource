@@ -1,5 +1,9 @@
 package com.movix.tv.data.account
 
+import com.movix.tv.data.local.AntiSpoiler
+import com.movix.tv.data.local.FollowedSettings
+import com.movix.tv.data.local.Library
+import com.movix.tv.ui.player.SkipSettings
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -26,9 +30,19 @@ object SyncMerge {
         Regex("^watchlist_(movie|tv)$"),
         Regex("^watched_(movie|tv)$"),
         Regex("^watched_episodes_tv_\\d+$"),
+        Regex("^${AntiSpoiler.KEY}$"),
+        Regex("^favorite_(movie|collections)$"),
+        Regex("^favorites_tv$"),
+        Regex("^watchlist_collections$"),
+        Regex("^custom_lists$"),
+        Regex("^live_tv_favorite_channels$"),
+        Regex("^(episode|movie|show)ReleaseAlerts$"),
     )
 
-    fun isSynced(key: String): Boolean = SYNCED.any { it.matches(key) }
+    /** Réglages du site : reçus, jamais envoyés, pour qu'une vieille valeur de la télé ne les change pas. */
+    private val RECEIVED = setOf(Library.HISTORY_DISABLED_KEY, Library.RECOMMENDATIONS_DISABLED_KEY, SkipSettings.KEY)
+
+    fun isSynced(key: String): Boolean = key in RECEIVED || key in FollowedSettings.KEYS || SYNCED.any { it.matches(key) }
 
     private fun isProgress(key: String) = key.startsWith("progress_")
 
@@ -49,11 +63,19 @@ object SyncMerge {
             val l = local[key]
             val r = remote[key]
             if (l == r) continue
+            // Réglage, profil entièrement vide (panne ?) : gardé.
+            if (remote.isEmpty() && key in FollowedSettings.KEYS && key !in pending) continue
+            // Profil entièrement vide (serveur en panne) : gardé.
+            if (key in RECEIVED) {
+                if (remote.isNotEmpty()) apply[key] = r
+                continue
+            }
             if (isProgress(key)) {
                 when {
                     // Profil entièrement vide : le serveur répond ainsi quand il n'a pas pu lire son fichier.
                     r == null -> if (key in pending || remote.isEmpty()) push += key else apply[key] = null
-                    l == null -> apply[key] = r
+                    // Supprimée sur la télé, et le serveur n'a pas bougé depuis : la suppression part.
+                    l == null -> if (key in pending && pending[key] == r) push += key else apply[key] = r
                     timestampOf(r) > timestampOf(l) -> apply[key] = r
                     else -> push += key
                 }
@@ -111,7 +133,13 @@ object SyncMerge {
         // Titre ouvert des deux côtés : la dernière ouverture gagne.
         val localAt = local?.let { text(it, "lastAccessed") }
         val remoteAt = remote?.let { text(it, "lastAccessed") }
-        return if (localAt != null && remoteAt != null && remoteAt > localAt) remote else local
+        if (localAt != null && remoteAt != null && remoteAt > localAt) return remote
+        // Liste perso changée des deux côtés : ses titres sont réunis.
+        val items = (local as? JsonObject)?.get("items") as? JsonArray ?: return local
+        val theirs = (remote as? JsonObject)?.get("items") as? JsonArray ?: return local
+        val old = base as? JsonObject
+        val name = if (local["name"] == old?.get("name")) remote["name"] else local["name"]
+        return JsonObject(local + listOfNotNull(name?.let { "name" to it }, "items" to unionLists(items, theirs, old?.get("items") as? JsonArray)))
     }
 
     /** Au plus autant de changements par opération : le serveur en refuse plus de 200. */
@@ -123,6 +151,7 @@ object SyncMerge {
      * autre appareil vient d'y ajouter. Vide si rien n'a changé.
      */
     fun ops(key: String, value: String?, baseRaw: String?): List<SyncOp> {
+        if (key in RECEIVED) return emptyList()
         if (value == null) return listOf(SyncOp(key, null))
         if (value == baseRaw) return emptyList()
         val new = if (isProgress(key)) null else parse(value)

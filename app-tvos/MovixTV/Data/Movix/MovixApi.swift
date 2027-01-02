@@ -64,6 +64,16 @@ nonisolated struct MovixApi: Sendable {
         return try VipCheck(json: data)
     }
 
+    /// Route de saisie du site : corrige une lettre confondue (« l » pour « I ») et rend la clé exacte, sinon `nil`.
+    /// Cinq essais par quart d'heure : seulement pour une clé tapée.
+    func exactVipKey(typed: String) async -> String? {
+        guard let body = try? JSONSerialization.data(withJSONObject: ["code": typed]),
+              let (data, code) = try? await request("POST", "api/verify-access-code", json: body), (200..<300).contains(code),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let key = (root["data"] as? [String: Any])?["key"] as? String, !key.isEmpty else { return nil }
+        return key
+    }
+
     /// Réponse d'une route de source : `nil` si la source est absente (404,
     /// 502, 204), `pending` si le serveur prépare encore la réponse (202). Les
     /// autres erreurs remontent.

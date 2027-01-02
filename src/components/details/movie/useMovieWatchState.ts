@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTitleHistory } from '@/hooks/useTitleHistory';
+import { applyValues, isTitleInProgress, leaveWatchlist } from '@/components/profile/watchMarks';
 import { readLocalStorage, writeLocalStorage } from '@/utils/browserStorage';
 import { movieResume, seedProgress } from '@/utils/titleHistoryMerge';
 import { readStoredMediaList, updateStoredMediaList } from '../storedLists';
@@ -62,9 +63,19 @@ export function useMovieWatchState(id: string | null, movie: { title?: string; p
           ? [item, ...items.filter((entry) => entry?.id !== Number(id))]
           : items.filter((entry) => entry?.id !== Number(id))
       ));
-      return persisted ? { ...previous, [type]: value } : previous;
+      if (!persisted) return previous;
+      // Un film vu quitte « À voir » tout de suite, sans attendre la réponse du serveur.
+      if (type === 'watched' && value) {
+        applyValues(localStorage, leaveWatchlist(readLocalStorage, 'movie', Number(id)));
+        return { ...previous, watched: true, watchlist: false };
+      }
+      return { ...previous, [type]: value };
     });
   };
+
+  // « À voir » ne se propose pas pour un film en cours ou vu : un seul état à la fois.
+  const inProgress = useMemo(() => isTitleInProgress(titleHistory, Object.keys(localStorage), (key) => localStorage.getItem(key), 'movie', Number(id)), [id, titleHistory]);
+  const canWatchlist = watchStatus.watchlist || !(watchStatus.watched || inProgress);
 
   // Une clé progress_ locale, même finie, gagne : le serveur ne sert que s'il
   // n'y en a pas.
@@ -83,5 +94,5 @@ export function useMovieWatchState(id: string | null, movie: { title?: string; p
     if (seed) writeLocalStorage(`progress_${id}`, seed);
   };
 
-  return { watchStatus, toggleWatchStatus, localResume, serverResume, seedServerResume };
+  return { watchStatus, canWatchlist, toggleWatchStatus, localResume, serverResume, seedServerResume };
 }

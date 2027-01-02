@@ -1,6 +1,6 @@
 // Avancement « ≈ 47 % · estimé » des lecteurs qui n'enregistrent pas la
 // position, et la bulle qui explique ce calcul. Partagés par la grille
-// « En cours » et l'onglet « Historique » du profil.
+// « Reprendre » et l'onglet « En cours » du profil.
 
 import { useTranslation } from 'react-i18next';
 import { Info } from 'lucide-react';
@@ -25,7 +25,7 @@ export function EstimatedProgressButton({ percent, onClick, className = '' }: Es
     <button
       type="button"
       onClick={onClick}
-      className={`group/estimate -mx-1.5 -my-2 inline-flex min-h-[32px] items-center gap-1 rounded-md px-1.5 py-2 underline decoration-dotted underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${className}`}
+      className={`group/estimate -mx-1.5 -my-2 inline-flex min-h-[32px] items-center gap-1 rounded-md px-1.5 py-2 underline decoration-dotted underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${className}`}
       aria-haspopup="dialog"
     >
       {t('profilePage.progress.estimated', { percent, defaultValue: '≈ {{percent}} % · estimé' })}
@@ -39,7 +39,7 @@ export function EstimateInfoDialog({ open, onOpenChange }: { open: boolean; onOp
   const { t } = useTranslation();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md border-0 bg-gray-900 backdrop-blur-none">
+      <DialogContent className="max-w-md border-0 bg-gray-800 backdrop-blur-none">
         <DialogHeader>
           <DialogTitle>{t('profilePage.estimate.title', 'Pourquoi « estimé » ?')}</DialogTitle>
           <DialogDescription className="pt-2 text-[15px] leading-relaxed text-white/70">
@@ -55,7 +55,7 @@ export function EstimateInfoDialog({ open, onOpenChange }: { open: boolean; onOp
           {t('profilePage.estimate.tip', 'Avec le lecteur Movix (HLS), l’avancement est exact.')}
         </p>
         <div className="flex justify-end">
-          <Button variant="light" onClick={() => onOpenChange(false)}>{t('profilePage.estimate.ok', 'Compris')}</Button>
+          <Button variant="default" onClick={() => onOpenChange(false)}>{t('profilePage.estimate.ok', 'Compris')}</Button>
         </div>
       </DialogContent>
     </Dialog>

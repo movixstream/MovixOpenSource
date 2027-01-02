@@ -1,8 +1,8 @@
 import { DISCORD_CONFIG } from '../config/discord';
-import { clearPendingAuthAction, setPendingAuthAuthorize, setPendingAuthLink } from '../utils/accountAuth';
+import { clearPendingAuthAction, setPendingAuthAuthorize, setPendingAuthLink, setPendingParentalReset } from '../utils/accountAuth';
 
 interface DiscordLoginOptions {
-  mode?: 'login' | 'link' | 'authorize';
+  mode?: 'login' | 'link' | 'authorize' | 'parental-reset';
   returnTo?: string;
   clientId?: string;
 }
@@ -11,6 +11,8 @@ export const discordAuth = {
   login: (options: DiscordLoginOptions = {}) => {
     if (options.mode === 'link') {
       setPendingAuthLink('discord', options.returnTo);
+    } else if (options.mode === 'parental-reset') {
+      setPendingParentalReset('discord', options.returnTo);
     } else if (options.mode === 'authorize') {
       setPendingAuthAuthorize(
         options.returnTo || `${window.location.pathname}${window.location.search}`,

@@ -15,4 +15,14 @@ struct KidModeTests {
         #expect(await again.setAgeLimit(0) == .ok)
         #expect(AccountManager(api: AccountApi(session: .shared, hosts: ApiHostResolver()), vault: MemoryVault(), defaults: defaults).ageLimit == 0)
     }
+
+    /// Limite posée sur le site pendant qu'une page sans limite d'âge est ouverte.
+    @Test func pagesClosedToALimitedProfileAreLeft() {
+        let router = Router()
+        router.path = [.explore(.topTen), .explore(.cineGraph(nil)), .explore(.requests)]
+        router.leaveClosedPages()
+        #expect(router.path == [.explore(.topTen)])
+        router.leaveClosedPages()
+        #expect(router.path == [.explore(.topTen)])
+    }
 }

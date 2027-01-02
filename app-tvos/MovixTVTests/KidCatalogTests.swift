@@ -143,10 +143,10 @@ struct KidCatalogFillTests {
     let a = ListQuery(path: "/a", params: [:])
     let b = ListQuery(path: "/b", params: [:])
 
-    @Test func onePageIsEnoughWhenItFillsTheRow() async throws {
+    @Test func onePageOfEachListMixedOneTitleAtATime() async throws {
         let fake = FakeLists([a: [["1", "2", "3", "4", "5"], ["6"]], b: [["9"]]])
-        #expect(try await fake.fill([a, b]) == ["1", "2", "3", "4", "5"])
-        #expect(fake.asked == ["/a:1"])
+        #expect(try await fake.fill([a, b]) == ["1", "9", "2", "3", "4", "5"])
+        #expect(fake.asked == ["/a:1", "/b:1"])
     }
 
     @Test func nextSourceThenNextPageWhileTitlesAreMissing() async throws {

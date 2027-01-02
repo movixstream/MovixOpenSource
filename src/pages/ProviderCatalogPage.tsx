@@ -1,8 +1,11 @@
+import { EmptyState } from '@/components/profile/ui';
+import { LoadFailure } from '@/components/LoadFailure';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, SlidersHorizontal, LayoutGrid, List, Loader2, Film, Tv, ChevronDown, X } from 'lucide-react';
+import { ArrowLeft, SlidersHorizontal, LayoutGrid, List, Loader2, Film, Tv, X } from 'lucide-react';
+import { Select } from '../components/ui/select';
 import SEO from '../components/SEO';
 import { SquareBackground } from '../components/ui/square-background';
 import { SearchGridCard, SearchListCard } from '../components/SearchCard';
@@ -18,28 +21,19 @@ import {
 
 interface FilterOption { value: string; label: string }
 
-// Native selects keep keyboard navigation and the mobile picker without a
-// portal measuring its position while the filter panel is opening.
 const CatalogSelect = ({ label, value, options, onChange }: {
     label: string;
     value: string;
     options: FilterOption[];
     onChange: (value: string) => void;
 }) => (
-    <label className="block min-w-0">
+    <div className="min-w-0">
         <span className="mb-2 block text-sm font-medium text-white/70">{label}</span>
-        <span className="relative block">
-            <select value={value} onChange={event => onChange(event.target.value)}
-                className="min-h-11 w-full min-w-0 appearance-none truncate rounded-xl border border-white/15 bg-[#171717] py-2.5 pl-3 pr-10 text-base text-white transition-colors hover:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 sm:text-sm [color-scheme:dark]">
-                {!options.some(option => option.value === value) && <option value={value}>{value}</option>}
-                {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-            <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white opacity-60" />
-        </span>
-    </label>
+        <Select aria-label={label} value={value} options={options} onChange={onChange} placeholder={value} />
+    </div>
 );
 
-const buttonClass = 'min-h-11 rounded-xl border border-white/15 px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-default disabled:opacity-40';
+const buttonClass = 'min-h-11 rounded-xl border border-white/15 px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-default disabled:opacity-40';
 
 const getScreenColumns = () => {
     const width = window.innerWidth;
@@ -65,7 +59,7 @@ const ProviderCatalogPage: React.FC = () => {
     const genre = getCatalogGenre(genreId, mediaType);
     const providerName = PROVIDER_NAMES[Number(providerId)] || t('filter.provider');
     const isStudio = Boolean(STUDIOS[Number(providerId)]);
-    const genreName = genre ? t(`providerCatalog.genres.${genre}`) : null;
+    const genreName = genre ? t(`genres.id_${genre}`) : null;
     const filters = useMemo(() => readCatalogFilters(searchParams), [searchParams]);
     const rawPage = Number(searchParams.get('page') || 1);
     const currentPage = Number.isInteger(rawPage) ? Math.min(500, Math.max(1, rawPage)) : 1;
@@ -157,7 +151,7 @@ const ProviderCatalogPage: React.FC = () => {
     ], [t]);
     const genreOptions = useMemo(() => [
         { value: '', label: t('filter.allGenres') },
-        ...GENRE_IDS[mediaType].map(id => ({ value: String(id), label: t(`providerCatalog.genres.${id}`) })),
+        ...GENRE_IDS[mediaType].map(id => ({ value: String(id), label: t(`genres.id_${id}`) })),
     ], [mediaType, t]);
     const filterFields = useMemo(() => {
         const currentYear = new Date().getFullYear();
@@ -211,7 +205,7 @@ const ProviderCatalogPage: React.FC = () => {
 
     return (
         <SquareBackground squareSize={48} borderColor="rgba(239, 68, 68, 0.10)" mode="combined">
-            <div className="min-h-screen px-4 pb-16 pt-24 md:px-8">
+            <div className="mx-auto min-h-screen max-w-[1920px] px-3 pb-16 pt-24 sm:px-6 md:px-12 lg:px-20">
                 <SEO title={`${genreName ? `${genreName} - ` : ''}${t(isMovie ? 'providerCatalog.films' : 'providerCatalog.series')} ${providerName}`}
                     description={`${t('providerCatalog.discover')} ${t(isMovie ? 'providerCatalog.films' : 'providerCatalog.series').toLowerCase()} ${providerName}`} />
                 <div className="mx-auto max-w-screen-xl">
@@ -223,7 +217,7 @@ const ProviderCatalogPage: React.FC = () => {
                                     <ArrowLeft aria-hidden="true" className="h-5 w-5" />
                                 </Link>
                                 <div className="min-w-0">
-                                    <h1 className="break-words text-2xl font-bold leading-tight md:text-3xl">{providerName}</h1>
+                                    <h1 className="break-words text-3xl font-bold leading-tight">{providerName}</h1>
                                     {genreName && <p className="mt-1 text-sm text-white/70">{genreName}</p>}
                                 </div>
                             </div>
@@ -233,7 +227,7 @@ const ProviderCatalogPage: React.FC = () => {
                                     const Icon = nextType === 'movies' ? Film : Tv;
                                     return <Link key={nextType} to={catalogLink(nextType, getCatalogGenre(genre, nextType === 'movies' ? 'movie' : 'tv'))}
                                         aria-current={active ? 'page' : undefined}
-                                        className={`${buttonClass} flex min-w-0 items-center justify-center gap-2 ${active ? 'border-red-600 bg-red-600 text-white hover:bg-red-500' : 'bg-white/5 text-white/70'}`}>
+                                        className={`${buttonClass} flex min-w-0 items-center justify-center gap-2 ${active ? 'border-red-600 bg-red-600 text-white hover:bg-red-700' : 'bg-white/5 text-white/70'}`}>
                                         <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 text-white ${active ? '' : 'opacity-70'}`} />
                                         {t(nextType === 'movies' ? 'providerCatalog.films' : 'providerCatalog.series')}
                                     </Link>;
@@ -245,7 +239,7 @@ const ProviderCatalogPage: React.FC = () => {
                             <CatalogSelect label={t('filter.genre')} value={genre} options={genreOptions} onChange={updateGenre} />
                             <CatalogSelect label={t('filter.sortBy')} value={filters.sort} options={sortOptions} onChange={value => updateFilter('sort', value)} />
                             <button type="button" aria-expanded={isFilterOpen} aria-controls="provider-catalog-filters"
-                                className={`${buttonClass} flex items-center justify-center gap-2 ${isFilterOpen ? 'border-red-500/60 bg-red-600/20' : 'bg-white/5'}`}
+                                className={`${buttonClass} flex items-center justify-center gap-2 ${isFilterOpen ? 'border-red-600 bg-red-600' : 'bg-white/5'}`}
                                 onClick={() => setIsFilterOpen(open => !open)}>
                                 <SlidersHorizontal aria-hidden="true" className="h-4 w-4 shrink-0" />
                                 {t('filter.title')}
@@ -253,7 +247,7 @@ const ProviderCatalogPage: React.FC = () => {
                             </button>
                         </div>
 
-                        <div id="provider-catalog-filters" hidden={!isFilterOpen} className="rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-5">
+                        <div id="provider-catalog-filters" hidden={!isFilterOpen} className="rounded-xl border border-white/10 bg-white/5 p-4 sm:p-5">
                             <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                                 {filterFields.map(field => <CatalogSelect key={field.key} label={field.label} value={filters[field.key]}
                                     options={field.options} onChange={value => updateFilter(field.key, value)} />)}
@@ -293,8 +287,9 @@ const ProviderCatalogPage: React.FC = () => {
                             </div>
                         </div>
 
-                        {error && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-950/40 p-4">
-                            <p className="text-sm text-white/90">{t('errors.contentLoadError')}</p>
+                        {error && !data && <LoadFailure title={t('errors.serverSilent')} onRetry={() => setRetry(value => value + 1)} />}
+                        {error && data && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/10 p-4">
+                            <p className="text-sm text-white/90">{t('errors.serverSilent')}</p>
                             <button type="button" onClick={() => setRetry(value => value + 1)} className={`${buttonClass} bg-white/5`}>{t('common.retry')}</button>
                         </div>}
 
@@ -309,11 +304,12 @@ const ProviderCatalogPage: React.FC = () => {
                                             animateEntrance={false} movieLabel={t('filter.movies')} serieLabel={t('filter.series')}
                                             watchlistLabel={t('search.watchlist')} removeLabel={t('genres.remove')} noDescLabel={t('providerCatalog.noDescription')} />)}
                                     </div>}
-                                </div> : !loading && !error && <div className="py-16 text-center">
-                                    <p className="text-lg font-medium">{t('providerCatalog.noContent')}</p>
-                                    <p className="mt-2 text-sm text-white/60">{t('providerCatalog.tryOtherFilters')}</p>
-                                    {activeCount > 0 && <button type="button" onClick={resetFilters} className={`${buttonClass} mt-5 bg-white/5`}>{t('filter.reset')}</button>}
-                                </div>}
+                                </div> : !loading && !error && <EmptyState
+                                    icon={<Film />}
+                                    title={t('providerCatalog.noContent')}
+                                    description={t('providerCatalog.tryOtherFilters')}
+                                    action={activeCount > 0 ? { label: t('filter.reset'), onClick: resetFilters } : undefined}
+                                />}
                         </div>
 
                         {data && totalPages > 1 && <nav aria-label={t('providerCatalog.pagination')} className="my-8 flex flex-wrap items-center justify-center gap-1.5">

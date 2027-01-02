@@ -1,14 +1,18 @@
+import { DETAILS_GRID } from '@/components/details/layout';
+import { EmptyState, Spinner } from '@/components/profile/ui';
+import { LoadFailure } from '@/components/LoadFailure';
+import { formatRating } from '@/components/sagas/sagaFormat';
+import i18n from '@/i18n';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { Loader, ChevronRight, Film, Tv, Flame } from 'lucide-react';
+import { ChevronRight, Film, Tv, Flame } from 'lucide-react';
 
 import HeroSlider from '../components/HeroSlider';
 import CarouselTitle from '../components/CarouselTitle';
 import EmblaCarousel from '../components/EmblaCarousel';
-import ContentRowSkeleton from '../components/skeletons/ContentRowSkeleton';
 import LazySection from '../components/LazySection';
 import { getTmdbLanguage } from '../i18n';
 import { getMinimumCarouselCategoryItems, makeExclusiveCategories } from '../utils/exclusiveCategories';
@@ -54,60 +58,6 @@ const sliderStyles = `
   z-index: 0;
 }
 
-.section-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  position: relative;
-  background: linear-gradient(90deg, #ffffff, #e2e2e2);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  text-shadow: 0px 2px 4px rgba(0, 0, 0, 0.3);
-  letter-spacing: 0.5px;
-  padding-bottom: 0.5rem;
-  text-transform: uppercase;
-  display: inline-block;
-  animation: fadeInTitle 0.8s ease-out forwards;
-  transition: all 0.3s ease;
-}
-
-.section-title:hover {
-  background: linear-gradient(90deg, #ff3333, #ff9999);
-  -webkit-background-clip: text;
-  background-clip: text;
-  transform: translateY(-2px);
-  text-shadow: 0px 4px 8px rgba(255, 51, 51, 0.4);
-}
-
-@keyframes fadeInTitle {
-  0% { opacity: 0; transform: translateY(10px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-
-.section-title::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 40px;
-  height: 3px;
-  background: linear-gradient(90deg, #f11 0%, #f66 100%);
-  border-radius: 3px;
-  animation: expandWidth 0.6s ease-out forwards 0.3s;
-  transform-origin: left;
-  transition: all 0.3s ease;
-}
-
-.section-title:hover::after {
-  width: 100%;
-  background: linear-gradient(90deg, #ff3333, #ff9999);
-}
-
-@keyframes expandWidth {
-  0% { width: 0; }
-  100% { width: 40px; }
-}
-
 .content-row-container {
   padding-top: 5px;
   padding-bottom: 40px;
@@ -139,103 +89,6 @@ const sliderStyles = `
   overflow: hidden !important;
 }
 
-.poster-container {
-  position: relative;
-  transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  margin: 0;
-  flex-shrink: 0;
-  z-index: 10;
-  overflow: visible;
-  padding: 0;
-}
-
-.poster-container:hover {
-  z-index: 50;
-  overflow: visible;
-  transform: translateZ(0);
-}
-
-.poster-container:hover ~ .poster-container {
-  transform: translateX(0);
-}
-
-.poster-card {
-  position: relative;
-  transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  transform-origin: 0% 0%;
-  border-radius: 8px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
-  overflow: visible;
-  cursor: pointer;
-  z-index: 10;
-  margin-bottom: 3rem;
-  margin-top: 1rem;
-}
-
-.poster-card:hover {
-  transform: scale(1.5);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-  z-index: 100;
-  overflow: visible;
-  transform-style: preserve-3d;
-  position: relative;
-}
-
-.poster-container:has(.poster-card:hover) ~ .poster-container {
-  transform: translateX(100px);
-}
-
-.poster-container:hover ~ .poster-container {
-  transition-delay: 0.12s;
-  transform: translateX(100px);
-}
-
-.poster-card .hover-content {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: #141414;
-  opacity: 0;
-  display: flex;
-  flex-direction: column;
-  border-radius: 8px;
-  transition: opacity 0.3s ease;
-  overflow: hidden;
-}
-
-.poster-card:hover .hover-content {
-  opacity: 1;
-}
-
-.poster-card:hover img.poster {
-  opacity: 0;
-}
-
-.card-buttons {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: center;
-  align-items: center;
-}
-
-.card-buttons a {
-  transition: transform 0.2s ease;
-}
-
-.card-buttons a:hover {
-  transform: scale(1.2);
-}
-
-.top-content-row {
-  margin-top: 10px;
-  margin-bottom: 10px;
-  padding-left: 64px;
-  padding-right: 64px;
-  gap: 15px;
-}
-
 /* Provider navigation tabs */
 .provider-nav {
   display: flex;
@@ -255,7 +108,7 @@ const sliderStyles = `
   font-weight: 600;
   font-size: 0.95rem;
   transition: all 0.3s ease;
-  border-radius: 8px;
+  border-radius: 14px;
   text-decoration: none;
   display: flex;
   align-items: center;
@@ -263,9 +116,8 @@ const sliderStyles = `
 }
 
 .provider-tab.active {
-  background: linear-gradient(135deg, #e50914, #b20710);
+  background: rgb(var(--movix-red-600));
   color: white;
-  box-shadow: 0 4px 15px rgba(229, 9, 20, 0.4);
 }
 
 .provider-tab:not(.active) {
@@ -322,7 +174,7 @@ const sliderStyles = `
   font-size: 0.85rem;
   font-weight: 500;
   padding: 0.4rem 0.8rem;
-  border-radius: 6px;
+  border-radius: 999px;
   background: rgba(255, 255, 255, 0.05);
   transition: all 0.2s ease;
   margin-left: 1rem;
@@ -330,7 +182,7 @@ const sliderStyles = `
 
 .see-all-btn:hover {
   color: #fff;
-  background: rgba(229, 9, 20, 0.3);
+  background: rgba(255, 255, 255, 0.15);
 }
 
 .category-header {
@@ -450,7 +302,7 @@ const PROVIDER_VIDEOS: Record<number, ProviderVideo> = {
   }
 };
 
-// Genre IDs from TMDB - names come from translation keys providerCatalog.genres.*
+// Genre IDs from TMDB - names come from translation keys genres.id_*
 const GENRE_IDS = [28, 12, 16, 35, 80, 99, 18, 10751, 14, 36, 27, 10402, 9648, 10749, 878, 10770, 53, 10752, 37, 10759, 10762, 10763, 10764, 10765, 10766, 10767, 10768];
 
 const inferMediaType = (item: any): 'tv' | 'movie' =>
@@ -540,7 +392,7 @@ ProviderCategoryRow.displayName = 'ProviderCategoryRow';
 const ProviderContent: React.FC = () => {
   const { providerId } = useParams<{ providerId: string }>();
   const { t } = useTranslation();
-  const getGenreName = (id: number): string => t(`providerCatalog.genres.${id}`, { defaultValue: String(id) });
+  const getGenreName = (id: number): string => t(`genres.id_${id}`, { defaultValue: String(id) });
   const [content, setContent] = useState<Media[]>([]);
   const [verifiedContent, setVerifiedContent] = useState<Media[]>([]);
   const [topContent, setTopContent] = useState<Media[]>([]);
@@ -550,6 +402,7 @@ const ProviderContent: React.FC = () => {
   const [currentHeroIndex, setCurrentHeroIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState(1);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -882,7 +735,7 @@ const ProviderContent: React.FC = () => {
       setSearchResults(verifiedResults);
     } catch (error) {
       console.error('Search error:', error);
-      setError(t('providerCatalog.searchError'));
+      setError(t('errors.serverSilent'));
     } finally {
       setIsSearching(false);
     }
@@ -1025,7 +878,7 @@ const ProviderContent: React.FC = () => {
         organizeContentByCategories(availableContent);
       } catch (error) {
         console.error('Error:', error);
-        setError(t('providerCatalog.loadingError'));
+        setError(t('errors.serverSilent'));
       } finally {
         setLoading(false);
       }
@@ -1033,7 +886,7 @@ const ProviderContent: React.FC = () => {
 
     setLoading(true);
     loadContent();
-  }, [providerId]);
+  }, [providerId, attempt]);
 
   // Set simple title
   useEffect(() => {
@@ -1068,8 +921,6 @@ const ProviderContent: React.FC = () => {
       setFeaturedContent(heroItems[currentHeroIndex]);
     }
   }, [currentHeroIndex, heroItems]);
-
-
 
   const toggleSearch = () => {
     setShowSearch(!showSearch);
@@ -1172,11 +1023,9 @@ const ProviderContent: React.FC = () => {
       <div className="relative bg-black">
 
         {loading ? (
-          <div className="flex justify-center items-center h-screen">
-            <Loader className="animate-spin text-red-600" size={48} />
-          </div>
+          <Spinner className="h-screen" />
         ) : error ? (
-          <div className="text-center text-red-500 mt-24 pt-16">{error}</div>
+          <div className="pt-24"><LoadFailure title={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></div>
         ) : (
           <div className="pb-12 -mt-8">
             {/* Featured Content/Hero Banner */}
@@ -1200,13 +1049,11 @@ const ProviderContent: React.FC = () => {
             {/* Main Content */}
             {/* Search Results */}
             {showSearch && searchQuery && (
-              <div className="container mx-auto px-4 mt-6">
+              <div className={`${DETAILS_GRID} mt-6`}>
                 <div className="mt-24 pt-4">
                   <h2 className="text-xl font-bold mb-4">{t('providerCatalog.searchResultsFor', { query: searchQuery })}</h2>
                   {isSearching ? (
-                    <div className="flex justify-center py-8">
-                      <Loader className="animate-spin" />
-                    </div>
+                    <Spinner />
                   ) : searchResults.length > 0 ? (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
                       {searchResults.map(item => (
@@ -1228,7 +1075,7 @@ const ProviderContent: React.FC = () => {
                               }}
                             />
                           ) : (
-                            <div className="w-full aspect-[2/3] bg-gray-800 rounded-md flex items-center justify-center">
+                            <div className="w-full aspect-[2/3] bg-gray-800 rounded-xl flex items-center justify-center">
                               <span className="text-gray-400">{item.title || item.name || 'No image'}</span>
                             </div>
                           )}
@@ -1236,7 +1083,7 @@ const ProviderContent: React.FC = () => {
                             <div>
                               <h3 className="text-lg font-bold">{item.title || item.name}</h3>
                               <div className="mt-2 text-sm">
-                                {t('providerCatalog.rating')}: {item.vote_average?.toFixed(1)}/10
+                                {t('providerCatalog.rating')}: {item.vote_average != null && formatRating(item.vote_average, i18n.language)}/10
                               </div>
                               <div className="mt-1 text-sm text-gray-300">
                                 {item.media_type === 'movie' ? t('providerCatalog.filmLabel') : t('providerCatalog.seriesLabel')}
@@ -1248,9 +1095,7 @@ const ProviderContent: React.FC = () => {
                       ))}
                     </div>
                   ) : (
-                    <div className="text-center py-8 text-gray-400">
-                      {t('providerCatalog.noResultsFor', { query: searchQuery })}
-                    </div>
+                    <EmptyState icon={<Film />} title={t('providerCatalog.noResultsFor', { query: searchQuery })} />
                   )}
                 </div>
               </div>
@@ -1282,7 +1127,7 @@ const ProviderContent: React.FC = () => {
 
                 {/* Top 10 Section - Section prioritaire (index 0) */}
                 {topContent.length > 0 && (
-                  <div className="content-row-container px-4 md:px-8 mb-2" style={{ marginTop: '0', paddingTop: '20px' }}>
+                  <div className={`content-row-container ${DETAILS_GRID} mb-2`} style={{ marginTop: '0', paddingTop: '20px' }}>
                     <LazySection index={0} immediateLoadCount={IMMEDIATE_LOAD_COUNT}>
                       <EmblaCarousel
                         title={trendingTitle}
@@ -1295,7 +1140,7 @@ const ProviderContent: React.FC = () => {
                 )}
 
                 {/* Category Rows - Lazy loaded (index 1+) */}
-                <div className="relative pb-16 px-4 md:px-8">
+                <div className={`relative pb-16 ${DETAILS_GRID}`}>
                   {categories.length > 0 && categories.map((category, catIndex) => (
                     <ProviderCategoryRow
                       key={`row-${category.id}`}

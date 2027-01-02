@@ -12,6 +12,7 @@ struct TrailerScreen: View {
 
     @State private var player: AVPlayer?
     @State private var failed = false
+    private static let patience: Duration = .seconds(20)
 
     var body: some View {
         ZStack {
@@ -51,8 +52,17 @@ struct TrailerScreen: View {
             MainActor.assumeIsolated { ended.value = true }
         }
         defer { NotificationCenter.default.removeObserver(token) }
+        let limit = ContinuousClock.now + Self.patience
+        var started = false
         while !Task.isCancelled {
             if item.status == .failed { failed = true; return }
+            started = started || item.currentTime().seconds > 0
+            // Ni image ni erreur : le dire, comme sur LG.
+            if !started, ContinuousClock.now > limit {
+                player?.pause()
+                failed = true
+                return
+            }
             if ended.value { onClose(); return }
             try? await Task.sleep(for: .milliseconds(300))
         }
@@ -95,19 +105,16 @@ private struct TrailerMessage: View {
     let onClose: () -> Void
 
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 12) {
             if failed {
                 Text("Cette vidéo ne peut pas être lue ici.")
-                    .font(Theme.body(32, weight: .semibold))
-                    .foregroundStyle(Theme.text)
+                    .font(Theme.body(27))
+                    .foregroundStyle(Theme.textSoft)
                 Text("Menu pour revenir à la fiche")
                     .font(Theme.body(24))
                     .foregroundStyle(Theme.textMuted)
             } else {
-                ProgressView()
-                Text("Chargement de la vidéo…")
-                    .font(Theme.body(28))
-                    .foregroundStyle(Theme.textMuted)
+                ProgressView().accessibilityLabel(Text("Chargement de la vidéo…"))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

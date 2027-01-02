@@ -17,6 +17,9 @@ const MARK_LIST_KEYS = { watched_movie: 'movie', watched_tv: 'tv' };
 const EPISODE_MARKS_KEY_RE = /^watched_episodes_tv_(\d+)$/;
 // Ancienne clé, encore lue par le site : `[{ id, episodeInfo: { season, episode }, addedAt }]`.
 const LEGACY_EPISODE_LIST_KEY = 'watched_tv_episodes';
+// « À voir » : listes de titres, et anciennes clés d'épisodes (voir `storage.ts` du site).
+const WATCHLIST_KEYS = { watchlist_movie: 'movie', watchlist_tv: 'tv', watchlist_tv_episodes: 'tv' };
+const WATCHLIST_EPISODES_PREFIX = 'watchlist_episodes_tv_';
 const EPISODE_MARK_RE = /^S(\d+)E(\d+)$/i;
 
 // Entier dans [min, max], donné en nombre ou en chaîne de chiffres ; sinon null.
@@ -416,6 +419,19 @@ function isFinished(position, duration) {
 // elle ne marque pas le titre « Vu ».
 const MIN_MARKED_DURATION_SECONDS = 60;
 
+// Un titre est « En cours » à partir de 5 % : en dessous, il reste « À voir ».
+const STARTED_PERCENT = 5;
+
+/** Commencé = position ≥ 5 % d'une vraie vidéo. */
+function isStarted(position, duration) {
+  return duration >= MIN_MARKED_DURATION_SECONDS && position * 100 >= STARTED_PERCENT * duration;
+}
+
+function isStartedValue(raw) {
+  const progress = parseProgressValue(raw);
+  return Boolean(progress) && isStarted(progress.position, progress.duration);
+}
+
 function isFinishedValue(raw) {
   const progress = parseProgressValue(raw);
   return Boolean(progress) && progress.duration >= MIN_MARKED_DURATION_SECONDS
@@ -613,6 +629,88 @@ function markFinishedProgress(data, previousValues) {
 }
 
 /**
+ * Titres qui avancent entre deux versions du profil, d'après les clés `keys` :
+ * progression changée et à 5 % ou plus (sauf historique désactivé), ou marque
+ * « Vu » ajoutée (film, série, épisode).
+ * @returns {{ mediaType: string, tmdbId: number }[]}
+ */
+function advancedTitles(before, after, keys) {
+  const titles = [];
+  for (const key of keys) {
+    if (before[key] === after[key]) continue;
+    const played = parseProgressKey(key);
+    if (played) {
+      if (after.settings_disable_history !== 'true' && isStartedValue(after[key])) titles.push(played);
+      continue;
+    }
+    const known = parseMarks(key, before[key]) || new Map();
+    for (const [id, mark] of parseMarks(key, after[key]) || []) if (!known.has(id)) titles.push(mark);
+  }
+  return titles;
+}
+
+/**
+ * Un titre a un seul état à la fois : ceux de `titles`, « En cours » ou « Vu »,
+ * quittent « À voir » (`data` modifié en place). Les anciennes clés d'épisodes
+ * « À voir » d'une série partent avec elle, sinon elles la feraient revenir.
+ * @returns {{ previous: Map<string, string|undefined>, left: { mediaType: string, tmdbId: number }[] }}
+ *   clés modifiées → valeur d'avant, et titres retirés
+ */
+function leaveWatchlist(data, titles) {
+  const previous = new Map();
+  const left = new Map();
+  const leave = (mediaType, tmdbId) => left.set(`${mediaType}:${tmdbId}`, { mediaType, tmdbId });
+  const ids = { movie: new Set(), tv: new Set() };
+  for (const { mediaType, tmdbId } of titles) ids[mediaType].add(tmdbId);
+
+  for (const [key, mediaType] of Object.entries(WATCHLIST_KEYS)) {
+    const next = withoutEntries(data[key], (item) => {
+      const id = entryId(item);
+      if (!ids[mediaType].has(id)) return true;
+      leave(mediaType, id);
+      return false;
+    });
+    if (next === null) continue;
+    previous.set(key, data[key]);
+    data[key] = next;
+  }
+  for (const tmdbId of ids.tv) {
+    const key = `${WATCHLIST_EPISODES_PREFIX}${tmdbId}`;
+    if (data[key] === undefined) continue;
+    previous.set(key, data[key]);
+    delete data[key];
+    leave('tv', tmdbId);
+  }
+  return { previous, left: [...left.values()] };
+}
+
+/** Clés « À voir » du profil, pour la copie faite avant le premier rangement. */
+function watchlistOf(data) {
+  return Object.fromEntries(Object.entries(data)
+    .filter(([key]) => WATCHLIST_KEYS[key] || key.startsWith(WATCHLIST_EPISODES_PREFIX)));
+}
+
+/** Remet dans « À voir » ce que `watchlistOf` avait gardé, sans toucher aux ajouts faits depuis. */
+function restoreWatchlist(data, saved) {
+  let changed = false;
+  for (const [key, raw] of Object.entries(saved)) {
+    const before = safeJsonParse(raw);
+    const now = data[key] === undefined ? null : safeJsonParse(data[key]);
+    let next = null;
+    if (Array.isArray(before)) {
+      const same = (a, b) => entryId(a) === entryId(b) && JSON.stringify(a?.episodeInfo) === JSON.stringify(b?.episodeInfo);
+      const kept = Array.isArray(now) ? now : [];
+      const missing = before.filter((item) => !kept.some((other) => same(item, other)));
+      if (missing.length > 0) next = [...kept, ...missing];
+    } else if (isPlainRecord(before) && now === null) next = before;
+    if (!next) continue;
+    data[key] = JSON.stringify(next);
+    changed = true;
+  }
+  return changed;
+}
+
+/**
  * Pointeur de la carte « Reprendre » après une lecture.
  * - film : `finished` tel quel ;
  * - épisode non fini : même pointeur ;
@@ -692,6 +790,12 @@ module.exports = {
   parseMarks,
   removeTitleFromProfile,
   isFinished,
+  isStarted,
+  STARTED_PERCENT,
+  advancedTitles,
+  leaveWatchlist,
+  watchlistOf,
+  restoreWatchlist,
   MIN_MARKED_DURATION_SECONDS,
   addMarksToProfile,
   settleSeriesMarks,

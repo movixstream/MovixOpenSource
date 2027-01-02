@@ -35,8 +35,9 @@ fun Modifier.focusBrackets(visible: () -> Float): Modifier = drawWithCache {
     val t = 5.dp.toPx()
     val top = -gap
     val h = size.height + gap * 2
-    val left = bracketPath(outerX = -gap - t, inward = 1f, top = top, h = h, t = t, arm = t + gap - 1.dp.toPx())
-    val right = bracketPath(outerX = size.width + gap + t, inward = -1f, top = top, h = h, t = t, arm = t + gap - 1.dp.toPx())
+    // Construits à la première visée : une grille d'avatars en a des dizaines.
+    val left by lazy(LazyThreadSafetyMode.NONE) { bracketPath(outerX = -gap - t, inward = 1f, top = top, h = h, t = t, arm = t + gap - 1.dp.toPx()) }
+    val right by lazy(LazyThreadSafetyMode.NONE) { bracketPath(outerX = size.width + gap + t, inward = -1f, top = top, h = h, t = t, arm = t + gap - 1.dp.toPx()) }
     val reach = GRAB_REACH.toPx()
     onDrawWithContent {
         drawContent()
@@ -147,6 +148,16 @@ class PivotBringIntoViewSpec(private val startPx: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = offset - startPx
 }
 
+/** Ne glisse que si l'élément choisi dépasse : il reste entier, à [startPx] du bord gauche et [endPx] du bord droit au moins. */
+@Stable
+class WholeBringIntoViewSpec(private val startPx: Float, private val endPx: Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
+        offset < startPx -> offset - startPx
+        offset + size > containerSize - endPx -> offset + size - (containerSize - endPx)
+        else -> 0f
+    }
+}
+
 /**
  * Défilement vertical d'une page qui s'ouvre sur un en-tête (fiche). Sur une
  * télé, Compose place par défaut l'élément choisi à 30 % de la hauteur : le
@@ -161,11 +172,17 @@ class HeaderBringIntoViewSpec(
     private val scroll: () -> Int,
     /** Bas de l'en-tête dans le contenu de la page, en pixels. */
     private val headerBottom: () -> Int,
+    /** Haut et bas d'une rangée dont chaque élément laisse la page à la même place, en pixels ; vide : aucune. */
+    private val block: () -> IntRange = { IntRange.EMPTY },
+    /** Où ce haut se place à l'écran, en pixels. */
+    private val blockTop: Float = 0f,
 ) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val scrolled = scroll().toFloat()
         val top = offset + scrolled
         val inHeader = top < headerBottom() && top + size <= containerSize
+        val b = block()
+        if (top.toInt() in b) return b.first - scrolled - blockTop
         return if (inHeader) -scrolled else rows.calculateScrollDistance(offset, size, containerSize)
     }
 }

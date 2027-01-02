@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { LoadFailure } from '@/components/LoadFailure';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import {
@@ -90,19 +90,7 @@ const AdminReferralSettings: React.FC = () => {
   useEffect(() => { void loadList(filter); }, [filter, loadList]);
 
   if (loadError) {
-    return (
-      <div className="flex flex-col items-center gap-4 rounded-2xl border border-red-500/25 bg-red-500/[0.06] px-6 py-10 text-center">
-        <AlertTriangle className="h-8 w-8 text-red-300" aria-hidden="true" />
-        <div>
-          <p className="font-semibold text-white">{t('referral.admin.loadError')}</p>
-          <p className="mt-1 text-sm text-white/55">{loadError}</p>
-        </div>
-        <Button type="button" variant="outline" onClick={() => void load()}>
-          <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
-          {t('referral.admin.retry')}
-        </Button>
-      </div>
-    );
+    return <LoadFailure title={t('referral.admin.loadError')} description={loadError} onRetry={() => void load()} />;
   }
 
   if (!draft || !saved) {
@@ -254,8 +242,8 @@ const AdminReferralSettings: React.FC = () => {
                 aria-pressed={filter === value}
                 onClick={() => setFilter(value)}
                 className={cn(
-                  'rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60',
-                  filter === value ? 'bg-white text-black' : 'bg-white/[0.06] text-white/70 hover:bg-white/10 hover:text-white'
+                  'rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
+                  filter === value ? 'bg-red-600 text-white' : 'bg-white/[0.06] text-white/70 hover:bg-white/10 hover:text-white'
                 )}
               >
                 {t(`referral.admin.filters.${value}`)}

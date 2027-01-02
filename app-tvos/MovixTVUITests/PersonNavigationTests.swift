@@ -28,7 +28,7 @@ final class PersonNavigationTests: XCTestCase {
         let title = poster.label
         press(.select)
         Thread.sleep(forTimeInterval: 2)
-        XCTAssertTrue(app.buttons["Ma liste"].exists || app.buttons["Dans ma liste"].exists, "la fiche ne s'ouvre pas")
+        XCTAssertTrue(app.buttons["À voir"].exists || app.buttons["Dans « À voir »"].exists, "la fiche ne s'ouvre pas")
         press(.menu)
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(app.staticTexts["Timothée Chalamet"].exists)

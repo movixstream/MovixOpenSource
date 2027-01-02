@@ -224,7 +224,7 @@ export const RateSection: React.FC<DonationSettingsSectionProps> = ({ settings, 
                     key={amount}
                     className={cn(
                       'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm',
-                      months >= 1 ? 'border-white/10 bg-white/[0.04] text-white/80' : 'border-red-400/35 bg-red-500/10 text-red-200'
+                      months >= 1 ? 'border-white/10 bg-white/[0.04] text-white/80' : 'border-white/10 bg-white/10 text-red-400'
                     )}
                   >
                     <span className="font-semibold text-white">{formatEuroAmount(locale, amount)}</span>
@@ -383,7 +383,7 @@ export const AmountsSection: React.FC<DonationSettingsSectionProps> = ({ setting
                       aria-pressed={isSelected}
                       onClick={() => onChange({ defaultAmountEur: amount })}
                       className={cn(
-                        'rounded-full border px-2.5 py-0.5 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50',
+                        'rounded-full border px-2.5 py-0.5 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
                         isSelected
                           ? 'border-amber-300/50 bg-amber-300/15 text-amber-100'
                           : 'border-white/10 text-white/60 hover:border-white/25 hover:text-white'
@@ -422,7 +422,7 @@ export const AmountsSection: React.FC<DonationSettingsSectionProps> = ({ setting
                       className={cn(
                         'inline-flex items-center gap-1.5 rounded-full border py-1 pl-3 pr-1 text-sm font-semibold tabular-nums',
                         outOfRange
-                          ? 'border-red-400/45 bg-red-500/10 text-red-200'
+                          ? 'border-red-600 bg-red-600 text-white'
                           : 'border-amber-300/30 bg-amber-300/10 text-amber-100'
                       )}
                     >
@@ -439,7 +439,7 @@ export const AmountsSection: React.FC<DonationSettingsSectionProps> = ({ setting
                         onClick={() => handleRemoveSuggested(amount)}
                         aria-label={t('vipDonations.settings.amounts.suggestedRemove', { amount: formatted })}
                         title={t('vipDonations.settings.amounts.suggestedRemove', { amount: formatted })}
-                        className="rounded-full p-1 opacity-70 transition-[opacity,background-color] hover:bg-white/10 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50"
+                        className="rounded-full p-1 opacity-70 transition-[opacity,background-color] hover:bg-white/10 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                       >
                         <X className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -479,7 +479,7 @@ export const AmountsSection: React.FC<DonationSettingsSectionProps> = ({ setting
                 type="button"
                 onClick={handleAddSuggested}
                 disabled={isFull || !newAmountText.trim()}
-                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-amber-300/30 bg-amber-300/10 px-3 text-sm font-medium text-amber-100 transition-colors hover:bg-amber-300/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50 disabled:pointer-events-none disabled:opacity-40"
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[10px] border border-amber-300/30 bg-amber-300/10 px-3 text-sm font-medium text-amber-100 transition-colors hover:bg-amber-300/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-40"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 {t('vipDonations.settings.amounts.suggestedAdd')}

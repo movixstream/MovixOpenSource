@@ -1,3 +1,4 @@
+import { formatRating } from '@/components/sagas/sagaFormat';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { PrefetchLink as Link } from '@/routing/PrefetchLink';
 import { useTranslation } from 'react-i18next';
@@ -17,15 +18,15 @@ const loadConfetti = async (): Promise<typeof confettiType> => {
 import SEO from '../components/SEO';
 import { SquareBackground } from '../components/ui/square-background';
 import ShinyText from '../components/ui/shiny-text';
-import CustomDropdown from '../components/CustomDropdown';
-import CustomSlider from '../components/CustomSlider';
+import { Select } from '@/components/ui/select';
+import { SmoothRange } from '@/components/ui/SmoothRange';
 import { SearchGridCard } from '../components/SearchCard';
 import { encodeId } from '../utils/idEncoder';
 import { getTmdbLanguage } from '../i18n';
 import { getLanguages } from '../data/languages';
 import { areSoundEffectsEnabled } from '../utils/soundSettings';
 import { filterContentByAge } from '../utils/contentAgeFilter';
-import { useProfile } from '../context/ProfileContext';
+import { useAgeLimit } from '../hooks/useAgeUnrestricted';
 import { resolveTmdbKeywordId } from '../utils/tmdbKeywords';
 
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY || '';
@@ -126,6 +127,12 @@ type RouletteMediaFilter = 'all' | 'movie' | 'tv' | 'anime';
 
 const getRouletteItemKey = (item: Pick<RouletteItem, 'id' | 'media_type'>) =>
   `${item.media_type}:${item.id}`;
+
+/** L'affiche, sinon la grande image recadrée. */
+const rouletteImage = (item: RouletteItem) => {
+  const path = item.poster_path || item.backdrop_path;
+  return path ? `https://image.tmdb.org/t/p/${item.poster_path ? 'w342' : 'w780'}${path}` : POSTER_FALLBACK;
+};
 
 // ─── Confetti (canvas-confetti) ──────────────────────────────────────────────
 const fireConfetti = async () => {
@@ -243,7 +250,7 @@ const SpinningReel: React.FC<{
   const CONTAINER_HEIGHT = POSTER_HEIGHT + 32; // poster + padding
 
   return (
-    <div ref={containerRef} className="relative w-full overflow-hidden rounded-2xl border border-white/10 bg-black/40 backdrop-blur-sm" style={{ height: CONTAINER_HEIGHT }}>
+    <div ref={containerRef} className="relative w-full overflow-hidden rounded-xl border border-white/10 bg-black/40 backdrop-blur-sm" style={{ height: CONTAINER_HEIGHT }}>
       {/* Center marker */}
       <div className="absolute left-1/2 top-2 bottom-2 z-20 pointer-events-none border-2 border-red-500 rounded-xl shadow-[0_0_30px_rgba(239,68,68,0.3)]"
         style={{ width: CARD_WIDTH + 8, transform: 'translateX(-50%)' }} />
@@ -264,7 +271,7 @@ const SpinningReel: React.FC<{
         {repeatedItems.map((item, i) => (
           <div key={`${item.id}-${i}`} className="flex-shrink-0 rounded-xl overflow-hidden" style={{ width: CARD_WIDTH, height: POSTER_HEIGHT }}>
             <img
-              src={item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : POSTER_FALLBACK}
+              src={rouletteImage(item)}
               alt={item.title || item.name || ''}
               className="w-full h-full object-cover rounded-xl"
               onError={(e) => { (e.target as HTMLImageElement).onerror = null; (e.target as HTMLImageElement).src = POSTER_FALLBACK; }}
@@ -358,7 +365,7 @@ const VerticalReel: React.FC<{
             style={{ width: posterW, height: posterH }}
           >
             <img
-              src={item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : POSTER_FALLBACK}
+              src={rouletteImage(item)}
               alt=""
               className="w-full h-full object-cover"
               onError={(e) => {
@@ -585,7 +592,7 @@ const InlineSlotMachine: React.FC<{
                 style={{ width: dims.posterW, height: dims.posterH, flexShrink: 0 }}
               >
                 <img
-                  src={item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : POSTER_FALLBACK}
+                  src={rouletteImage(item)}
                   alt={item.title || item.name || ''}
                   className="w-full h-full object-cover"
                 />
@@ -616,7 +623,7 @@ const InlineSlotMachine: React.FC<{
                 style={{ width: dims.posterW, height: dims.posterH, flexShrink: 0 }}
               >
                 <img
-                  src={item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : POSTER_FALLBACK}
+                  src={rouletteImage(item)}
                   alt={item.title || item.name || ''}
                   className="w-full h-full object-cover"
                 />
@@ -632,17 +639,19 @@ const InlineSlotMachine: React.FC<{
   );
 };
 
+/** Comme les télés : d'office, rien de mal noté. Le réglage reste libre. */
+const DEFAULT_MIN_RATING = 6;
+
 // ─── Main page ──────────────────────────────────────────────────────────────
 const RoulettePage: React.FC = () => {
   const { t, i18n } = useTranslation();
-  const { currentProfile } = useProfile();
-  const profileAgeRestriction = currentProfile?.ageRestriction || 0;
+  const profileAgeRestriction = useAgeLimit();
 
   // Filters
   const [mediaFilter, setMediaFilter] = useState<RouletteMediaFilter>('all');
   const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
-  const [minRating, setMinRating] = useState(0);
-  const [localMinRating, setLocalMinRating] = useState(0);
+  const [minRating, setMinRating] = useState(DEFAULT_MIN_RATING);
+  const [localMinRating, setLocalMinRating] = useState(DEFAULT_MIN_RATING);
   const [yearMin, setYearMin] = useState('');
   const [yearMax, setYearMax] = useState('');
   const [selectedLangs, setSelectedLangs] = useState<string[]>([]);
@@ -694,11 +703,9 @@ const RoulettePage: React.FC = () => {
     setLoading(true);
     try {
       const isAnimeFilter = mediaFilter === 'anime';
-      const types: ('movie' | 'tv')[] = mediaFilter === 'all'
+      const types: ('movie' | 'tv')[] = mediaFilter === 'all' || mediaFilter === 'anime'
         ? ['movie', 'tv']
-        : isAnimeFilter
-          ? ['tv']
-          : [mediaFilter];
+        : [mediaFilter];
       const today = new Date().toISOString().split('T')[0];
       const allResults: RouletteItem[] = [];
       const tmdbLanguage = getTmdbLanguage();
@@ -717,7 +724,7 @@ const RoulettePage: React.FC = () => {
             page,
             sort_by: 'popularity.desc',
             include_adult: false,
-            'vote_count.gte': 50,
+            'vote_count.gte': 100,
           };
           if (type === 'movie') params['primary_release_date.lte'] = today;
           else params['first_air_date.lte'] = today;
@@ -735,8 +742,10 @@ const RoulettePage: React.FC = () => {
             else params['first_air_date.gte'] = `${yearMin}-01-01`;
           }
           if (yearMax) {
-            if (type === 'movie') params['primary_release_date.lte'] = `${yearMax}-12-31`;
-            else params['first_air_date.lte'] = `${yearMax}-12-31`;
+            // L'année en cours s'arrête à aujourd'hui : rien de pas encore sorti.
+            const last = `${yearMax}-12-31` < today ? `${yearMax}-12-31` : today;
+            if (type === 'movie') params['primary_release_date.lte'] = last;
+            else params['first_air_date.lte'] = last;
           }
           if (selectedLangs.length > 0) params.with_original_language = selectedLangs.join('|');
           if (selectedProviders.length > 0) {
@@ -750,7 +759,7 @@ const RoulettePage: React.FC = () => {
         const responses = await Promise.all(requests);
         responses.forEach(res => {
           const items = res.data.results
-            .filter((item: any) => item.poster_path && item.overview)
+            .filter((item: any) => (item.poster_path || item.backdrop_path) && item.overview?.trim())
             .map((item: any) => ({ ...item, media_type: type, is_anime: isAnimeFilter }));
           allResults.push(...items);
         });
@@ -975,7 +984,7 @@ const RoulettePage: React.FC = () => {
 
   return (
     <SquareBackground squareSize={48} borderColor="rgba(239, 68, 68, 0.10)" mode="combined">
-      <motion.div className="min-h-screen pt-24 pb-16 px-4 md:px-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
+      <motion.div className="min-h-screen pt-24 pb-16 px-3 sm:px-6 md:px-12 lg:px-20" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
         <SEO title={t('roulette.title')} description={t('roulette.description')} />
 
         <div className="max-w-screen-xl mx-auto">
@@ -983,7 +992,7 @@ const RoulettePage: React.FC = () => {
           <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="text-center mb-8">
             <div className="flex items-center justify-center gap-3 mb-2">
               <Dices className="w-8 h-8 text-red-500" />
-              <h1 className="text-3xl md:text-4xl font-bold">
+              <h1 className="text-3xl font-bold">
                 <ShinyText text={t('roulette.title')} speed={4} />
               </h1>
               <Dices className="w-8 h-8 text-red-500" />
@@ -995,9 +1004,9 @@ const RoulettePage: React.FC = () => {
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="mb-6">
             <button
               onClick={() => setShowFilters(!showFilters)}
-              className={`mx-auto flex items-center gap-2 px-5 py-2.5 rounded-2xl transition-all ${showFilters
-                ? 'bg-red-600 border border-red-500 hover:bg-red-500'
-                : 'bg-white/5 backdrop-blur-md border border-white/10 hover:border-red-500/40 hover:bg-red-500/10'}`}
+              className={`mx-auto flex items-center gap-2 px-5 py-2.5 rounded-[14px] transition-all ${showFilters
+                ? 'bg-red-600 border border-red-500 hover:bg-red-700'
+                : 'bg-white/5 backdrop-blur-md border border-white/10 hover:border-white/10 hover:bg-white/10'}`}
             >
               <Sparkles className="w-4 h-4" />
               <span className="text-sm font-medium">{t('roulette.filters')}</span>
@@ -1009,7 +1018,7 @@ const RoulettePage: React.FC = () => {
           <AnimatePresence>
             {showFilters && (
               <motion.div
-                className="mb-8 p-5 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10"
+                className="mb-8 p-5 rounded-xl bg-white/5 backdrop-blur-md border border-white/10"
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
@@ -1023,7 +1032,7 @@ const RoulettePage: React.FC = () => {
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}
                       onClick={() => setMediaFilter(type)}
-                      className={`px-5 py-2 rounded-xl text-sm font-medium transition-all ${mediaFilter === type
+                      className={`px-5 py-2 rounded-[14px] text-sm font-medium transition-all ${mediaFilter === type
                         ? 'bg-red-600 text-white'
                         : 'bg-white/5 text-white/60 border border-white/10 hover:bg-white/10'}`}
                     >
@@ -1043,19 +1052,19 @@ const RoulettePage: React.FC = () => {
                   {/* Genres — multi-select */}
                   <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
                     <label className="block text-xs font-semibold text-white/50 uppercase tracking-wider mb-2">{t('roulette.genre')}</label>
-                    <CustomDropdown
+                    <Select
                       options={genreOptions.filter(o => !selectedGenres.includes(o.value))}
                       value=""
                       onChange={(val) => { if (val) toggleMulti(selectedGenres, val, setSelectedGenres); }}
                       placeholder={selectedGenres.length ? `${selectedGenres.length} ${t('roulette.selected')}` : t('roulette.allGenres')}
-                      searchable={false}
+                     
                     />
                     {selectedGenres.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 mt-2">
                         {selectedGenres.map(id => (
                           <motion.button key={id} initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}
                             onClick={() => toggleMulti(selectedGenres, id, setSelectedGenres)}
-                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-red-500/20 border border-red-500/30 text-red-300 text-xs hover:bg-red-500/30 transition-colors">
+                            className="flex items-center gap-1 px-2 py-1 rounded-[10px] bg-red-600 border border-red-600 text-white text-xs hover:bg-red-700 transition-colors">
                             {getLabel(genreOptions, id)} <X className="w-3 h-3" />
                           </motion.button>
                         ))}
@@ -1067,12 +1076,10 @@ const RoulettePage: React.FC = () => {
                   <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
                     <label className="block text-xs font-semibold text-white/50 uppercase tracking-wider mb-2">{t('roulette.minRating')}</label>
                     <div className="flex items-center gap-3">
-                      <CustomSlider min={0} max={10} step={0.5} value={localMinRating}
-                        onChange={setLocalMinRating}
-                        onCommit={(val) => { setLocalMinRating(val); setMinRating(val); }}
-                        className="flex-grow" />
+                      <SmoothRange className="flex-grow" label={t('roulette.minRating')} min={0} max={10} step={0.5} value={localMinRating}
+                        onPreview={setLocalMinRating} onCommit={setMinRating} />
                       <span className="min-w-[3rem] px-2 py-1 bg-white/5 border border-white/10 rounded-xl text-center font-mono text-sm">
-                        {localMinRating.toFixed(1)}
+                        {formatRating(localMinRating, i18n.language)}
                       </span>
                     </div>
                   </motion.div>
@@ -1080,7 +1087,7 @@ const RoulettePage: React.FC = () => {
                   {/* Languages — multi-select */}
                   <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
                     <label className="block text-xs font-semibold text-white/50 uppercase tracking-wider mb-2">{t('roulette.language')}</label>
-                    <CustomDropdown
+                    <Select
                       options={languageOptions.filter(o => !selectedLangs.includes(o.value))}
                       value=""
                       onChange={(val) => { if (val) toggleMulti(selectedLangs, val, setSelectedLangs); }}
@@ -1091,7 +1098,7 @@ const RoulettePage: React.FC = () => {
                         {selectedLangs.map(code => (
                           <motion.button key={code} initial={{ scale: 0 }} animate={{ scale: 1 }}
                             onClick={() => toggleMulti(selectedLangs, code, setSelectedLangs)}
-                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-500/20 border border-blue-500/30 text-blue-300 text-xs hover:bg-blue-500/30 transition-colors">
+                            className="flex items-center gap-1 px-2 py-1 rounded-[10px] bg-white/10 border border-white/20 text-white/80 text-xs hover:bg-white/15 transition-colors">
                             {getLabel(languageOptions, code)} <X className="w-3 h-3" />
                           </motion.button>
                         ))}
@@ -1102,31 +1109,31 @@ const RoulettePage: React.FC = () => {
                   {/* Year min */}
                   <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
                     <label className="block text-xs font-semibold text-white/50 uppercase tracking-wider mb-2">{t('roulette.yearMin')}</label>
-                    <CustomDropdown options={yearOptions} value={yearMin} onChange={setYearMin} searchable={false} />
+                    <Select options={yearOptions} value={yearMin} onChange={setYearMin} />
                   </motion.div>
 
                   {/* Year max */}
                   <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>
                     <label className="block text-xs font-semibold text-white/50 uppercase tracking-wider mb-2">{t('roulette.yearMax')}</label>
-                    <CustomDropdown options={yearOptions} value={yearMax} onChange={setYearMax} searchable={false} />
+                    <Select options={yearOptions} value={yearMax} onChange={setYearMax} />
                   </motion.div>
 
                   {/* Providers — multi-select */}
                   <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
                     <label className="block text-xs font-semibold text-white/50 uppercase tracking-wider mb-2">{t('roulette.provider')}</label>
-                    <CustomDropdown
+                    <Select
                       options={providerOptions.filter(o => !selectedProviders.includes(o.value))}
                       value=""
                       onChange={(val) => { if (val) toggleMulti(selectedProviders, val, setSelectedProviders); }}
                       placeholder={selectedProviders.length ? `${selectedProviders.length} ${t('roulette.selected')}` : t('roulette.allProviders')}
-                      searchable={false}
+                     
                     />
                     {selectedProviders.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 mt-2">
                         {selectedProviders.map(id => (
                           <motion.button key={id} initial={{ scale: 0 }} animate={{ scale: 1 }}
                             onClick={() => toggleMulti(selectedProviders, id, setSelectedProviders)}
-                            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-500/20 border border-purple-500/30 text-purple-300 text-xs hover:bg-purple-500/30 transition-colors">
+                            className="flex items-center gap-1 px-2 py-1 rounded-[10px] bg-white/10 border border-white/20 text-white/80 text-xs hover:bg-white/15 transition-colors">
                             {getLabel(providerOptions, id)} <X className="w-3 h-3" />
                           </motion.button>
                         ))}
@@ -1164,7 +1171,7 @@ const RoulettePage: React.FC = () => {
               whileTap={{ scale: 0.9 }}
               onClick={spin}
               disabled={spinning || loading || slotMachineRunning}
-              className="relative px-10 py-4 rounded-2xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white font-bold text-lg shadow-lg shadow-red-500/25 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-3"
+              className="relative px-10 py-4 rounded-[14px] bg-red-600 hover:bg-red-700 text-white font-bold text-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-3"
             >
               {loading ? (
                 <><motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}><Dices className="w-6 h-6" /></motion.div>{t('roulette.loading')}</>
@@ -1194,7 +1201,7 @@ const RoulettePage: React.FC = () => {
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={() => setSkipSignal(s => s + 1)}
-                  className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-white/50 hover:text-white text-sm transition-all flex items-center gap-2 group/icon"
+                  className="px-4 py-2 rounded-[14px] bg-white/5 border border-white/10 hover:bg-white/10 text-white/50 hover:text-white text-sm transition-all flex items-center gap-2 group/icon"
                 >
                   <ChevronDown className="w-4 h-4 text-white opacity-50 group-hover/icon:opacity-100 transition-[color,opacity]" />
                   {t('roulette.skip')}
@@ -1204,7 +1211,7 @@ const RoulettePage: React.FC = () => {
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                     onClick={skipAll}
-                    className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-red-500/20 hover:border-red-500/30 text-white/50 hover:text-white text-sm transition-all flex items-center gap-2 group/icon"
+                    className="px-4 py-2 rounded-[14px] bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/10 text-white/50 hover:text-white text-sm transition-all flex items-center gap-2 group/icon"
                   >
                     <span className="inline-flex items-center gap-2 text-white opacity-50 group-hover/icon:opacity-100 transition-opacity">
                       <ChevronDown className="w-4 h-4" />
@@ -1223,7 +1230,7 @@ const RoulettePage: React.FC = () => {
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={skipAll}
-                  className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-red-500/20 hover:border-red-500/30 text-white/50 hover:text-white text-sm transition-all flex items-center gap-2 group/icon"
+                  className="px-4 py-2 rounded-[14px] bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/10 text-white/50 hover:text-white text-sm transition-all flex items-center gap-2 group/icon"
                 >
                   <span className="inline-flex items-center gap-2 text-white opacity-50 group-hover/icon:opacity-100 transition-opacity">
                     <ChevronDown className="w-4 h-4" />
@@ -1244,13 +1251,13 @@ const RoulettePage: React.FC = () => {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 30, scale: 0.9 }}
                 transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-                className="max-w-2xl mx-auto p-6 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10"
+                className="max-w-2xl mx-auto p-6 rounded-xl bg-white/5 backdrop-blur-md border border-white/10"
               >
                 <div className="flex gap-5">
                   {/* Poster */}
                   <div className="flex-shrink-0">
                     <img
-                      src={winner.poster_path ? `https://image.tmdb.org/t/p/w342${winner.poster_path}` : POSTER_FALLBACK}
+                      src={rouletteImage(winner)}
                       alt={winner.title || winner.name}
                       className="w-32 sm:w-40 rounded-xl shadow-lg"
                     />
@@ -1265,7 +1272,7 @@ const RoulettePage: React.FC = () => {
                     <div className="flex items-center gap-3 text-sm text-white/50 mb-3">
                       <div className="flex items-center gap-1">
                         <Star className="w-4 h-4 text-yellow-400" fill="currentColor" />
-                        <span className="text-white/80">{winner.vote_average?.toFixed(1)}</span>
+                        <span className="text-white/80">{winner.vote_average != null && formatRating(winner.vote_average, i18n.language)}</span>
                       </div>
                       <div className="flex items-center gap-1">
                     <Calendar className="w-4 h-4 text-white opacity-30" />
@@ -1287,13 +1294,13 @@ const RoulettePage: React.FC = () => {
                     <div className="flex items-center gap-3 mt-auto">
                       <Link to={`/${winner.media_type}/${encodeId(winner.id)}`}>
                         <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-                          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-medium transition-colors">
+                          className="flex items-center gap-2 px-5 py-2.5 rounded-[14px] bg-red-600 hover:bg-red-700 text-white font-medium transition-colors">
                           <Info className="w-4 h-4" /> {t('roulette.viewDetails')}
                         </motion.button>
                       </Link>
 
                       <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={toggleWatchlist}
-                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition-all ${starred
+                        className={`flex items-center gap-2 px-4 py-2.5 rounded-[14px] transition-all ${starred
                           ? 'bg-yellow-500/10 border border-yellow-400/20 text-yellow-400'
                           : 'bg-white/5 border border-white/10 text-white/60 hover:bg-white/10'}`}>
                         <motion.div key={starred ? 'on' : 'off'} initial={{ scale: 0.3, rotate: -45 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 500, damping: 15 }}>
@@ -1302,7 +1309,7 @@ const RoulettePage: React.FC = () => {
                       </motion.button>
 
                       <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={respin}
-                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white/60 hover:bg-white/10 transition-all">
+                        className="flex items-center gap-2 px-4 py-2.5 rounded-[14px] bg-white/5 border border-white/10 text-white/60 hover:bg-white/10 transition-all">
                         <RotateCcw className="w-4 h-4 text-white opacity-60 transition-[color,opacity]" /> {t('roulette.spinAgain')}
                       </motion.button>
                     </div>

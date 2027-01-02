@@ -1,3 +1,4 @@
+import { audioLanguageOf } from '../../../../src/utils/autoTracks';
 import { MediaType, Subtitle } from '../../shared/types';
 import { uiLang } from './i18n';
 import { getJson } from './service';
@@ -46,8 +47,8 @@ async function translateText(text: string, to: string): Promise<string> {
   });
   return ((r && r[0]) || []).map((x: any) => (x && x[0]) || '').join('');
 }
-/** Traduit des répliques par paquets ; [done] reçoit chaque paquet prêt (original → traduction). */
-export async function translate(texts: string[], to: string, alive: () => boolean, done: (pairs: Array<[string, string]>) => void): Promise<void> {
+/** Traduit des répliques par paquets ; [done] reçoit chaque paquet prêt (original → traduction), [failed] est appelé si l'un échoue. */
+export async function translate(texts: string[], to: string, alive: () => boolean, done: (pairs: Array<[string, string]>) => void, failed: () => void): Promise<void> {
   const batches: string[][] = [[]];
   let size = 0;
   texts.forEach((x) => {
@@ -70,20 +71,15 @@ export async function translate(texts: string[], to: string, alive: () => boolea
         if (alive()) done(b.map((x, i) => [x, out[i].trim() || x] as [string, string]));
       } catch (e) {
         // Le texte d'origine reste affiché.
+        if (alive()) failed();
       }
     }
   };
   await Promise.all([work(), work(), work()]);
 }
 
-const CODES: { [k: string]: string } = {
-  fre: 'fr', fra: 'fr', french: 'fr', 'français': 'fr', eng: 'en', english: 'en', ger: 'de', deu: 'de', spa: 'es', ita: 'it', por: 'pt', pob: 'pt',
-  dut: 'nl', nld: 'nl', ara: 'ar', rus: 'ru', tur: 'tr', pol: 'pl', jpn: 'ja', kor: 'ko', chi: 'zh', zho: 'zh', rum: 'ro', ron: 'ro',
-};
-export function langOf(raw: string | null | undefined): string {
-  const head = (raw || '').toLowerCase().split(/[-_ (,]/)[0];
-  return CODES[head] || head;
-}
+/** Langue à deux lettres, vide si elle est inconnue (« und », « mul »…). */
+export const langOf = (raw: string | null | undefined): string => audioLanguageOf(raw) || '';
 const text = (o: any, k: string): string | null => (typeof o[k] === 'string' && o[k].trim() ? o[k] : null);
 const textual = (f: string) => f === 'srt' || f === 'vtt';
 
@@ -111,5 +107,5 @@ export async function searchSubtitles(type: MediaType, id: number, imdb: string 
   const first = [uiLang() as string, 'fr', 'en'];
   const rank = (x: Subtitle) => (first.indexOf(x.lang) + 4) % 4;
   const order = (x: Subtitle) => (first.indexOf(x.lang) < 0 ? 9 : rank(x));
-  return found[0].concat(found[1]).sort((a, b) => order(a) - order(b) || (b.downloads || 0) - (a.downloads || 0));
+  return found[0].concat(found[1]).filter((x, i, all) => all.findIndex((o) => o.url === x.url) === i).sort((a, b) => order(a) - order(b) || (b.downloads || 0) - (a.downloads || 0));
 }

@@ -67,6 +67,13 @@ nonisolated final class ProfileStubServer: URLProtocol, @unchecked Sendable {
 }
 
 struct ProfileRulesTests {
+    /// Mêmes cas que `ProfileVisualsTest.kt` (Android TV) et `app.test.ts` (LG).
+    @Test func colorIsTheSameOnEveryTv() {
+        #expect(ProfileAvatar.colorIndex(for: "p1") == 0)
+        #expect(ProfileAvatar.colorIndex(for: "3f2504e0-4f89-41d3-9a0c-0305e82c3301") == 5)
+        #expect(ProfileAvatar.colorIndex(for: "1b4e28ba-2fa1-41d2-883f-0016d3cca427") == 1)
+    }
+
     @Test func nameIsCleanedLikeTheServer() {
         #expect(ProfileRules.profileName("  Léa  ") == "Léa")
         #expect(ProfileRules.profileName("Lé\u{200B}a\u{0007}") == "Léa")
@@ -120,11 +127,14 @@ struct ProfileRulesTests {
 }
 
 struct ProfileDraftTests {
-    @Test func newDraftIsAKidProfileWithAFreeAvatar() {
+    @Test func newDraftHasAnEmptyNameNoAgeLimitAndAFreeAvatar() {
         let others = [LinkedProfile(id: "p1", name: "A", avatar: ProfileRules.newProfileAvatars[0])]
-        let draft = ProfileDraft.new(name: "Enfant", others: others)
+        let draft = ProfileDraft.new(others: others)
         #expect(draft.original == nil)
-        #expect(draft.limit == 7)
+        #expect(draft.name == "")
+        // Vide : refusé tant que personne ne l'a rempli.
+        #expect(ProfileRules.profileName(draft.name) == nil)
+        #expect(draft.limit == 0)
         #expect(draft.avatar == ProfileRules.newProfileAvatars[1])
         #expect(draft.choices == [0, 7, 12, 16])
     }
@@ -306,5 +316,100 @@ struct ProfileManagementTests {
         #expect(manager.currentProfileGone)
         let (empty, _) = make(profiles: [])
         #expect(!empty.currentProfileGone)
+    }
+
+    /// Le compte a un code parental, créé entre-temps ailleurs : chaque changement protégé le demande.
+    @Test func protectedChangesAskForTheCode() async {
+        ProfileStubServer.reset { _, _ in (403, #"{"success":false,"code":"PARENTAL_CODE_REQUIRED"}"#) }
+        let (manager, _) = make()
+        #expect(!manager.parental.hasCode)
+        #expect(await manager.setAgeLimit(0) == .code)
+        #expect(manager.parental.ofAccount)
+        #expect(await manager.createProfile(name: "Zoé", limit: 12, avatar: nil).change == .code)
+        #expect(await manager.updateProfile(Self.profiles[1], name: "Léa", avatar: "", limit: 0).change == .code)
+        #expect(await manager.deleteProfile(Self.profiles[1]) == .code)
+        #expect(manager.profiles == Self.profiles)
+
+        ProfileStubServer.reset { _, _ in (200, #"{"success":true,"profile":{"id":"p2","name":"Léa","ageRestriction":0}}"#) }
+        #expect(await manager.updateProfile(Self.profiles[1], name: "Léa", avatar: "", limit: 0, parentalCode: "4821").change == .ok)
+        #expect(await manager.deleteProfile(Self.profiles[1], parentalCode: "4821") == .ok)
+        #expect(ProfileStubServer.received.map { $0.body["parentalCode"] } == ["4821", "4821"])
+    }
+
+    /// Code appris avec la liste des profils, puis vérifié et créé par le serveur.
+    @Test func accountCodeGoesThroughTheServer() async {
+        ProfileStubServer.reset { method, path in
+            if method == "GET" { return (200, #"{"success":true,"profiles":[{"id":"p1","name":"Camille"}],"parentalCode":true}"#) }
+            return path == "/api/profiles/parental/check" ? (403, #"{"code":"PARENTAL_CODE_WRONG"}"#) : (200, #"{"success":true}"#)
+        }
+        let (manager, _) = make()
+        _ = try? await manager.loadProfiles()
+        #expect(manager.parental.ofAccount)
+        #expect(await manager.parental.check("0000") == .wrong)
+        #expect(await manager.parental.set("2468", replacing: "4821") == .ok)
+        let sent = ProfileStubServer.received.last
+        #expect(sent?.method == "PUT")
+        #expect(sent?.path == "/api/profiles/parental")
+        #expect(sent?.body == ["code": "2468", "parentalCode": "4821"])
+        #expect(manager.parental.hasCode)
+    }
+}
+
+/// Votes de la fiche, avec le faux serveur des profils.
+extension ProfileManagementTests {
+    private static let film = MediaItem(id: 693134, type: .movie, title: "Dune", overview: "")
+
+    /// Une adresse « //api/… » n'existe pas pour le serveur.
+    @Test func countsAreReadWithoutAnAccount() async throws {
+        let api = ProfileStubServer.api()
+        ProfileStubServer.reset { _, path in path == "/api/likes/movie/693134" ? (200, #"{"likes":103,"dislikes":3,"userVote":null}"#) : (404, "{}") }
+        let votes = try await api.votes(token: nil, profileId: nil, type: .movie, id: 693134)
+        #expect(votes == MovixVotes(likes: 103, dislikes: 3))
+        #expect(votes.rating == 9.7)
+    }
+
+    @Test func sameRulesAsTheSite() {
+        let none = MovixVotes(likes: 10, dislikes: 2)
+        #expect(none.voting(.like) == MovixVotes(likes: 11, dislikes: 2, mine: .like))
+        #expect(none.voting(.like).voting(.like) == none)
+        #expect(none.voting(.like).voting(.dislike) == MovixVotes(likes: 10, dislikes: 3, mine: .dislike))
+        #expect(MovixVotes(likes: 0, dislikes: 0, mine: .like).voting(.like) == MovixVotes(likes: 0, dislikes: 0))
+    }
+
+    @Test func voteIsSentThenTakesTheServerCounts() async {
+        ProfileStubServer.reset { method, _ in
+            (200, method == "POST" ? #"{"success":true,"likes":15,"dislikes":2,"userVote":"like"}"# : #"{"likes":10,"dislikes":2,"userVote":null}"#)
+        }
+        let (accounts, _) = make(), votes = TitleVotes()
+        await votes.load(Self.film, accounts: accounts)
+        await votes.vote(.like, on: Self.film, accounts: accounts)
+        #expect(votes.votes == MovixVotes(likes: 15, dislikes: 2, mine: .like))
+        #expect(votes.problem == nil)
+        let sent = ProfileStubServer.received.last
+        #expect(sent?.path == "/api/likes")
+        #expect(sent?.body["contentType"] == "movie")
+        #expect(sent?.body["contentId"] == "693134")
+        #expect(sent?.body["voteType"] == "like")
+        #expect(sent?.body["profileId"] == "p1")
+        // Encore OK : le vote est retiré.
+        await votes.vote(.like, on: Self.film, accounts: accounts)
+        #expect(ProfileStubServer.received.last?.body["voteType"] == "<null>")
+    }
+
+    @Test func refusedVoteComesBack() async {
+        ProfileStubServer.reset { method, _ in method == "POST" ? (400, #"{"error":"Vérification de sécurité requise"}"#) : (200, #"{"likes":10,"dislikes":2,"userVote":"dislike"}"#) }
+        let (accounts, _) = make(), votes = TitleVotes()
+        await votes.vote(.like, on: Self.film, accounts: accounts)
+        #expect(votes.votes == MovixVotes(likes: 10, dislikes: 2, mine: .dislike))
+        #expect(votes.problem == .refused)
+    }
+
+    @Test func unknownCountsAreNeverZero() async {
+        ProfileStubServer.reset { _, _ in (500, "{}") }
+        let (accounts, _) = make(), votes = TitleVotes()
+        await votes.vote(.like, on: Self.film, accounts: accounts)
+        #expect(votes.votes == nil)
+        #expect(votes.problem == .refused)
+        #expect(!ProfileStubServer.received.contains { $0.method == "POST" })
     }
 }

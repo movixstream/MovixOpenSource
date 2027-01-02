@@ -7,8 +7,8 @@
   },
   "service": "Movix",
   "description": {
-    "en": "Movix is a streaming platform for movies, series, anime, and watch parties.",
-    "fr": "Movix est une plateforme de streaming pour films, séries, animés et watch parties."
+    "en": "Movix is a streaming platform for movies, series, anime, and WatchParties.",
+    "fr": "Movix est une plateforme de streaming pour films, séries, animés et WatchParty."
   },
   "url": [
     "movix.cash",

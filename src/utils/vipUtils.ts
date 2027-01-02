@@ -14,6 +14,9 @@ const MAIN_API = import.meta.env.VITE_MAIN_API;
 // Intervalle de vérification : toutes les 10 minutes
 const VIP_CHECK_INTERVAL = 10 * 60 * 1000;
 
+/** La clé enregistrée vient d'être refusée, donc effacée : l'appli le dit. */
+export const VIP_KEY_REFUSED_EVENT = 'vipKeyRefused';
+
 // Cache local pour éviter de spammer le serveur
 let lastCheckTime = 0;
 let lastCheckResult: boolean | null = null;
@@ -24,6 +27,13 @@ let checkInProgress: Promise<boolean> | null = null;
  */
 export function getAccessKey(): string | null {
   return readLocalStorage('access_code');
+}
+
+/** Date de fin donnée en texte, en secondes ou en millisecondes, comme sur les télés ; `null` : illisible. */
+export function parseVipExpiry(raw: string | number): Date | null {
+  const number = Number(raw);
+  const date = new Date(Number.isFinite(number) ? (number < 1e11 ? number * 1000 : number) : raw);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 /**
@@ -87,6 +97,10 @@ async function _performCheck(accessKey: string): Promise<boolean> {
     }
 
     const data = await response.json();
+    // Seul un refus explicite du serveur efface la clé.
+    if (typeof data?.vip !== 'boolean') return readLocalStorage('is_vip') === 'true';
+    // Clé retirée ou changée pendant la vérification : cette réponse ne la concerne plus.
+    if (localStorage.getItem('access_code') !== accessKey) return readLocalStorage('is_vip') === 'true';
 
     const previousCheckResult = lastCheckResult;
     lastCheckTime = Date.now();
@@ -98,8 +112,7 @@ async function _performCheck(accessKey: string): Promise<boolean> {
       // Mettre à jour les données d'expiration si le serveur les renvoie
       if (data.expiresAt) {
         // Store as ISO string for consistent Date parsing from localStorage
-        const d = new Date(typeof data.expiresAt === 'number' ? data.expiresAt : data.expiresAt);
-        const nextExpires = isNaN(d.getTime()) ? String(data.expiresAt) : d.toISOString();
+        const nextExpires = parseVipExpiry(data.expiresAt)?.toISOString() ?? String(data.expiresAt);
         if (localStorage.getItem('access_code_expires') !== nextExpires) {
           localStorage.setItem('access_code_expires', nextExpires);
           changed = true;
@@ -122,6 +135,7 @@ async function _performCheck(accessKey: string): Promise<boolean> {
       // Clé invalide/expirée/désactivée → révoquer le VIP
       console.warn('[VIP] Server rejected key:', data.reason || 'unknown');
       revokeVipStatus();
+      window.dispatchEvent(new Event(VIP_KEY_REFUSED_EVENT));
       return false;
     }
   } catch (error) {

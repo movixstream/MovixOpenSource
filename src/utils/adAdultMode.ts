@@ -11,8 +11,21 @@ import { getMonetizationConfig, subscribeToMonetizationConfig } from '../service
 export const AD_POPUP_ADULT_KEY = 'settings_ad_popup_adult';
 export const AD_POPUP_ADULT_CHANGED_EVENT = 'ad_popup_adult_changed';
 
+// Limite d'âge du profil ouvert ; null tant qu'il n'est pas connu.
+let profileLimit: number | null = null;
+
+/** Donnée par le profil ouvert : une limite coupe les pubs +18, quel que soit le réglage. */
+export const setAdultAdsProfileLimit = (limit: number | null): void => {
+  if (limit === profileLimit) return;
+  profileLimit = limit;
+  window.dispatchEvent(new CustomEvent(AD_POPUP_ADULT_CHANGED_EVENT));
+};
+
 export const isAdultAdsEnabled = (): boolean => {
+  if (profileLimit) return false;
   try {
+    // Compte relié dont le profil n'est pas encore lu : la limite est peut-être là.
+    if (profileLimit === null && localStorage.getItem('auth_token')) return false;
     const stored = localStorage.getItem(AD_POPUP_ADULT_KEY);
     if (stored === 'true') return true;
     if (stored === 'false') return false;

@@ -91,7 +91,7 @@ const TutoLayout: React.FC<TutoLayoutProps> = ({
                 <span>{t(s.titleKey)}</span>
               </h2>
             )}
-            <p className="text-zinc-300 leading-relaxed">
+            <p className="text-gray-300 leading-relaxed">
               {s.components ? (
                 <Trans i18nKey={s.bodyKey} components={s.components} />
               ) : (
@@ -105,7 +105,7 @@ const TutoLayout: React.FC<TutoLayoutProps> = ({
           <div>
             {s.render()}
             {s.captionKey && (
-              <p className="mt-3 text-sm text-zinc-400 text-center italic">
+              <p className="mt-3 text-sm text-gray-400 text-center italic">
                 {t(s.captionKey)}
               </p>
             )}
@@ -118,10 +118,10 @@ const TutoLayout: React.FC<TutoLayoutProps> = ({
             <ol className="space-y-3">
               {s.stepKeys.map((key, idx) => (
                 <li key={idx} className="flex gap-3">
-                  <span className="shrink-0 w-7 h-7 rounded-full bg-red-500/20 border border-red-500/40 text-red-300 text-sm font-semibold flex items-center justify-center">
+                  <span className="shrink-0 w-7 h-7 rounded-full bg-white/10 border border-white/10 text-red-400 text-sm font-semibold flex items-center justify-center">
                     {idx + 1}
                   </span>
-                  <span className="flex-1 text-zinc-300 leading-relaxed pt-0.5">
+                  <span className="flex-1 text-gray-300 leading-relaxed pt-0.5">
                     {s.components ? (
                       <Trans i18nKey={key} components={s.components} />
                     ) : (
@@ -138,16 +138,16 @@ const TutoLayout: React.FC<TutoLayoutProps> = ({
           <>
             <h2 className="text-xl font-bold text-white mb-3">{t(s.titleKey)}</h2>
             {s.introKey && (
-              <p className="text-zinc-300 leading-relaxed mb-4">{t(s.introKey)}</p>
+              <p className="text-gray-300 leading-relaxed mb-4">{t(s.introKey)}</p>
             )}
             <div className="overflow-x-auto rounded-lg border border-white/10">
               <table className="w-full text-sm">
                 <thead className="bg-white/5">
                   <tr>
-                    <th className="px-4 py-2 text-left font-semibold text-zinc-200">
+                    <th className="px-4 py-2 text-left font-semibold text-gray-200">
                       {t(s.headerKeys[0])}
                     </th>
-                    <th className="px-4 py-2 text-left font-semibold text-zinc-200">
+                    <th className="px-4 py-2 text-left font-semibold text-gray-200">
                       {t(s.headerKeys[1])}
                     </th>
                   </tr>
@@ -158,15 +158,15 @@ const TutoLayout: React.FC<TutoLayoutProps> = ({
                       key={idx}
                       className="border-t border-white/10 hover:bg-white/[0.02]"
                     >
-                      <td className="px-4 py-2 text-zinc-200">{t(labelKey)}</td>
-                      <td className="px-4 py-2 text-zinc-300">{t(valueKey)}</td>
+                      <td className="px-4 py-2 text-gray-200">{t(labelKey)}</td>
+                      <td className="px-4 py-2 text-gray-300">{t(valueKey)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             {s.noteKey && (
-              <p className="mt-3 text-xs text-zinc-400 italic">{t(s.noteKey)}</p>
+              <p className="mt-3 text-xs text-gray-400 italic">{t(s.noteKey)}</p>
             )}
           </>
         );
@@ -174,16 +174,16 @@ const TutoLayout: React.FC<TutoLayoutProps> = ({
         return (
           <>
             {s.introKey && (
-              <p className="text-zinc-300 leading-relaxed mb-5">{t(s.introKey)}</p>
+              <p className="text-gray-300 leading-relaxed mb-5">{t(s.introKey)}</p>
             )}
             <ol className="space-y-4">
               {s.causes.map((c, idx) => (
                 <li
                   key={idx}
-                  className="rounded-lg border border-white/10 bg-white/5 p-4"
+                  className="rounded-xl border border-white/10 bg-white/5 p-4"
                 >
                   <div className="flex items-center gap-3 mb-2">
-                    <span className="shrink-0 w-8 h-8 rounded-full bg-red-500/20 border border-red-500/40 text-red-300 text-sm font-semibold flex items-center justify-center">
+                    <span className="shrink-0 w-8 h-8 rounded-full bg-white/10 border border-white/10 text-red-400 text-sm font-semibold flex items-center justify-center">
                       {idx + 1}
                     </span>
                     <span className="shrink-0 text-red-400 flex items-center justify-center">
@@ -193,7 +193,7 @@ const TutoLayout: React.FC<TutoLayoutProps> = ({
                       {t(c.titleKey)}
                     </h3>
                   </div>
-                  <p className="text-sm text-zinc-300 leading-relaxed mb-3 pl-11">
+                  <p className="text-sm text-gray-300 leading-relaxed mb-3 pl-11">
                     {c.bodyComponents ? (
                       <Trans i18nKey={c.bodyKey} components={c.bodyComponents} />
                     ) : (
@@ -245,7 +245,7 @@ const TutoLayout: React.FC<TutoLayoutProps> = ({
         <motion.div variants={itemVariants} className="mb-6">
           <Link
             to={backHref}
-            className="inline-flex items-center gap-2 text-zinc-400 hover:text-white transition-colors text-sm"
+            className="inline-flex items-center gap-2 text-gray-400 hover:text-white transition-colors text-sm"
           >
             <ArrowLeft className="w-4 h-4" />
             {t(backLabelKey)}
@@ -255,9 +255,9 @@ const TutoLayout: React.FC<TutoLayoutProps> = ({
         <motion.header variants={itemVariants} className="mb-10">
           <div className="flex items-center gap-3 mb-3">
             {icon}
-            <h1 className="text-3xl sm:text-4xl font-bold text-white">{title}</h1>
+            <h1 className="text-3xl font-bold text-white">{title}</h1>
           </div>
-          <p className="text-lg text-zinc-300">{heroSub}</p>
+          <p className="text-lg text-gray-300">{heroSub}</p>
         </motion.header>
 
         {sections.map((s, i) => (
@@ -278,7 +278,7 @@ const TutoLayout: React.FC<TutoLayoutProps> = ({
         >
           <Link
             to={backHref}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-red-500 hover:bg-red-400 text-white font-semibold text-sm transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-[14px] bg-red-600 hover:bg-red-700 text-white font-semibold text-sm transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             {t(backLabelKey)}

@@ -163,7 +163,7 @@ const CostsPage: React.FC = () => {
           </p>
 
           <Link className="mt-6 block w-fit" to="/vip/don">
-            <button className="flex items-center justify-center font-medium whitespace-nowrap relative overflow-hidden transition-all h-10 text-sm px-4 rounded-md bg-white text-black hover:bg-white/80 focus-visible:outline-white cursor-pointer">
+            <button className="flex items-center justify-center font-medium whitespace-nowrap relative overflow-hidden transition-all h-10 text-sm px-4 rounded-[14px] bg-red-600 text-white hover:bg-red-700 cursor-pointer">
               <HeartHandshake className="size-4 mr-2" />
               {t('costs.supportCta')}
             </button>

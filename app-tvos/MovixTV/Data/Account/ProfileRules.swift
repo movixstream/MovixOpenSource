@@ -26,8 +26,8 @@ nonisolated enum ProfileRules {
     static let nameMax = 32
     /// Nombre de profils d'un compte (limite du serveur).
     static let maxProfiles = 5
-    /// Limite d'âge proposée à un profil créé sur la télé (c'est ainsi qu'on fait un profil enfant).
-    static let newProfileLimit = 7
+    /// Limite d'âge d'un nouveau profil : aucune, comme sur le site ; le choix reste visible dans la fenêtre.
+    static let newProfileLimit = 0
 
     /// Avatars proposés d'office à un profil créé sur la télé (on peut le changer).
     static let newProfileAvatars = [

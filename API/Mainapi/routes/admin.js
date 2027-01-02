@@ -96,7 +96,7 @@ const vipCodeRateLimit = rateLimit({
   legacyHeaders: false,
   message: {
     success: false,
-    error: 'Trop de tentatives de vérification. Réessayez dans 15 minutes.'
+    error: 'Trop de tentatives de vérification. Réessaie dans 15 minutes.'
   },
   keyGenerator: (req) => req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']?.split(',')[0].trim() || ipKeyGenerator(req.ip),
   validate: { xForwardedForHeader: false, ip: false }
@@ -112,9 +112,16 @@ const checkVipRateLimit = rateLimit({
   passOnStoreError: true,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { vip: false, error: 'Trop de vérifications. Réessayez plus tard.' },
+  message: { vip: false, error: 'Trop de vérifications. Réessaie plus tard.' },
   keyGenerator: (req) => req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']?.split(',')[0].trim() || ipKeyGenerator(req.ip),
   validate: { xForwardedForHeader: false, ip: false }
+});
+
+// Base en panne : ni « valide » ni « refusée ». Sur un refus, le site et les
+// télés effacent la clé, et la synchro la retire de tous les profils.
+const sendVipUnavailable = (res) => res.status(503).json({
+  success: false,
+  error: 'Vérification momentanément indisponible. Réessaie plus tard.'
 });
 
 // === PUBLIC ROUTES (no authentication) ===
@@ -132,7 +139,7 @@ router.get('/links/:type/:id', async (req, res) => {
 
     // Validation
     if (!['movie', 'tv'].includes(type)) {
-      return res.status(400).json({ success: false, error: 'Type invalide. Utilisez "movie" ou "tv"' });
+      return res.status(400).json({ success: false, error: 'Type invalide. Utilise "movie" ou "tv"' });
     }
 
     const pool = getPool();
@@ -253,13 +260,21 @@ router.post('/verify-access-code', vipCodeRateLimit, async (req, res) => {
     // Clé introuvable : l'utilisateur a peut-être tapé « l » pour « I »,
     // « 0 » pour « O »… On retrouve la vraie clé et on la renvoie au site,
     // qui l'enregistre à la place de la saisie.
-    if (!vipStatus.vip && !vipStatus.reason) {
-      const resolved = await resolveLookalikeAccessKey(code);
+    if (!vipStatus.vip && !vipStatus.reason && !vipStatus.unavailable) {
+      let resolved;
+      try {
+        resolved = await resolveLookalikeAccessKey(code);
+      } catch (error) {
+        console.error('Error resolving lookalike key:', error.message);
+        return sendVipUnavailable(res);
+      }
       if (resolved && resolved !== canonicalKey) {
         canonicalKey = resolved;
         vipStatus = await verifyAccessKey(resolved);
       }
     }
+
+    if (vipStatus.unavailable) return sendVipUnavailable(res);
 
     if (!vipStatus.vip) {
       if (vipStatus.reason === 'key_expired') {
@@ -314,6 +329,7 @@ router.get('/check-vip', checkVipRateLimit, async (req, res) => {
     }
 
     const vipStatus = await verifyAccessKey(accessKey);
+    if (vipStatus.unavailable) return sendVipUnavailable(res);
 
     return res.json({
       vip: vipStatus.vip,
@@ -388,7 +404,7 @@ router.post('/admin/links', isUploaderOrAdmin, async (req, res) => {
     }
 
     if (!['movie', 'tv'].includes(type)) {
-      return res.status(400).json({ success: false, error: 'Type invalide. Utilisez "movie" ou "tv"' });
+      return res.status(400).json({ success: false, error: 'Type invalide. Utilise "movie" ou "tv"' });
     }
 
     if (type === 'tv' && (season === undefined || season === null || episode === undefined || episode === null)) {
@@ -574,7 +590,7 @@ router.delete('/admin/links', isUploaderOrAdmin, async (req, res) => {
     }
 
     if (!['movie', 'tv'].includes(type)) {
-      return res.status(400).json({ success: false, error: 'Type invalide. Utilisez "movie" ou "tv"' });
+      return res.status(400).json({ success: false, error: 'Type invalide. Utilise "movie" ou "tv"' });
     }
 
     if (type === 'tv' && (season === undefined || season === null || episode === undefined || episode === null)) {
@@ -616,7 +632,7 @@ router.delete('/admin/links', isUploaderOrAdmin, async (req, res) => {
         return res.status(404).json({ success: false, error: 'Lien non trouvé' });
       }
       if (!canModifyStreamingLink(target, req.admin)) {
-        return res.status(403).json({ success: false, error: 'Vous ne pouvez supprimer que les liens que vous avez ajoutés' });
+        return res.status(403).json({ success: false, error: 'Tu ne peux supprimer que les liens que tu as ajoutés' });
       }
       remaining = existing.filter(l => streamingLinkUrl(l) !== url);
       removed = [target];
@@ -625,7 +641,7 @@ router.delete('/admin/links', isUploaderOrAdmin, async (req, res) => {
       removed = existing.filter(l => canModifyStreamingLink(l, req.admin));
       remaining = existing.filter(l => !canModifyStreamingLink(l, req.admin));
       if (removed.length === 0) {
-        return res.status(403).json({ success: false, error: 'Aucun lien vous appartenant à supprimer' });
+        return res.status(403).json({ success: false, error: "Aucun lien à toi à supprimer" });
       }
     }
 
@@ -696,7 +712,7 @@ router.put('/admin/links', isUploaderOrAdmin, async (req, res) => {
     }
 
     if (!['movie', 'tv'].includes(type)) {
-      return res.status(400).json({ success: false, error: 'Type invalide. Utilisez "movie" ou "tv"' });
+      return res.status(400).json({ success: false, error: 'Type invalide. Utilise "movie" ou "tv"' });
     }
 
     if (type === 'tv' && (season === undefined || season === null || episode === undefined || episode === null)) {
@@ -712,7 +728,7 @@ router.put('/admin/links', isUploaderOrAdmin, async (req, res) => {
     if (req.admin.role !== 'admin') {
       return res.status(403).json({
         success: false,
-        error: 'Les uploaders ne peuvent pas remplacer les liens en masse. Supprimez uniquement vos propres liens.'
+        error: 'Les uploaders ne peuvent pas remplacer les liens en masse. Supprime uniquement tes propres liens.'
       });
     }
 
@@ -1614,7 +1630,7 @@ router.delete('/admin/download-links', isUploaderOrAdmin, async (req, res) => {
     }
     // Uploaders may only delete links they uploaded; admins may delete any.
     if (!canModifyDownloadLink(target, req.admin)) {
-      return res.status(403).json({ success: false, error: 'Vous ne pouvez supprimer que les liens que vous avez ajoutés' });
+      return res.status(403).json({ success: false, error: 'Tu ne peux supprimer que les liens que tu as ajoutés' });
     }
     const remaining = existing.filter(l => l.url !== url);
 
@@ -1695,7 +1711,7 @@ router.put('/admin/download-links', isUploaderOrAdmin, async (req, res) => {
     const original = existing[idx];
     // Uploaders may only edit links they uploaded; admins may edit any.
     if (!canModifyDownloadLink(original, req.admin)) {
-      return res.status(403).json({ success: false, error: 'Vous ne pouvez modifier que les liens que vous avez ajoutés' });
+      return res.status(403).json({ success: false, error: 'Tu ne peux modifier que les liens que tu as ajoutés' });
     }
     existing[idx] = {
       ...original,

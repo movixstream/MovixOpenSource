@@ -34,6 +34,19 @@ struct SourceSelectorTests {
         #expect(SourceSelector.deferringUHD(list, hdr: true).map(\.quality) == ["2160p", "1080p", nil])
     }
 
+    @Test func launchWaitsForAGoodSourceInTheWantedLanguage() {
+        #expect(SourceSelector.ready([src(.purstream)], prefer: .vf, isTv: false))
+        #expect(!SourceSelector.ready([src(.purstream, .vostfr), src(.coflix), src(.kisskh)], prefer: .vf, isTv: false))
+        #expect(!SourceSelector.ready([src(.fstream, stream: .some(nil))], prefer: .vf, isTv: false))
+        #expect(SourceSelector.ready([src(.kisskh)], prefer: .vf, isTv: true))
+    }
+
+    /// L'ordre est celui des routes, pas celui des réponses.
+    @Test func partsAreJoinedInRouteOrder() {
+        let parts = [SourceRepository.Part(order: 2, sources: [src(.vodix)]), .init(order: 0, sources: [src(.links)])]
+        #expect(SourceRepository.joined(parts).map(\.provider) == [.links, .vodix])
+    }
+
     @Test func vfBeforeVostfrWhateverTheRoute() {
         let list = SourceSelector.playable([src(.fstream, .vostfr), src(.purstream, embed: .some(nil))])
         #expect(list.first?.provider == .purstream)
@@ -257,6 +270,52 @@ struct SourceSelectorTests {
         #expect(sorted.first == vostfr)
         #expect(SourceSelector.pick(sorted, isTv: true) == vostfr)
         #expect(SourceSelector.probeCandidates(ranked, isTv: true) == [vostfr])
+    }
+
+    @Test func bestAndLowestQualityStayInThePreferredVersion() {
+        let (low, mid, high) = (hls(.fstream, "voe"), hls(.wiflix, "vidzy"), hls(.vodix, "uqload"))
+        let (unknown, vostfr) = (hls(.omega, "sibnet"), hls(.viper, "vidmoly", .vostfr))
+        let ranked = SourceSelector.playable([low, mid, high, unknown, vostfr])
+        let ratings = r((low, 480), (mid, 720), (high, 1080), (vostfr, 240))
+        #expect(SourceSelector.byQuality(ranked, ratings: ratings, quality: .best) == [high, mid, low, unknown, vostfr])
+        #expect(SourceSelector.byQuality(ranked, ratings: ratings, quality: .lowest) == [low, mid, high, unknown, vostfr])
+    }
+
+    /// Mêmes cas que le site, les télés LG et Android TV.
+    @Test func qualityFollowsTheSharedCases() throws {
+        struct Cases: Decodable {
+            struct Source: Decodable { var id, language: String; var height: Int?; var dead: Bool? }
+            struct Order: Decodable { var name: String; var quality: SourceQuality; var max: Int; var sources: [Source]; var expected: [String] }
+            struct Played: Decodable { var name: String; var heights: [Int]; var max, expected: Int }
+            struct Extract: Decodable { var name, prefer, first: String; var over: Bool; var device: [String]; var expected: String? }
+            struct Hosts: Decodable { var name: String; var hosts, expected: [String] }
+            var order: [Order]
+            var played: [Played]
+            var extract: [Extract]
+            var hosts: [Hosts]
+        }
+        let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let cases = try JSONDecoder().decode(Cases.self, from: Data(contentsOf: root.appending(path: "tests/fixtures/sources.json")))
+        for c in cases.order {
+            let sources = c.sources.map { src(.fstream, Lang(rawValue: $0.language) ?? .unknown, stream: $0.id, embed: nil) }
+            let ratings = Dictionary(uniqueKeysWithValues: zip(sources, c.sources).map { source, s in
+                (source.id, SourceSelector.Rating(height: s.height, dead: s.dead ?? false))
+            })
+            let sorted = SourceSelector.byQuality(sources, ratings: ratings, quality: c.quality, limit: c.max)
+            #expect(sorted.map(\.streamUrl) == c.expected, "\(c.name)")
+        }
+        func lang(_ name: String) -> Lang { Lang(rawValue: name) ?? .unknown }
+        for c in cases.extract {
+            let found = SourceSelector.extractFirst(lang(c.first), over: c.over, prefer: lang(c.prefer), device: Set(c.device.map(lang)))
+            #expect(found == c.expected.map(lang), "\(c.name)")
+        }
+        for c in cases.hosts {
+            let sources = c.hosts.map { src(.fstream, .vf, stream: $0, embed: .some(nil), host: $0) }
+            #expect(SourceSelector.playable(sources).map(\.host) == c.expected, "\(c.name)")
+        }
+        for c in cases.played {
+            #expect(SourceSelector.playedHeight(c.heights, limit: c.max) == c.expected, "\(c.name)")
+        }
     }
 
     @Test func deviceAndWebListsFollowThePreferredVersion() {

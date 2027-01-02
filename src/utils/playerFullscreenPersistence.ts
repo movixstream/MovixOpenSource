@@ -1,3 +1,4 @@
+import { isPlayerSwitchOn } from './playerSwitches';
 import { safePlay } from './safePlay';
 
 /**
@@ -44,11 +45,6 @@ import { safePlay } from './safePlay';
  * de même déchargé : rechargement manuel, arrivée depuis un lien externe, ou
  * iOS où le plein écran est natif à la balise `<video>` et non récupérable.
  */
-
-/** Clés localStorage des réglages (partagées avec le panneau de paramètres). */
-export const KEEP_FULLSCREEN_PREF_KEY = 'playerKeepFullscreenOnEpisodeChangePref';
-export const RESUME_PLAYBACK_PREF_KEY = 'playerResumePlaybackOnEpisodeChangePref';
-export const KEEP_PIP_PREF_KEY = 'playerKeepPipOnEpisodeChangePref';
 
 /** Clé sessionStorage du marqueur de passage d'un épisode à l'autre. */
 const HANDOFF_KEY = 'movix:player:episodeHandoff';
@@ -257,30 +253,6 @@ export const isHlsPlayerFullscreen = (): boolean => {
   return Boolean(element.closest(`[${HLS_PLAYER_ROOT_ATTRIBUTE}]`));
 };
 
-const readBooleanPref = (key: string): boolean => {
-  try {
-    const saved = localStorage.getItem(key);
-    return saved !== null ? JSON.parse(saved) === true : true; // activé par défaut
-  } catch {
-    return true;
-  }
-};
-
-const writeBooleanPref = (key: string, enabled: boolean): void => {
-  try {
-    localStorage.setItem(key, JSON.stringify(enabled));
-  } catch {
-    /* stockage indisponible (navigation privée, quota) : réglage non persisté */
-  }
-};
-
-export const isKeepFullscreenEnabled = (): boolean => readBooleanPref(KEEP_FULLSCREEN_PREF_KEY);
-export const setKeepFullscreenEnabled = (v: boolean): void => writeBooleanPref(KEEP_FULLSCREEN_PREF_KEY, v);
-export const isResumePlaybackEnabled = (): boolean => readBooleanPref(RESUME_PLAYBACK_PREF_KEY);
-export const setResumePlaybackEnabled = (v: boolean): void => writeBooleanPref(RESUME_PLAYBACK_PREF_KEY, v);
-export const isKeepPipEnabled = (): boolean => readBooleanPref(KEEP_PIP_PREF_KEY);
-export const setKeepPipEnabled = (v: boolean): void => writeBooleanPref(KEEP_PIP_PREF_KEY, v);
-
 /** Demande le plein écran sur un élément, en gérant les préfixes navigateurs. */
 const requestFullscreenOn = async (element: HTMLElement): Promise<boolean> => {
   const target = element as FullscreenElement;
@@ -435,12 +407,12 @@ export const markEpisodeHandoff = (): void => {
   // Le plein écran ne se perd plus tout seul au changement d'épisode : si
   // l'utilisateur a désactivé le réglage, c'est donc à nous d'en sortir, sinon
   // son choix n'aurait plus aucun effet.
-  if (state.fullscreen && !isKeepFullscreenEnabled()) {
+  if (state.fullscreen && !isPlayerSwitchOn('keepFullscreen')) {
     void exitPlayerFullscreen(video);
     state.fullscreen = false;
   }
 
-  if (state.pip && !isKeepPipEnabled()) {
+  if (state.pip && !isPlayerSwitchOn('keepPip')) {
     state.pip = false;
   }
 
@@ -483,9 +455,9 @@ export const readEpisodeHandoff = (): EpisodeHandoffState | null => {
 
   // Un réglage désactivé neutralise sa moitié de la reprise.
   const state: EpisodeHandoffState = {
-    fullscreen: parsed.fullscreen === true && isKeepFullscreenEnabled(),
-    playing: parsed.playing === true && isResumePlaybackEnabled(),
-    pip: parsed.pip === true && isKeepPipEnabled(),
+    fullscreen: parsed.fullscreen === true && isPlayerSwitchOn('keepFullscreen'),
+    playing: parsed.playing === true && isPlayerSwitchOn('resumePlayback'),
+    pip: parsed.pip === true && isPlayerSwitchOn('keepPip'),
   };
 
   if (!state.fullscreen && !state.playing && !state.pip) {
@@ -505,7 +477,7 @@ export const readEpisodeHandoff = (): EpisodeHandoffState | null => {
  * `autoPlay` sur ce montage-là, et seulement celui-là.
  */
 export const isEpisodeAutoplaySuppressed = (): boolean => {
-  if (isResumePlaybackEnabled()) return false;
+  if (isPlayerSwitchOn('resumePlayback')) return false;
 
   let raw: string | null = null;
   try {

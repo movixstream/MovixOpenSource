@@ -9,10 +9,28 @@ nonisolated struct VipState: Sendable, Equatable {
     /// Clé confirmée par le serveur depuis le lancement. Une clé seulement
     /// relue du stockage peut être périmée : on ne la recopie pas dans le compte.
     var checked = false
+
+    /// Fin de la clé : date ISO, ou nombre en secondes ou en millisecondes selon la clé.
+    var expiry: Date? {
+        guard let raw = expiresAt else { return nil }
+        if let n = Double(raw) { return Date(timeIntervalSince1970: n < 1_000_000_000_000 ? n : n / 1000) }
+        return (try? Date(raw, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))) ?? (try? Date(raw, strategy: .iso8601))
+    }
 }
 
 /// Résultat d'une saisie de clé dans les réglages.
-nonisolated enum VipSubmitResult: Sendable, Equatable { case ok, invalid, network }
+nonisolated enum VipSubmitResult: Sendable, Equatable {
+    case ok, invalid, expired, inactive, unavailable, network
+
+    /// Raison donnée par le serveur (`checkVip.js`) ; aucune : clé inconnue.
+    init(refusal reason: String?) {
+        self = switch reason {
+        case "key_expired": .expired
+        case "key_inactive": .inactive
+        default: .invalid
+        }
+    }
+}
 
 /// Où la clé VIP est gardée : le Trousseau dans l'appli, la mémoire dans les tests.
 nonisolated protocol VipKeyStore: Sendable {
@@ -67,6 +85,8 @@ nonisolated final class MemoryVipStore: VipKeyStore, @unchecked Sendable {
 @Observable
 final class VipManager {
     private(set) var state = VipState()
+    /// Clé gardée que le serveur vient de refuser : les réglages le disent.
+    private(set) var refused = false
 
     @ObservationIgnored private let api: MovixApi
     @ObservationIgnored private let store: VipKeyStore
@@ -118,25 +138,35 @@ final class VipManager {
         } else {
             store.save(nil)
             state = VipState()
+            refused = true
         }
     }
 
-    func submit(_ raw: String) async -> VipSubmitResult {
+    /// `typed` : clé tapée, dont le serveur peut corriger une lettre confondue.
+    func submit(_ raw: String, typed: Bool = false) async -> VipSubmitResult {
         let key = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { return .invalid }
         let started = removals
-        guard let check = try? await api.checkVip(key: key) else { return .network }
-        guard check.vip else { return .invalid }
+        let check: VipCheck
+        do { check = try await api.checkVip(key: key) } catch is MovixApiError { return .unavailable } catch { return .network }
+        guard check.vip else {
+            let refusal = VipSubmitResult(refusal: check.reason)
+            guard typed, refusal == .invalid, let exact = await api.exactVipKey(typed: key), exact != key,
+                  started == removals else { return refusal }
+            return await submit(exact)
+        }
         // Télé déconnectée entre-temps : cette clé était celle du compte quitté.
         guard started == removals else { return .invalid }
         store.save(key)
         state = VipState(key: key, vip: true, expiresAt: check.expiresAt, checked: true)
+        refused = false
         return .ok
     }
 
     /// « Retirer la clé », ou compte délié (elle ne doit pas passer au suivant).
     func clear() {
         removals += 1
+        refused = false
         store.save(nil)
         state = VipState()
     }

@@ -1,0 +1,74 @@
+{
+  "tap": [
+    {
+      "name": "premier vote",
+      "from": {
+        "likes": 10,
+        "dislikes": 2,
+        "userVote": null
+      },
+      "vote": "like",
+      "to": {
+        "likes": 11,
+        "dislikes": 2,
+        "userVote": "like"
+      }
+    },
+    {
+      "name": "son propre vote, retiré",
+      "from": {
+        "likes": 11,
+        "dislikes": 2,
+        "userVote": "like"
+      },
+      "vote": "like",
+      "to": {
+        "likes": 10,
+        "dislikes": 2,
+        "userVote": null
+      }
+    },
+    {
+      "name": "changer d'avis",
+      "from": {
+        "likes": 11,
+        "dislikes": 2,
+        "userVote": "like"
+      },
+      "vote": "dislike",
+      "to": {
+        "likes": 10,
+        "dislikes": 3,
+        "userVote": "dislike"
+      }
+    },
+    {
+      "name": "changer d'avis, dans l'autre sens",
+      "from": {
+        "likes": 10,
+        "dislikes": 3,
+        "userVote": "dislike"
+      },
+      "vote": "like",
+      "to": {
+        "likes": 11,
+        "dislikes": 2,
+        "userVote": "like"
+      }
+    },
+    {
+      "name": "jamais sous zéro",
+      "from": {
+        "likes": 0,
+        "dislikes": 0,
+        "userVote": "dislike"
+      },
+      "vote": "dislike",
+      "to": {
+        "likes": 0,
+        "dislikes": 0,
+        "userVote": null
+      }
+    }
+  ]
+}

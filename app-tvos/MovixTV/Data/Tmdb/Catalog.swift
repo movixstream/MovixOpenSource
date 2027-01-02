@@ -3,6 +3,7 @@ import Foundation
 nonisolated struct CatalogRow: Sendable, Identifiable {
     var spec: RowSpec
     var items: [MediaItem]
+    var providers: [StreamingProvider] = []
 
     var id: String { spec.id }
 }
@@ -21,6 +22,8 @@ nonisolated enum Access: Sendable, Equatable {
 nonisolated struct SearchResults: Sendable, Equatable {
     var items: [MediaItem]
     var known: [MediaItem]
+    /// Titres trouvés mais masqués par la restriction d'âge du profil.
+    var hidden = 0
 }
 
 /// Point de passage des titres affichés. Port de `CatalogRepository.kt`. Avec un profil limité, chaque liste rendue ici est
@@ -29,8 +32,12 @@ nonisolated struct SearchResults: Sendable, Equatable {
 actor Catalog {
     static let minRowItems = 8
     static let hideBelow = 6
+    /// Un classement court reste utile.
+    static let hideRankBelow = 3
 
     private let api: TmdbClient
+    /// Client TMDB, pour les listes de `Data/Explore`.
+    var client: TmdbClient { api }
     private let ages: ContentAges?
     /// Rangées d'anime-sama (Main API) ; sans lui, elles restent vides.
     private let anime: AnimeCatalogue?
@@ -69,7 +76,8 @@ actor Catalog {
 
     /// Restriction à appliquer. Sans moyen de vérifier les âges, une restriction
     /// ne laisse rien passer (rien plutôt que tout).
-    private func limitNow() async throws -> Int {
+    @discardableResult
+    func limitNow() async throws -> Int {
         guard let limit = await ageLimit() else { throw AgeLimitUnknown() }
         return limit
     }
@@ -198,7 +206,11 @@ actor Catalog {
             return out.sorted { $0.0 < $1.0 }
         }
         let found = KidCatalog.interleave(pages.map(\.1)) { $0.key }
-        let kept = await Catalog.allowed(found, limit: limit, ages: ages)
+        let today = RowSpec.isoDay(Date())
+        let released = spec.path.hasPrefix("/trending/") ? found.filter { !Catalog.upcoming($0, today: today) } : found
+        // Filtres d'Explorer : une fiche sans résumé n'a rien à montrer, comme sur le site.
+        let out = spec.id == DiscoverFilter.rowID ? released.filter { !$0.overview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } : released
+        let kept = await Catalog.allowed(out, limit: limit, ages: ages)
         return (kept, pages.contains { $0.2 })
     }
 
@@ -247,8 +259,28 @@ actor Catalog {
                 title: $0.name.flatMap { $0.isEmpty ? nil : $0 } ?? "",
                 overview: $0.overview ?? "",
                 stillPath: $0.stillPath,
-                runtime: $0.runtime
+                runtime: $0.runtime,
+                airDate: $0.airDate.flatMap { $0.isEmpty ? nil : $0 }
             )
+        }
+    }
+
+    /// Épisodes déjà diffusés, sans la saison 0. Une saison illisible fait échouer la liste.
+    func airedEpisodes(tvId: Int, today: String = RowSpec.isoDay(Date())) async throws -> [AiredEpisode] {
+        let details = try await rawDetails(type: .tv, id: tvId)
+        return try await withThrowingTaskGroup(of: [AiredEpisode].self) { group in
+            for season in details.seasonNumbers {
+                group.addTask {
+                    try await self.episodes(tvId: tvId, season: season).map {
+                        AiredEpisode(season: season, episode: $0.number, airedOn: $0.airDate)
+                    }
+                }
+            }
+            var all: [AiredEpisode] = []
+            for try await season in group { all += season }
+            return all
+                .filter { $0.airedOn.map { $0 <= today.prefix(10) } ?? details.ended }
+                .sorted { ($0.season, $0.episode) < ($1.season, $1.episode) }
         }
     }
 
@@ -269,7 +301,8 @@ actor Catalog {
         guard limit > 0 else { return merged }
         let items = await Catalog.allowed(merged.items, limit: limit, ages: ages)
         let kept = Set(items.map(\.key))
-        return SearchResults(items: items, known: merged.known.filter { kept.contains($0.key) })
+        return SearchResults(items: items, known: merged.known.filter { kept.contains($0.key) },
+                             hidden: merged.items.count - items.count)
     }
 
     /// Délai au-delà duquel la grille n'attend plus IMDb (IMDb puis /find : plus
@@ -277,19 +310,24 @@ actor Catalog {
     static let imdbTimeout: Duration = .seconds(3)
     static let imdbPause: TimeInterval = 10 * 60
 
-    /// Titres d'IMDb ; rien s'il échoue ou dépasse `imdbTimeout`.
-    private func popularOrEmpty(_ query: String) async -> [TmdbItem] {
-        guard imdb != nil, Date() >= imdbPausedUntil else { return [] }
-        let items: [TmdbItem]? = await withTaskGroup(of: [TmdbItem]?.self) { group in
-            group.addTask { try? await self.popular(query) }
+    /// Réponse de `work` ; `nil` s'il échoue ou dépasse `limit`.
+    static func within<T: Sendable>(_ limit: Duration, _ work: @escaping @Sendable () async throws -> T) async -> T? {
+        await withTaskGroup(of: T?.self) { group in
+            group.addTask { try? await work() }
             group.addTask {
-                try? await Task.sleep(for: Catalog.imdbTimeout)
+                try? await Task.sleep(for: limit)
                 return nil
             }
             let first = await group.next() ?? nil
             group.cancelAll()
             return first
         }
+    }
+
+    /// Titres d'IMDb ; rien s'il échoue ou dépasse `imdbTimeout`.
+    private func popularOrEmpty(_ query: String) async -> [TmdbItem] {
+        guard imdb != nil, Date() >= imdbPausedUntil else { return [] }
+        let items = await Catalog.within(Catalog.imdbTimeout) { try await self.popular(query) }
         guard !Task.isCancelled else { return items ?? [] }
         if let items {
             imdbMisses = 0
@@ -341,10 +379,12 @@ actor Catalog {
         guard limit > 0 else { return page }
         let movies = Array(page.movies.prefix(Catalog.personChecked))
         let series = Array(page.series.prefix(Catalog.personChecked))
-        let kept = Set(await Catalog.allowed((movies + series).map(\.item), limit: limit, ages: ages).map(\.key))
+        let made = Array(page.made.prefix(Catalog.personChecked))
+        let kept = Set(await Catalog.allowed((movies + series + made).map(\.item), limit: limit, ages: ages).map(\.key))
         var filtered = page
         filtered.movies = movies.filter { kept.contains($0.item.key) }
         filtered.series = series.filter { kept.contains($0.item.key) }
+        filtered.made = made.filter { kept.contains($0.item.key) }
         return filtered
     }
 
@@ -405,19 +445,26 @@ actor Catalog {
             .joined(separator: " ")
     }
 
+    /// Film dont la sortie est annoncée pour plus tard.
+    static func upcoming(_ item: MediaItem, today: String) -> Bool {
+        item.type == .movie && (item.releasedOn ?? "") > today
+    }
+
     /// Assemble les rangées dans l'ordre d'affichage (voir `CatalogRepository.assemble` côté Android) :
     /// - titres sans affiche écartés ;
     /// - un titre déjà montré plus haut est retiré, mais une rangée garde au moins
     ///   `minRowItems` titres (les doublons reviennent) ;
     /// - une rangée exemptée (`dedupe == false`, un classement) garde ses rangs ;
-    /// - une rangée de moins de `hideBelow` titres, ou en erreur, disparaît.
-    static func assemble(_ specs: [RowSpec], _ fetched: [String: Result<[MediaItem], Error>]) -> [CatalogRow] {
+    /// - une rangée de moins de `hideBelow` titres (`hideRankBelow` pour un classement), ou en erreur, disparaît ;
+    /// - des tendances, les films pas encore sortis sont écartés.
+    static func assemble(_ specs: [RowSpec], _ fetched: [String: Result<[MediaItem], Error>], today: String = RowSpec.isoDay(Date())) -> [CatalogRow] {
         var seen = Set<String>()
         var rows: [CatalogRow] = []
         for spec in specs {
             guard case .success(let all)? = fetched[spec.id] else { continue }
+            let trending = spec.path.hasPrefix("/trending/")
             var unique = Set<String>()
-            let withPoster = all.filter { $0.posterPath != nil && unique.insert($0.key).inserted }
+            let withPoster = all.filter { $0.posterPath != nil && !(trending && upcoming($0, today: today)) && unique.insert($0.key).inserted }
             var items: [MediaItem]
             if !spec.dedupe {
                 items = withPoster
@@ -432,7 +479,7 @@ actor Catalog {
             }
             if let limit = spec.limit { items = Array(items.prefix(limit)) }
             items.forEach { seen.insert($0.key) }
-            if items.count >= hideBelow { rows.append(CatalogRow(spec: spec, items: items)) }
+            if items.count >= (spec.layout == .rank ? hideRankBelow : hideBelow) { rows.append(CatalogRow(spec: spec, items: items)) }
         }
         return rows
     }

@@ -32,4 +32,7 @@
     <string name="genre_10764">Reality</string>
     <string name="genre_10766">Soap</string>
     <string name="genre_10768">War &amp; politics</string>
+    <string name="genre_10763">News</string>
+    <string name="genre_10767">Talk show</string>
+    <string name="genre_10770">TV movie</string>
 </resources>

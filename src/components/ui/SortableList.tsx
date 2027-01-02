@@ -50,8 +50,8 @@ export const SortableItem: React.FC<SortableItemProps> = ({ id, children, disabl
         // touchmove pour scroller la modale et le PointerSensor ne déclenche
         // jamais le drag.
         className={cn(
-          'cursor-grab active:cursor-grabbing text-neutral-500 hover:text-neutral-200 p-1 rounded touch-none',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60',
+          'cursor-grab active:cursor-grabbing text-gray-500 hover:text-gray-200 p-1 rounded touch-none',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
           disabled && 'cursor-not-allowed pointer-events-none',
         )}
         aria-label={t('settings.sourcePriority.reorderAria')}

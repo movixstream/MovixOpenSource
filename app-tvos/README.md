@@ -6,23 +6,42 @@ sans le lecteur web : tvOS n'a pas de WebView.
 
 - Catalogue TMDB : accueil, Films, Séries, Animés, « Voir tout », fiches avec
   saisons, épisodes et distribution, filmographie des acteurs.
-- Recherche au clavier ou à la voix, avec suggestions et recherches récentes.
+- À voir, En cours, Vu, favoris et listes perso, depuis la fiche ou un
+  appui long sur une carte ; un épisode ou une saison se cochent de la même façon.
+- Explorer : Top 10 de Movix, sagas, calendrier des sorties, titre au hasard,
+  filtres par genre, année, note, plateforme et origine.
+- CinéGraph : la carte de ce qui est lié à un titre ou à un artiste, et pourquoi.
+- Listes partagées par les membres, à parcourir, à ouvrir par leur code et à copier dans les siennes.
+- Bilan de l'année du profil, relevé par le site.
+- Vote « J'aime » ou « Je n'aime pas » sur la fiche, avec un compte relié.
+- Demandes de titres absents de Movix : leur état et leur historique.
+- Alerte dans l'appli le jour de sortie d'un épisode ou d'un film, et anti-spoiler.
+- TV en direct : chaînes par pays et par genre, recherche, favoris réunis dans
+  leur liste, choix du serveur, changement de chaîne et décalage du son sans
+  quitter le lecteur ; rencontres sportives avec une clé VIP.
+- Recherche d'un titre, d'une saga ou d'une personne, au clavier ou à la voix,
+  avec suggestions et recherches récentes.
 - Lecteur natif avec les sources du serveur Movix et la clé VIP ; lecteurs
   embed extraits directement sur la télé par le userscript Movix, sans WebView.
 - Qualité réelle des sources mesurée à la demande, vitesse, liste des
   épisodes, passage de l'intro, épisode suivant ; langue audio, version et
   sous-titres retenus par profil.
+- Qualité d'image au choix quand le flux en propose plusieurs ; sous-titres
+  décalables et traduisibles pendant la lecture.
 - Bandes-annonces YouTube en plein écran depuis la fiche, ou muettes dans le
   bandeau de l'accueil.
-- Liaison au compte Movix par un code ou un QR affiché sur la télé ; Ma liste,
-  reprise et « Déjà vu » synchronisés avec le site.
+- Liaison au compte Movix par un code ou un QR affiché sur la télé ; listes,
+  reprise et « Vu » synchronisés avec le site.
 - Profils gérés depuis « Qui regarde ? » : création, avatar, nom, limite
   d'âge, suppression. Mode enfant réglable sur la télé, avec ou sans compte,
   et code parental facultatif.
+- WatchParty : regarder à plusieurs avec les salons du site ; lecture
+  synchronisée, messages et réactions.
 - Réglages : style des sous-titres (dont OpenDyslexic), couleur d'accent,
   rangées de l'accueil, entrées du menu.
 - Rangée « Reprendre » dans le Top Shelf de l'écran d'accueil ; appui long
-  sur une carte pour lire, l'ajouter à Ma liste ou la retirer de « Reprendre ».
+  sur une carte pour lire, la ranger dans une liste ou la retirer de « Reprendre ».
+- DNS chiffré de Cloudflare (1.1.1.1) pour l'appli, au choix dans les réglages.
 - Français et anglais, réglables dans l'appli.
 
 Choix techniques et écarts avec Android TV : [docs/spec.md](docs/spec.md).
@@ -49,13 +68,31 @@ peut aussi mettre sa propre clé dans les réglages.
 
 ## Installer sur une Apple TV
 
-L'appli n'est publiée ni sur l'App Store ni sur TestFlight. Deux façons de
-l'installer :
+L'appli n'est publiée ni sur l'App Store ni sur TestFlight. Dans les deux cas,
+elle est signée avec un compte Apple, gratuit ou payant.
 
-- **IPA** : [`movix-tvos.ipa`](movix-tvos.ipa) n'est pas signée. Il faut la
-  signer avec son propre compte Apple, dans un outil qui gère l'Apple TV. Selon
-  la signature, la rangée « Reprendre » de l'écran d'accueil peut rester vide.
-- **Xcode**, sur un Mac :
+### Avec atvloadly (le plus simple)
+
+[atvloadly](https://github.com/bitxeno/atvloadly) signe l'IPA, l'installe et
+renouvelle la signature tout seul. Il tourne sur un Mac, un PC Windows ou un
+serveur Linux (Docker), sur le même réseau que l'Apple TV.
+
+1. Installer atvloadly en suivant [son guide](https://github.com/bitxeno/atvloadly#installation),
+   et télécharger [`movix-tvos.ipa`](movix-tvos.ipa).
+2. Sur la télé, ouvrir *Réglages > Télécommandes et appareils > App Remote et
+   appareils*, puis jumeler l'Apple TV depuis la page d'atvloadly.
+3. Choisir l'Apple TV, puis l'IPA, et lancer l'installation.
+
+À savoir :
+
+- atvloadly demande un identifiant Apple ; son auteur conseille d'en créer un
+  réservé à cet usage. Un compte gratuit est limité à 3 applis actives.
+- Il doit rester allumé pour renouveler l'appli, et n'a pas de mot de passe :
+  ne pas l'exposer sur Internet.
+- Selon la signature, la rangée « Reprendre » de l'écran d'accueil peut rester
+  vide.
+
+### Avec Xcode, sur un Mac
 
 1. Jumeler l'Apple TV avec le Mac (*Réglages > Télécommandes et appareils >
    App Remote et appareils* sur la télé, puis *Window > Devices and
@@ -93,7 +130,7 @@ notes en français et en anglais dans `version.json`. Pousser ensuite un tag
 | `Config/` | Clés ajoutées aux Info.plist générés, droits (trousseau partagé) |
 | `scripts/build-icons.swift` | Génère l'icône en couches et l'image Top Shelf à partir du logo d'`app-tv/` |
 | `scripts/build-fonts.py` | Copie les polices d'`app-tv/` avec des noms utilisables sur tvOS |
-| `scripts/export-rows.py` | Exporte le registre des rangées d'`app-tv/` vers `MovixTV/Resources/rows.json` |
+| `scripts/export-keywords.py` | Exporte les mots-clés du CinéGraph du site vers `MovixTV/Resources/keywords.json` |
 | `scripts/embed-tmdb-key.sh` | Étape de build : intègre la clé TMDB du site à l'appli compilée |
 | `scripts/sync-extract.sh` | Recopie l'hôte JavaScript de l'extraction depuis `app-tv/` (le userscript vient directement de `userscript/`) |
 | `scripts/check-strings.py` | Vérifie que chaque texte a sa traduction anglaise (après un build) |

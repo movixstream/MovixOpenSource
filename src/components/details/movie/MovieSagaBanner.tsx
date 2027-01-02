@@ -72,7 +72,7 @@ export function MovieSagaBanner({ collectionId, name, parts, loading, currentId 
   const posterSlot = 'w-[calc((100%-1.5rem)/3)] flex-none md:w-[118px] 2xl:w-[140px]';
 
   return (
-    <div className="flex flex-col gap-4 rounded-[18px] border border-white/10 bg-white/5 p-[18px] md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-10 md:gap-y-6 md:rounded-[20px] md:px-8 md:py-7">
+    <div className="flex flex-col gap-4 rounded-xl border border-white/10 bg-white/5 p-[18px] md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-10 md:gap-y-6  md:px-8 md:py-7">
       <div className="min-w-0">
         <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-red-400 md:text-xs">{t('details.sagaTab')}</span>
         <h3 className="mb-1 mt-1 text-[21px] font-bold leading-[1.2] tracking-[-0.01em] text-white md:mb-2 md:mt-1.5 md:text-[26px]">{name}</h3>

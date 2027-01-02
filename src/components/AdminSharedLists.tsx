@@ -1,11 +1,13 @@
+import { Spinner } from '@/components/profile/ui';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-    Trash2, Loader2, RefreshCw, List, AlertCircle, CheckCircle, Sparkles, ExternalLink, Globe
+    Trash2, Loader2, RefreshCw, List, AlertCircle, CheckCircle, Sparkles, ExternalLink
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
+import { Tabs } from './ui/Tabs';
 import ReusableModal from './ui/reusable-modal';
 
 interface SharedListItem {
@@ -177,7 +179,7 @@ const AdminSharedLists: React.FC = () => {
                     <motion.div
                         key={stat.label}
                         whileHover={{ scale: 1.02 }}
-                        className="bg-white/5 rounded-lg p-4 border border-white/10"
+                        className="bg-white/5 rounded-xl p-4 border border-white/10"
                     >
                         <p className={`text-2xl font-bold ${stat.color}`}>{stat.value}</p>
                         <p className="text-xs text-white/50">{stat.label}</p>
@@ -186,37 +188,15 @@ const AdminSharedLists: React.FC = () => {
             </div>
 
             {/* Tabs */}
-            <div className="flex items-center gap-4 bg-white/5 p-1 rounded-lg w-fit border border-white/10">
-                <button
-                    onClick={() => setActiveTab('public')}
-                    className={`group/icon px-4 py-2 rounded-md text-sm font-medium transition-all ${activeTab === 'public'
-                        ? 'bg-green-600 text-white shadow-lg'
-                        : 'text-white/60 hover:text-white hover:bg-white/5'
-                        }`}
-                >
-                    <div className="flex items-center gap-2">
-                        <Globe className={`h-4 w-4 transition-[color,opacity] ${(activeTab === 'public' ? "text-white opacity-100" : "text-white opacity-60 group-hover/icon:opacity-100")}`} />
-                        {t('admin.publicLists')}
-                    </div>
-                </button>
-                <button
-                    onClick={() => setActiveTab('moderated')}
-                    className={`group/icon px-4 py-2 rounded-md text-sm font-medium transition-all ${activeTab === 'moderated'
-                        ? 'bg-amber-600 text-white shadow-lg'
-                        : 'text-white/60 hover:text-white hover:bg-white/5'
-                        }`}
-                >
-                    <div className="flex items-center gap-2">
-                        <Sparkles className={`h-4 w-4 transition-[color,opacity] ${(activeTab === 'moderated' ? "text-white opacity-100" : "text-white opacity-60 group-hover/icon:opacity-100")}`} />
-                        {t('admin.geminiModeration')}
-                        {stats.moderatedCount > 0 && (
-                            <span className="bg-white/20 text-white px-1.5 py-0.5 rounded-full text-[10px]">
-                                {stats.moderatedCount}
-                            </span>
-                        )}
-                    </div>
-                </button>
-            </div>
+            <Tabs
+                label={t('admin.sharedLists')}
+                active={activeTab}
+                onChange={setActiveTab}
+                tabs={[
+                    { id: 'public', label: t('admin.publicLists') },
+                    { id: 'moderated', label: t('admin.geminiModeration'), count: stats.moderatedCount || undefined },
+                ]}
+            />
 
             {/* Refresh */}
             <div className="flex items-center gap-4">
@@ -234,9 +214,7 @@ const AdminSharedLists: React.FC = () => {
                 className="bg-white/5 rounded-lg border border-white/10 overflow-hidden"
             >
                 {loading && lists.length === 0 ? (
-                    <div className="flex items-center justify-center py-20">
-                        <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
-                    </div>
+                    <Spinner />
                 ) : lists.length === 0 ? (
                     <div className="text-center py-20">
                         <List className="h-12 w-12 text-white opacity-20 mx-auto mb-4" />
@@ -277,7 +255,7 @@ const AdminSharedLists: React.FC = () => {
                                                         <img
                                                             src={list.avatar}
                                                             alt={list.username}
-                                                            className="w-10 h-10 object-cover rounded-full border border-white/10 shadow-md"
+                                                            className="w-10 h-10 object-cover rounded-full border border-white/10 shadow-lg"
                                                         />
                                                     ) : (
                                                         <div className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center border border-white/10">
@@ -318,7 +296,7 @@ const AdminSharedLists: React.FC = () => {
                                                                 key={i}
                                                                 src={`https://image.tmdb.org/t/p/w92${item.poster_path}`}
                                                                 alt={item.title || item.name}
-                                                                className="w-7 h-10 object-cover rounded shadow-md"
+                                                                className="w-7 h-10 object-cover rounded shadow-lg"
                                                             />
                                                         ) : (
                                                             <div key={i} className="w-7 h-10 bg-white/10 rounded flex items-center justify-center">
@@ -338,7 +316,7 @@ const AdminSharedLists: React.FC = () => {
                                                     <div className="space-y-1">
                                                         {list.moderationReason && (
                                                             <div className="flex flex-col gap-1">
-                                                                <Badge variant="rejected" className="bg-red-500/20 text-red-400 border-red-500/30 w-fit">
+                                                                <Badge variant="rejected" className="bg-white/10 text-red-400 border-white/10 w-fit">
                                                                     {list.moderationReason}
                                                                 </Badge>
                                                                 <span className="text-[10px] text-white/40">{t('admin.generatedByGemini')}</span>
@@ -376,10 +354,10 @@ const AdminSharedLists: React.FC = () => {
                                                         href={`/list/${list.shareCode}`}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
-                                                        className="p-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 transition-colors"
+                                                        className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                                                         title={t('admin.viewList')}
                                                     >
-                                                        <ExternalLink className="h-4 w-4 text-blue-400" />
+                                                        <ExternalLink className="h-4 w-4 text-white" />
                                                     </a>
 
                                                     {activeTab === 'moderated' ? (
@@ -388,7 +366,7 @@ const AdminSharedLists: React.FC = () => {
                                                                 whileHover={{ scale: 1.1 }}
                                                                 whileTap={{ scale: 0.9 }}
                                                                 onClick={() => handleApprove(list)}
-                                                                className="p-2 rounded-lg bg-green-500/10 hover:bg-green-500/20 transition-colors"
+                                                                className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                                                                 title={t('admin.approveCatalog')}
                                                                 disabled={submitting}
                                                             >
@@ -401,7 +379,7 @@ const AdminSharedLists: React.FC = () => {
                                                                     setSelectedList(list);
                                                                     setDeleteModalOpen(true);
                                                                 }}
-                                                                className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 transition-colors"
+                                                                className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                                                                 title={t('admin.deletePermanently')}
                                                                 disabled={submitting}
                                                             >
@@ -416,7 +394,7 @@ const AdminSharedLists: React.FC = () => {
                                                                 setSelectedList(list);
                                                                 setDeleteModalOpen(true);
                                                             }}
-                                                            className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 transition-colors"
+                                                            className="p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
                                                             title={t('admin.delete')}
                                                         >
                                                             <Trash2 className="h-4 w-4 text-red-400" />
@@ -456,7 +434,7 @@ const AdminSharedLists: React.FC = () => {
                 title={t('admin.deleteSharedList')}
             >
                 <div className="space-y-6">
-                    <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-lg flex items-start gap-3">
+                    <div className="p-4 bg-white/10 border border-white/10 rounded-xl flex items-start gap-3">
                         <AlertCircle className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
                         <div>
                             <p className="text-sm text-red-200 font-medium">{t('admin.irreversibleAction')}</p>
@@ -473,7 +451,7 @@ const AdminSharedLists: React.FC = () => {
                             <p className="text-xs text-white/40">{t('lists.itemsInList', { count: selectedList.itemCount })} · {t('watchParty.code')}: {selectedList.shareCode}</p>
                             {selectedList.moderationReason && (
                                 <div className="flex items-center gap-2 mt-2">
-                                    <Badge variant="rejected" className="bg-red-500/20 text-red-400 border-red-500/30">
+                                    <Badge variant="rejected" className="bg-white/10 text-red-400 border-white/10">
                                         {selectedList.moderationReason}
                                     </Badge>
                                     {selectedList.moderationDetails && (

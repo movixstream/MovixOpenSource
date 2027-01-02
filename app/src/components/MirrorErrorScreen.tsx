@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
     minWidth: 200,
   },
   primaryButton: {
-    backgroundColor: '#8b5cf6',
+    backgroundColor: '#dc2626',
     paddingVertical: 14,
     paddingHorizontal: 32,
     borderRadius: 10,

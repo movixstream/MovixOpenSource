@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -58,6 +57,9 @@ private val Entries = listOf(
     RailEntry(Section.MOVIES, MovixIcons.Film, R.string.nav_movies),
     RailEntry(Section.SERIES, MovixIcons.Tv, R.string.nav_series),
     RailEntry(Section.ANIME, MovixIcons.Spark, R.string.nav_anime),
+    RailEntry(Section.EXPLORE, MovixIcons.Compass, R.string.nav_explore),
+    RailEntry(Section.LIVE, MovixIcons.Live, R.string.nav_live),
+    RailEntry(Section.PARTY, MovixIcons.People, R.string.nav_party),
     RailEntry(Section.WATCHLIST, MovixIcons.Plus, R.string.nav_watchlist),
 )
 private val SettingsEntry = RailEntry(Section.SETTINGS, MovixIcons.Gear, R.string.nav_settings)
@@ -80,9 +82,9 @@ fun railLabel(section: Section): Int = (Entries + SettingsEntry).first { it.sect
 /** Icône d'une entrée du rail (pour les réglages). */
 fun railIcon(section: Section): ImageVector = (Entries + SettingsEntry).first { it.section == section }.icon
 
-/** Première section visible du rail (Accueil en tête si elle l'est). */
+/** Section ouverte au départ : Accueil, sinon la première visible ; Recherche en dernier. */
 fun firstVisibleSection(hidden: Set<Section>): Section =
-    if (Section.HOME !in hidden) Section.HOME else RailHideable.firstOrNull { it !in hidden } ?: Section.SETTINGS
+    (RailHideable - Section.SEARCH + Section.SEARCH).firstOrNull { it !in hidden } ?: Section.SETTINGS
 
 /**
  * Rail de gauche. Replié (icônes seules) tant qu'il n'a pas le focus ; ouvert,
@@ -122,20 +124,21 @@ fun Rail(
             .onFocusChanged { expanded = it.hasFocus; onFocusChanged(it.hasFocus) }
             .focusGroup()
             .padding(top = 26.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Image(
             painterResource(R.drawable.ic_movix_mark),
             contentDescription = null,
-            modifier = Modifier.padding(start = 13.dp, bottom = 12.dp).size(34.dp),
+            modifier = Modifier.padding(start = 13.dp, bottom = 24.dp).size(34.dp),
         )
         // key : une entrée cachée ou remontrée ne déplace pas l'état (focus) des autres.
         Entries.filter { it.section !in hidden }.forEach { e -> key(e.section) {
             RailItem(e, e.section == current, expanded, if (e.section == current) currentRequester else null) { onSelect(e.section) }
         } }
-        Spacer(Modifier.weight(1f))
-        RailItem(SettingsEntry, current == Section.SETTINGS, expanded, if (current == Section.SETTINGS) currentRequester else null) {
-            onSelect(Section.SETTINGS)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.BottomStart) {
+            RailItem(SettingsEntry, current == Section.SETTINGS, expanded, if (current == Section.SETTINGS) currentRequester else null) {
+                onSelect(Section.SETTINGS)
+            }
         }
     }
 }
