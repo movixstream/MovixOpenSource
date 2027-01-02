@@ -100,6 +100,15 @@ class HistoryApi(private val client: OkHttpClient, private val json: Json, priva
         }
     }
 
+    /** Retire un titre de « Reprendre » sur le compte. @throws SessionRevokedException, IOException comme [continueWatching]. */
+    suspend fun hide(token: String, profileId: String, type: MediaType, id: Int): Unit = withContext(Dispatchers.IO) {
+        val url = baseUrl.newBuilder().addPathSegments("api/history/continue/${type.path}/$id").addQueryParameter("profileId", profileId).build()
+        client.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").delete().build()).execute().use { res ->
+            if (res.code == 401) throw SessionRevokedException()
+            if (!res.isSuccessful) throw IOException("history hide ${res.code}")
+        }
+    }
+
     companion object {
         /** Langue de l'appli (« fr », « en ») vers celle de TMDB acceptée par le serveur. */
         fun tmdbLanguage(uiLanguage: String): String = if (uiLanguage == "en") "en-US" else "fr-FR"

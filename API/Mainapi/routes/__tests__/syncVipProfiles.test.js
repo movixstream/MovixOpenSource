@@ -22,7 +22,13 @@ async function fixture(t, profiles) {
   const filename = path.resolve(__dirname, '../sync.js');
   const localRequire = createRequire(filename);
   const module = { exports: {} };
+  const failing = new Set();
+  const failOr = read => async (file, ...args) => {
+    if (failing.has(file)) throw Object.assign(new Error('EIO: i/o error'), { code: 'EIO' });
+    return read(file, ...args);
+  };
   const stubs = {
+    fs: { ...require('node:fs'), promises: { ...fs, readFile: failOr(fs.readFile) } },
     '../middleware/auth': { getAuthIfValid: async req => req.auth },
     '../mysqlPool': {
       getPool: () => ({}),
@@ -32,7 +38,7 @@ async function fixture(t, profiles) {
         return current;
       },
     },
-    '../utils/accountDataCache': { readAccountData: createAccountDataCache().read },
+    '../utils/accountDataCache': { readAccountData: failOr(createAccountDataCache().read) },
     '../utils/safeFile': {
       async safeWriteFile(target, data) { await fs.writeFile(target, data); return true; },
       async safeWriteJsonFile(target, data) { await fs.writeFile(target, JSON.stringify(data)); return true; },
@@ -68,7 +74,7 @@ async function fixture(t, profiles) {
     await serial;
     await fs.rm(dir, { recursive: true, force: true });
   });
-  return { request, read: async id => JSON.parse(await fs.readFile(pathOf(id), 'utf8')) };
+  return { request, router, failing, accountPath, pathOf, read: async id => JSON.parse(await fs.readFile(pathOf(id), 'utf8')) };
 }
 
 const VIP_OPS = [
@@ -107,4 +113,19 @@ test('une synchro sans clé VIP ne touche pas aux autres profils', async t => {
   const f = await fixture(t, { a: {}, b: { user_language: 'fr' } });
   await f.request('a', [{ op: 'set', key: 'user_language', value: 'en' }]);
   assert.deepEqual(await f.read('b'), { user_language: 'fr' });
+});
+
+test('une lecture ratée répond 503 et n’efface ni le profil ni le compte', async t => {
+  const f = await fixture(t, { a: { user_language: 'fr' } });
+  const set = [{ op: 'set', key: 'access_code_expires', value: 'never' }];
+  for (const file of [f.pathOf('a'), f.accountPath]) {
+    f.failing.add(file);
+    assert.equal((await f.request('a', set)).statusCode, 503);
+    f.failing.delete(file);
+  }
+  assert.deepEqual(await f.read('a'), { user_language: 'fr' });
+
+  // La connexion relit puis réécrit le compte : elle ne doit pas recevoir `{}`.
+  f.failing.add(f.accountPath);
+  await assert.rejects(f.router.readUserData('oauth', 'user'), { statusCode: 503 });
 });

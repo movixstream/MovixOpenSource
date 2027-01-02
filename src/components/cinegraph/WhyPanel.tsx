@@ -9,7 +9,8 @@ import { cn } from '@/lib/utils';
 import type { CineMap, MapEntity, MapItem } from '@/services/cineGraph/types';
 import { EntityImage } from './cards';
 import { bridgeFor, reasonLines, type Bridge } from './reasons';
-import { ZONE_META, zoneTitle } from './zones';
+import { ZONE_META } from './zoneMeta';
+import { zoneTitle } from './zones';
 
 interface WhyPanelProps {
   map: CineMap;

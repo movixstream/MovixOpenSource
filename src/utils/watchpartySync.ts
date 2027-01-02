@@ -12,14 +12,15 @@ export const usesSyncEngine = (mode: SyncMode) => mode !== 'classic';
  * Fluide (`pro`) : la lecture n'est jamais coupée ni sautée à cause des autres.
  * Sous `FLUID_DEAD_ZONE_SECONDS`, rien ; au-delà, la vitesse corrige en douceur
  * jusqu'à revenir sous `FLUID_SETTLE_SECONDS`. Au-delà de `FLUID_AWAY_SECONDS`,
- * plus de correction : la personne choisit de rejoindre le salon.
+ * la personne peut aussi choisir de rejoindre le salon.
  *
  * Synchro (`lossless`) : même image pour tous, rien de raté. Sous
  * `SYNCHRO_DEAD_ZONE_SECONDS`, rien ; jusqu'à une seconde, la vitesse corrige ;
  * plus en retard (`SYNCHRO_WAIT_SECONDS`), le salon l'attend ; plus en avance
- * (`SYNCHRO_HOLD_SECONDS`), il attend le salon sur place. Au-delà de
- * `LOSSLESS_JUMP_SECONDS`, ce n'est plus un retard mais un lecteur à placer
- * (arrivée, autre vidéo) : il saute, une fois.
+ * (`SYNCHRO_HOLD_SECONDS`), il attend le salon sur place, sans limite.
+ *
+ * Un écart ne fait donc jamais sauter la vidéo tout seul. Un lecteur n'est placé
+ * qu'à l'arrivée, au changement de vidéo, à « Rejoindre » et aux sauts du salon.
  *
  * Quand le salon a une autre vitesse que 1×, ces seuils comptent en temps réel
  * (écart divisé par la vitesse) et la correction s'applique autour d'elle.
@@ -34,7 +35,6 @@ export const SYNCHRO_GAIN = 0.2;
 export const SYNCHRO_MAX_RATE_DELTA = 0.05;
 export const SYNCHRO_WAIT_SECONDS = 1;
 export const SYNCHRO_HOLD_SECONDS = 1;
-export const LOSSLESS_JUMP_SECONDS = 10;
 /** Écart sous lequel un lecteur qui arrive est considéré comme placé. */
 export const PLACEMENT_SECONDS = 1;
 /** Une attente plus courte ne mérite pas de compte à rebours. */
@@ -53,6 +53,17 @@ export const CALIBRATED_SAMPLES = 3;
 export const SYNC_RECALIBRATE_INTERVAL_MS = 30000;
 /** Synchro : fréquence à laquelle chacun donne son écart au salon (tableau de l'hôte). */
 export const DRIFT_REPORT_INTERVAL_MS = 2000;
+
+/**
+ * Aller-retour typique de ce participant, transmis au serveur pour régler le
+ * délai des ordres planifiés. La médiane ignore un aller-retour isolé très lent.
+ */
+export const medianRttMs = (samples: number[]) => {
+  if (samples.length === 0) return null;
+  const sorted = [...samples].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return Math.round(sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2);
+};
 
 const HAVE_FUTURE_DATA = 3;
 const HAVE_ENOUGH_DATA = 4;
@@ -227,13 +238,15 @@ export interface SyncEngineMessage {
 /**
  * Synchro : à transmettre au salon. `waiting` dit que ce participant a
  * pris du retard et n'est pas encore prêt ; `position`, où il en est (à l'arrêt,
- * elle sert à caler la reprise) ; `ready`, s'il peut partir sans bloquer.
+ * elle sert à caler la reprise ; `null` tant qu'il n'est pas placé) ; `ready`,
+ * s'il peut partir sans bloquer ; `apart`, qu'il s'est mis en pause pour lui seul.
  */
 export interface LosslessReportMessage {
   type: 'lossless-report';
   waiting: boolean;
-  position: number;
+  position: number | null;
   ready: boolean;
+  apart?: boolean;
 }
 
 /**
@@ -270,10 +283,14 @@ export type WatchPartySyncWorkerInput =
   | { type: 'local-state'; state: LocalPlayerSnapshot }
   | { type: 'probe-result'; result: SyncProbeResult }
   | { type: 'schedule'; event: ScheduledPlaybackEvent }
-  /** Fluide : ce lecteur quitte le fil du salon (pause perso) ; plus aucune correction. */
+  /** Ce lecteur quitte le fil du salon (pause ou saut pour soi) ; plus aucune correction. */
   | { type: 'detach' }
+  /** Fluide : fin de la pause pour soi, la lecture suit de nouveau le salon d'où elle est. */
+  | { type: 'attach' }
+  /** Retour après une coupure ou un redémarrage : la lecture reprend à `position`, sans rejoindre le salon. */
+  | { type: 'resume'; position: number }
   /** Revenir au salon : le lecteur s'y replace (bouton « Rejoindre », geste annulé en Synchro). */
   | { type: 'rejoin' }
-  /** Autre source vidéo : le nouveau lecteur est à placer sur le salon. */
-  | { type: 'source-changed' }
+  /** Autre source : le nouveau lecteur reprend là où était l'ancien ; autre titre, il est à placer sur le salon. */
+  | { type: 'source-changed'; sameMedia: boolean }
   | { type: 'reset' };

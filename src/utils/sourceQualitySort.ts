@@ -2,7 +2,7 @@ import { detectHoster } from './hosterRegistry';
 import { loadHlsModule } from './loadHlsModule';
 import { sortHostersByPriority } from './sourceAutoSelect';
 import { getSourcePriorityPrefs } from './sourcePriorityPrefs';
-import { isHeightMeasured, rememberHeight, type QualityItem } from './sourceQuality';
+import { isHeightMeasured, playedHeight, rememberHeight, type QualityItem } from './sourceQuality';
 import { isHevcPlayable } from './videoCodecSupport';
 import type { TopLevelSourceId } from '../types/sourcePriority';
 
@@ -30,7 +30,7 @@ async function probeHls(url: string, signal: AbortSignal): Promise<number | null
         ? levels
         : levels.filter((level) => !/^(hvc|hev|dvh)/.test(level.videoCodec ?? ''));
       if (playable.length === 0) { finish(0); return; }
-      finish(Math.max(...playable.map((level) => equivalentHeight(level.width, level.height))) || null);
+      finish(playedHeight(playable.map((level) => equivalentHeight(level.width, level.height))) || null);
     });
     hls.on(Hls.Events.ERROR, (_event, { fatal }) => { if (fatal) finish(0); });
     hls.loadSource(url);

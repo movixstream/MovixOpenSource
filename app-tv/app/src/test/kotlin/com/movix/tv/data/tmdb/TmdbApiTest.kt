@@ -42,6 +42,22 @@ class TmdbApiTest {
     }
 
     @Test
+    fun languageChangeAsksTmdbAgain() = runTest {
+        var language = "fr-FR"
+        val catalog = CatalogRepository(TmdbApi(OkHttpClient(), json, { key }, server.url("/3/"), language = { language }))
+        listOf("Le Titre", "The Title").forEach { server.enqueue(MockResponse.Builder().body("""{"id":1,"title":"$it"}""").build()) }
+        assertEquals("Le Titre", catalog.info(MediaType.MOVIE, 1).item.title)
+        language = "en-US"
+        // Fiche gardée en mémoire dans l'ancienne langue : pas réutilisée.
+        assertEquals("The Title", catalog.info(MediaType.MOVIE, 1).item.title)
+        assertEquals(listOf("fr-FR", "en-US"), List(2) { server.takeRequest().url.queryParameter("language") })
+        // De retour en français : la fiche en mémoire suffit.
+        language = "fr-FR"
+        assertEquals("Le Titre", catalog.info(MediaType.MOVIE, 1).item.title)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
     fun rowCanOverrideIncludeAdult() = runTest {
         server.enqueue(MockResponse.Builder().body("""{"results":[]}""").build())
         api.list("/discover/tv", mapOf("include_adult" to "true"))
@@ -80,10 +96,22 @@ class TmdbApiTest {
     fun seasonZeroIsHiddenInDetails() = runTest {
         server.enqueue(
             MockResponse.Builder().body(
-                """{"id":7,"name":"S","number_of_seasons":2,"seasons":[{"season_number":0},{"season_number":1},{"season_number":2}]}""",
+                """{"id":7,"name":"S","number_of_seasons":2,"seasons":[{"season_number":0,"episode_count":3},{"season_number":1,"episode_count":9},{"season_number":2,"episode_count":10}]}""",
             ).build(),
         )
         val d = api.details(MediaType.TV, 7).toDetails(MediaType.TV)
         assertEquals(listOf(1, 2), d.seasonNumbers)
+    }
+
+    @Test
+    fun trailersInTheAppLanguageComeFirst() = runTest {
+        val body = """{"id":7,"title":"F","videos":{"results":[""" +
+            """{"key":"fr","name":"BA","site":"YouTube","type":"Trailer","iso_639_1":"fr"},""" +
+            """{"key":"en","name":"Trailer","site":"YouTube","type":"Trailer","iso_639_1":"en"}]}}"""
+        server.enqueue(MockResponse.Builder().body(body).build())
+        val d = api.details(MediaType.MOVIE, 7)
+        assertEquals(listOf("fr", "en"), d.toDetails(MediaType.MOVIE).videos.map { it.key })
+        assertEquals(listOf("en", "fr"), d.toDetails(MediaType.MOVIE, "en").videos.map { it.key })
+        assertEquals("en", d.toDetails(MediaType.MOVIE, "en").trailerKey)
     }
 }

@@ -46,6 +46,7 @@ const {
   refreshInvoiceStatus,
   serializePublicInvoice,
 } = require('../utils/vipDonations');
+const { readAlerts, writeTitleAlerts } = require('../utils/profileAlerts');
 
 const router = express.Router();
 
@@ -1984,13 +1985,11 @@ router.get('/continue-watching', async (req, res) => {
 });
 
 // ────────────────────────────────────────────────────────────────────────────
-// ALERTES — episodeReleaseAlerts (notifications nouvelles saisons / sorties)
+// ALERTES (stockage : utils/profileAlerts.js)
 //
-// Stockées dans le profile data sous la clé `episodeReleaseAlerts` comme
-// array d'objets `{ id, type, title, ...}`. On expose 3 routes :
-//   GET    /alerts             → liste
-//   POST   /alerts             → souscrit  body { tmdb_id, media_type, title? }
-//   DELETE /alerts/:type/:id   → désabonne
+//   GET    /alerts             → liste ; `target` : `episode` (posée sur le site) ou `title`
+//   POST   /alerts             → souscrit à un titre  body { tmdb_id, media_type, title? }
+//   DELETE /alerts/:type/:id   → désabonne d'un titre
 // ────────────────────────────────────────────────────────────────────────────
 
 router.get('/alerts', async (req, res) => {
@@ -1998,7 +1997,8 @@ router.get('/alerts', async (req, res) => {
     const tokenRecord = await getOauthTokenAuth(req, ['alerts.read']);
     const profileId = await resolveLibraryProfileId(tokenRecord, req.query?.profileId);
     const profileData = await readProfileData(tokenRecord.userType, tokenRecord.userId, profileId);
-    const alerts = parseJsonArray(profileData.episodeReleaseAlerts);
+    const { episodes, titles } = readAlerts(profileData);
+    const alerts = [...episodes.map((it) => ({ ...it, target: 'episode' })), ...titles.map((it) => ({ ...it, target: 'title' }))];
     return res.json({ success: true, profileId, alerts });
   } catch (error) {
     return sendOauthJsonError(res, error.statusCode || 401, error.oauthError || 'invalid_token', error.message || 'Impossible de récupérer les alertes');
@@ -2016,10 +2016,10 @@ router.post('/alerts', async (req, res) => {
 
     const profileId = await resolveLibraryProfileId(tokenRecord, req.body?.profileId);
     const result = await withProfileMutation(tokenRecord, profileId, (profileData) => {
-      const current = parseJsonArray(profileData.episodeReleaseAlerts).filter((it) => it && typeof it === 'object');
+      const current = readAlerts(profileData).titles;
       const filtered = current.filter((it) => !(it.id === tmdbId && it.type === mediaType));
       const newItem = { id: tmdbId, type: mediaType, title, addedAt: new Date().toISOString() };
-      profileData.episodeReleaseAlerts = JSON.stringify([newItem, ...filtered]);
+      writeTitleAlerts(profileData, [newItem, ...filtered]);
       return { item: newItem };
     });
 
@@ -2038,10 +2038,10 @@ router.delete('/alerts/:mediaType/:tmdbId', async (req, res) => {
     if (!Number.isInteger(tmdbId) || tmdbId <= 0 || tmdbId > 10_000_000) return sendOauthJsonError(res, 400, 'invalid_request', 'tmdbId invalide');
     const profileId = await resolveLibraryProfileId(tokenRecord, req.query?.profileId);
     const result = await withProfileMutation(tokenRecord, profileId, (profileData) => {
-      const current = parseJsonArray(profileData.episodeReleaseAlerts).filter((it) => it && typeof it === 'object');
+      const current = readAlerts(profileData).titles;
       const next = current.filter((it) => !(it.id === tmdbId && it.type === mediaType));
       // Idempotent : réécrit même si alerte absente.
-      profileData.episodeReleaseAlerts = JSON.stringify(next);
+      writeTitleAlerts(profileData, next);
       return { removed: next.length < current.length };
     });
     return res.json({ success: true, profileId, ...result });

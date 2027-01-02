@@ -137,7 +137,7 @@ internal fun ToggleRow(
 
 /** Interrupteur dessiné : piste à la couleur d'accent quand il est ouvert. */
 @Composable
-private fun Switch(checked: Boolean, focused: Boolean) {
+internal fun Switch(checked: Boolean, focused: Boolean) {
     val knob by animateDpAsState(if (checked) 20.dp else 3.dp, tween(160), label = "switch")
     val track by animateColorAsState(
         when {

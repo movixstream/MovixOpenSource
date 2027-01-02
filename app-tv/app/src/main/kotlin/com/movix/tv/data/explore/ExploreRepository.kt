@@ -1,0 +1,187 @@
+package com.movix.tv.data.explore
+
+import com.movix.tv.data.age.AgeLimitUnknownException
+import com.movix.tv.data.age.TitleRef
+import com.movix.tv.data.explore.CalendarEvent.Kind
+import com.movix.tv.data.local.Shelf
+import com.movix.tv.data.local.ShelfEntry
+import com.movix.tv.data.local.Shelves
+import com.movix.tv.data.movix.MovixApi
+import com.movix.tv.data.tmdb.CatalogRepository
+import com.movix.tv.data.tmdb.MediaItem
+import com.movix.tv.data.tmdb.MediaType
+import com.movix.tv.data.tmdb.TmdbApi
+import com.movix.tv.data.tmdb.TmdbItem
+import com.movix.tv.data.tmdb.TmdbProvider
+import com.movix.tv.data.tmdb.toMediaItem
+import java.io.IOException
+import java.time.Duration
+import java.time.Instant
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+
+/** [films] : dans l'ordre de sortie. */
+data class Saga(val id: Int, val name: String, val overview: String, val poster: String?, val backdrop: String?, val films: List<MediaItem>) {
+    val entry get() = ShelfEntry(id, "collection", name, poster)
+    fun progress(values: Map<String, String>) = Explore.sagaProgress(films.map { it.id to it.date }, values, Explore.day(Instant.now()))
+}
+
+/** Sorties de [from] à [to], à fondre avec [Explore.calendar] ; [titles] : par `MediaItem.key`. */
+class Releases(val from: String, val to: String, val lists: List<List<CalendarEvent>>, val titles: Map<String, MediaItem>)
+
+enum class TopKind(val path: String) { MOVIES("movies"), TV("tv"), ANIME("anime") }
+enum class TopPeriod(val path: String) { DAY("day"), WEEK("week"), MONTH("month"), YEAR("year"), ALL("all") }
+
+/** Données d'« Explorer », lues sur TMDB et la Main API ; un titre refusé par la limite d'âge n'en sort jamais. */
+class ExploreRepository(private val api: TmdbApi, private val catalog: CatalogRepository, private val movix: MovixApi, private val json: Json) {
+    private suspend fun allowed(items: List<MediaItem>): List<MediaItem> =
+        catalog.allowedOnly(items, catalog.resolveAgeLimit() ?: throw AgeLimitUnknownException()) { TitleRef(it.type, it.id, it.adult) }
+
+    suspend fun saga(id: Int): Saga {
+        val c = api.collection(id)
+        val films = Explore.sagaOrder(c.parts) { it.releaseDate }.mapNotNull { it.toMediaItem(MediaType.MOVIE) }
+        return Saga(id, c.name.orEmpty(), c.overview.orEmpty(), c.posterPath, c.backdropPath, allowed(films))
+    }
+
+    /** Complément de la recherche : en panne ou trop lent, il manque seulement sa rangée. */
+    suspend fun search(query: String): Extras = coroutineScope {
+        val sagas = async {
+            orNone { each(Found.sagaIds(api.list("/search/collection", mapOf("query" to query)).results), 4) { saga(it) }.filter { s -> Found.sagaShown(s.films.map { it.posterPath }) } }
+        }
+        val people = async { orNone { Found.people(query, api.searchPeople(query)) } }
+        Extras(sagas.await(), people.await())
+    }
+
+    private suspend fun <T> orNone(work: suspend () -> List<T>): List<T> = try {
+        withTimeoutOrNull(SEARCH_TIMEOUT_MS) { work() }.orEmpty()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        android.util.Log.w("MovixExplore", "recherche : $e")
+        emptyList()
+    }
+
+    suspend fun sagas(): List<Saga> {
+        val found = each(SAGAS, 8) { saga(it) }
+        if (found.isEmpty()) throw IOException("aucune saga")
+        return found.filter { it.films.isNotEmpty() }
+    }
+
+    /** Les plus connues d'abord. */
+    suspend fun providers(type: MediaType = MediaType.MOVIE): List<TmdbProvider> = api.providers(type).sortedBy { it.rank }.take(24)
+
+    /** Ce que regardent les membres de Movix. */
+    suspend fun topTen(kind: TopKind, period: TopPeriod): List<MediaItem> {
+        val body = movix.getSource("api/top10/${kind.path}", mapOf("period" to period.path, "algo" to "viewers"))?.body ?: throw IOException("Top 10 absent")
+        return allowed(json.decodeFromString<TopTen>(body).top10.mapNotNull { it.toMediaItem(if (kind == TopKind.MOVIES) MediaType.MOVIE else MediaType.TV) })
+    }
+
+    /** Trente prochains jours : épisodes suivis, cinéma, plateformes, nouvelles séries. */
+    suspend fun releases(values: Map<String, String>, hidden: Map<String, String>, now: Instant = Instant.now()): Releases = coroutineScope {
+        val from = Explore.day(now)
+        val to = Explore.day(now + Duration.ofDays(Explore.CALENDAR_DAYS))
+        val movies = mapOf("region" to "FR", "release_date.gte" to from, "release_date.lte" to to)
+        val mine = async { upcoming(Explore.followedShows(values, hidden), from, to) }
+        val all = try {
+            coroutineScope {
+                listOf(
+                    async { released(MediaType.MOVIE, movies + ("with_release_type" to "3|2"), Kind.CINEMA, 3) },
+                    async { released(MediaType.MOVIE, movies + ("with_release_type" to "4|5"), Kind.DIGITAL, 2) },
+                    // Sans les journaux, talk-shows et feuilletons quotidiens.
+                    async { released(MediaType.TV, mapOf("first_air_date.gte" to from, "first_air_date.lte" to to, "without_genres" to "10763,10766,10767"), Kind.SERIES, 2) },
+                ).awaitAll()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Les épisodes suivis suffisent ; sans eux non plus, la page le dit.
+            if (mine.await().isEmpty()) throw e
+            emptyList()
+        }
+        val followed = listOf(Shelf.WATCHLIST, Shelf.FAVORITES).flatMap { Shelves.entries(values, it) }.mapTo(HashSet()) { it.key }
+        val lists = listOf(mine.await()) + all.map { l -> l.map { (e, item) -> e.copy(mine = item.key in followed) to item } }
+        val ok = allowed(lists.flatten().map { it.second }.distinctBy { it.key }).associateBy { it.key }
+        Releases(from, to, lists.map { l -> l.filter { it.second.key in ok }.map { it.first } }, ok)
+    }
+
+    /** Prochains épisodes de [shows] ; une série illisible est ignorée. */
+    private suspend fun upcoming(shows: List<Int>, from: String, to: String): List<Pair<CalendarEvent, MediaItem>> = each(shows, 6) { id ->
+        val show = catalog.info(MediaType.TV, id)
+        val last = show.seasonNumbers.filter { show.episodeCounts[it] != 0 }.maxOrNull()
+        if (show.ended || last == null) return@each emptyList()
+        // La prochaine saison existe souvent sans épisode daté : l'avant-dernière peut être en cours.
+        each(listOf(last, last - 1).filter { it > 0 }, 2) { n -> api.season(id, n).episodes.map { n to it } }.flatten()
+            .filter { (_, e) -> e.airDate != null && e.airDate in from..to }
+            .map { (n, e) -> CalendarEvent(e.airDate!!, MediaType.TV, show.item.id, Kind.EPISODE, true, n, e.episodeNumber) to show.item }
+    }.flatten()
+
+    private suspend fun released(type: MediaType, params: Map<String, String>, kind: Kind, pages: Int): List<Pair<CalendarEvent, MediaItem>> {
+        val out = ArrayList<Pair<CalendarEvent, MediaItem>>()
+        for (page in 1..pages) {
+            val found = api.list("/discover/${type.path}", params + ("sort_by" to "popularity.desc"), page)
+            found.results.forEach { raw ->
+                val day = raw.day ?: return@forEach
+                val item = raw.toMediaItem(type)?.takeIf { it.posterPath != null } ?: return@forEach
+                out += CalendarEvent(day, type, item.id, kind, false) to item
+            }
+            if (page >= found.totalPages) break
+        }
+        return out
+    }
+
+    private val TmdbItem.day: String? get() = (releaseDate ?: firstAirDate)?.ifEmpty { null }
+
+    /** [work] sur chaque élément, [size] à la fois ; un échec est laissé de côté. */
+    private suspend fun <A, B : Any> each(all: List<A>, size: Int, work: suspend (A) -> B): List<B> = all.chunked(size).flatMap { some ->
+        coroutineScope {
+            some.map { a ->
+                async {
+                    try {
+                        work(a)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("MovixExplore", "$a illisible : $e")
+                        null
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+    }
+
+    @Serializable
+    private class TopTen(val top10: List<TopTitle> = emptyList())
+
+    /** Nombres reçus en texte ou en nombre selon la base. */
+    @Serializable
+    private class TopTitle(
+        val contentId: JsonPrimitive? = null,
+        val title: String? = null,
+        val overview: String? = null,
+        val posterPath: String? = null,
+        val backdropPath: String? = null,
+        val voteAverage: JsonPrimitive? = null,
+        val releaseDate: String? = null,
+    ) {
+        fun toMediaItem(type: MediaType): MediaItem? {
+            val id = contentId?.content?.toIntOrNull() ?: return null
+            return TmdbItem(id, title, posterPath = posterPath, backdropPath = backdropPath, overview = overview, voteAverage = voteAverage?.content?.toDoubleOrNull(), releaseDate = releaseDate).toMediaItem(type)
+        }
+    }
+
+    private companion object {
+        const val SEARCH_TIMEOUT_MS = 3_000L
+
+        /** Sagas toujours proposées, celles du site. */
+        val SAGAS = listOf(
+            10, 1241, 531241, 748, 2344, 8091, 9485, 86311, 131295, 131296, 131292, 119, 121938, 1570, 528, 328, 295,
+            87359, 2150, 645, 230, 1575, 84, 2806, 10194, 86066, 8354, 33514, 131635, 404609, 556, 263, 448150, 173710,
+        )
+    }
+}

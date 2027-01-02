@@ -85,7 +85,7 @@ function playerFixture({ hlsSupported = true, autoPlay = false } = {}) {
     purstreamSources: [], console: silentConsole, window: {},
     qualitiesRef: { current: [] }, qualityPreferenceRef: { current: 'auto' },
     buildHlsQualityOptions: levels => levels, setQualities: noop,
-    selectLevelForPreference: () => 0, formatDetectedStreamQuality: () => '1080p',
+    selectLevelForPreference: () => 0, getMaxQuality: () => 0, formatDetectedStreamQuality: () => '1080p',
     rememberSourceQuality: noop, playbackSpeed: 1, lastKnownTimeRef: { current: 0 },
     autoPlay, setAudioTracks: noop, hlsAudioPreferences: new Map(),
     contentQualityKey: 'test', contentQualityKeyRef: { current: 'test' }, selectAudioTrackIndex: () => -1,

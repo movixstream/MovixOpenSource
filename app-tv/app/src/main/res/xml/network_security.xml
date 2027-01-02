@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- http permis : sans clé VIP, le serveur donne parfois l'adresse http d'une chaîne, chez n'importe quel hébergeur. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+    <!-- Services de l'appli (compte, catalogue, mises à jour, sous-titres) : https seulement. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">movix.cash</domain>
+        <domain includeSubdomains="true">movix.college</domain>
+        <domain includeSubdomains="true">movix.dog</domain>
+        <domain includeSubdomains="true">movix.fun</domain>
+        <domain includeSubdomains="true">movix.luxe</domain>
+        <domain includeSubdomains="true">movix.men</domain>
+        <domain includeSubdomains="true">movix.miami</domain>
+        <domain includeSubdomains="true">movix.online</domain>
+        <domain includeSubdomains="true">rentry.co</domain>
+        <domain includeSubdomains="true">themoviedb.org</domain>
+        <domain includeSubdomains="true">tmdb.org</domain>
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <domain includeSubdomains="true">googleapis.com</domain>
+        <domain includeSubdomains="true">opensubtitles.org</domain>
+        <domain includeSubdomains="true">wing.st</domain>
+        <domain includeSubdomains="true">cloudflare-dns.com</domain>
+    </domain-config>
+</network-security-config>

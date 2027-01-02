@@ -3,9 +3,11 @@ import * as account from '../lib/account';
 import { KEY, onKeys } from '../lib/focus';
 import { t } from '../lib/i18n';
 import * as nav from '../lib/nav';
+import * as parental from '../lib/parental';
 import * as store from '../lib/store';
 import { AgeMark, Face, groups, locate, Tile } from '../ui/avatar';
 import { Button, Chip, F, Field, Icon } from '../ui/parts';
+import { withCode } from './code';
 import { ageChoices, ageState, Choice } from './settings';
 
 interface Draft {
@@ -95,20 +97,24 @@ export function ProfilesScreen({ from, manage }: { from?: string; manage?: boole
     }
     setBusy('');
   };
-  const choose = async (p: account.Profile) => {
+  const choose = (p: account.Profile) => {
     if (busy) return;
     if (managing) {
       setDraft({ original: p, name: p.name, avatar: p.avatar, limit: account.ageOf(p) });
       return show('edit', 'avatar');
     }
     if (p.id === me.profileId) return close();
-    setBusy(t('profiles_switching'));
-    await account.switchProfile(p);
-    setBusy('');
-    if (from) close();
-    else nav.root(nav.routes()[0].name);
-    nav.refresh();
+    withCode(parental.guards(account.ageOf(p)), () =>
+      run('profiles_switching', 'profiles_network', async () => {
+        await account.switchProfile(p);
+        if (from) close();
+        else nav.root(nav.routes()[0].name);
+        nav.refresh();
+      }),
+    );
   };
+  /** Déjà en gestion, le code a été donné à l'ouverture. */
+  const unlocked = (then: () => void) => withCode(!managing && parental.locked(), then);
   const add = () => {
     const used = list.map((p) => p.avatar);
     setDraft({ original: null, name: t('profiles_new_default_name'), avatar: STARTERS.filter((a) => used.indexOf(a) < 0)[0] || STARTERS[0], limit: 7 });
@@ -251,7 +257,7 @@ export function ProfilesScreen({ from, manage }: { from?: string; manage?: boole
               </F>
             ))}
             {list.length < account.MAX_PROFILES && (
-              <F class="tile" auto={aim === 'add'} onOk={add}>
+              <F class="tile" auto={aim === 'add'} onOk={() => !busy && unlocked(add)}>
                 <div class="ring">
                   <div class="face">
                     <Icon name="plus" />
@@ -271,7 +277,7 @@ export function ProfilesScreen({ from, manage }: { from?: string; manage?: boole
             auto={aim === 'manage'}
             icon={managing ? 'check' : 'pencil'}
             label={t(managing ? 'profiles_manage_done' : 'profiles_manage')}
-            onOk={() => (managing ? stopManaging() : !busy && setManaging(true))}
+            onOk={() => (managing ? stopManaging() : !busy && unlocked(() => setManaging(true)))}
           />
         )}
         {!managing && <Button icon={prompt ? undefined : 'check'} label={t('profiles_dont_ask')} onOk={() => store.setPrefs({ prompt: !prompt })} />}

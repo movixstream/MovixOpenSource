@@ -1,5 +1,8 @@
 package com.movix.tv.ui.player
 
+import com.movix.tv.ui.components.MaskedImage
+import com.movix.tv.data.local.Library
+import com.movix.tv.data.local.AntiSpoiler
 import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -82,19 +85,34 @@ import com.movix.tv.container
 import com.movix.tv.data.local.SubtitleStyle
 import com.movix.tv.data.local.UiKeys
 import com.movix.tv.data.local.UiPrefs
+import com.movix.tv.data.party.PartyEnding
+import com.movix.tv.data.party.PartySeat
+import com.movix.tv.data.party.PartyStatus
+import com.movix.tv.data.party.SyncMode
+import com.movix.tv.data.party.WatchParty
 import com.movix.tv.data.tmdb.TmdbImage
 import com.movix.tv.ui.components.MovixIcons
 import com.movix.tv.ui.embed.EmbedView
 import com.movix.tv.ui.components.PillButton
 import com.movix.tv.ui.components.TmdbImage
+import com.movix.tv.ui.components.rememberAgeLimit
+import com.movix.tv.ui.party.PartyNotices
+import com.movix.tv.ui.party.PartyPage
+import com.movix.tv.ui.party.PartyPanel
+import com.movix.tv.ui.party.partyName
+import com.movix.tv.ui.party.partyProblem
+import com.movix.tv.ui.profiles.rememberSiteHost
 import com.movix.tv.ui.theme.MovixColors
 import com.movix.tv.ui.theme.MovixType
 import com.movix.tv.ui.theme.subtitleFontFamily
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private const val HIDE_AFTER_MS = 4_000L
 private const val SEEK_STEP_MS = 10_000L
+private const val INVITE_MS = 90_000L
 
 /**
  * Lecteur plein écran (maquette 3 et 4). Contrôles cachés : gauche/droite =
@@ -102,11 +120,24 @@ private const val SEEK_STEP_MS = 10_000L
  * après 4 s sans touche pendant la lecture.
  */
 @Composable
-fun PlayerScreen(target: PlayTarget, onExit: () -> Unit) {
+fun PlayerScreen(target: PlayTarget, onExit: () -> Unit, seat: PartySeat? = null) {
     val container = LocalContext.current.container
     val scope = rememberCoroutineScope()
     val c = remember { PlayerController(container, scope, target) }
-    DisposableEffect(Unit) { onDispose { c.release() } }
+    /** [leads] : salon ouvert ici, qui part de cette lecture. */
+    fun sit(place: PartySeat, leads: Boolean) {
+        val made = WatchParty(
+            place.ticket, place.room, leads, container.party, scope,
+            allowed = { container.catalog.ageLimit.value == 0 },
+            refused = { c.showNotice(R.string.party_guided) },
+        )
+        c.party = made
+        made.start(c.partyPlayer)
+    }
+    DisposableEffect(Unit) {
+        seat?.let { sit(it, leads = false) }
+        onDispose { c.party?.leave(); c.release() }
+    }
     // Pas d'écran de veille pendant la lecture.
     DisposableEffect(Unit) { com.movix.tv.ui.home.PlaybackActivity.begin(); onDispose { com.movix.tv.ui.home.PlaybackActivity.end() } }
 
@@ -114,10 +145,60 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit) {
     var controls by remember { mutableStateOf(true) }
     var panel by remember { mutableStateOf<PanelPage?>(null) }
     var episodesOpen by remember { mutableStateOf(false) }
+    // « Regarder ensemble » : page ouverte, invitation à l'écran, salon en cours d'ouverture.
+    var partyPage by remember { mutableStateOf<PartyPage?>(null) }
+    var invited by remember { mutableStateOf(false) }
+    var opening by remember { mutableStateOf(false) }
+    val party = c.party
+    val limited = rememberAgeLimit() != 0
+    val site = rememberSiteHost()
+    fun leaveParty() {
+        c.party?.leave()
+        c.party = null
+        invited = false
+    }
+    /** Salon privé pour le titre en cours, avec son invitation à l'écran. */
+    fun openParty(mode: SyncMode) {
+        if (opening) return
+        opening = true
+        scope.launch {
+            try {
+                val name = container.partyName().ifBlank { "Android TV" }
+                val ticket = container.party.create(name, c.partyPlayer.media(c.positionMs / 1000.0), mode)
+                val room = container.party.room(ticket)
+                sit(PartySeat(ticket, room), leads = true)
+                invited = true
+                partyPage = null
+                if (room.mode != mode) c.showNotice(R.string.party_mode_missing)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                c.showNotice(partyProblem(e))
+            } finally {
+                opening = false
+            }
+        }
+    }
+    LaunchedEffect(party?.status) {
+        if (party?.status != PartyStatus.ENDED) return@LaunchedEffect
+        c.showNotice(
+            when (party.ending) {
+                PartyEnding.REMOVED -> R.string.party_removed
+                PartyEnding.CLOSED -> R.string.party_closed
+                else -> R.string.party_refused
+            },
+        )
+        leaveParty()
+    }
+    // Quelqu'un est venu : l'invitation a servi. Oubliée, elle ne reste pas sur l'image.
+    LaunchedEffect(party?.members?.size) { if ((party?.members?.size ?: 0) > 1) invited = false }
+    LaunchedEffect(invited) { if (invited) { delay(INVITE_MS); invited = false } }
     var lastKey by remember { mutableLongStateOf(0L) }
     var seekFlash by remember { mutableLongStateOf(0L) }
     val rootRequester = remember { FocusRequester() }
     val playRequester = remember { FocusRequester() }
+    val cornerRequester = remember { FocusRequester() }
+    var focusLost by remember { mutableStateOf(false) }
     // Appli quittée (Accueil, autre appli) : pause et position enregistrée ; au
     // retour, la lecture attend en pause, contrôles affichés.
     LifecycleEventEffect(Lifecycle.Event.ON_START) { c.onForeground(); controls = true }
@@ -133,27 +214,46 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit) {
     // Retour ferme le bouton « Passer… » de ce passage, comme sur Netflix,
     // au lieu de quitter l'épisode.
     var dismissedSegment by remember(c.target.request) { mutableStateOf<Segment?>(null) }
-    val segment = c.activeSegment?.takeUnless { (c.isClosing(it) && c.next != null) || it == dismissedSegment }
+    val segment = c.activeSegment?.takeUnless { c.guided || (c.isClosing(it) && c.next != null) || it == dismissedSegment }
     var creditsKept by remember(c.target.request) { mutableStateOf(false) }
-    val nextCard = c.nearEnd && !creditsKept && !c.stillWatching
+    // Au bout de la vidéo, la carte revient même si on l'avait fermée pour regarder le générique.
+    val nextCard = !c.guided && ((c.nearEnd && !creditsKept) || (c.ended && c.next != null)) && !c.stillWatching
     val autoplay = UiPrefs.flag(values, UiKeys.AUTOPLAY_NEXT)
     var countdown by remember { mutableIntStateOf(NEXT_COUNTDOWN_S) }
-    LaunchedEffect(nextCard, c.isPlaying, autoplay, episodesOpen) {
+    LaunchedEffect(episodesOpen) { c.choosingEpisode = episodesOpen }
+    // Vidéo finie : les commandes ne se cachent plus seules et masqueraient le compte à rebours.
+    LaunchedEffect(c.ended, episodesOpen) { if (c.ended && !episodesOpen && nextCard) controls = false }
+    // Film ou dernier épisode au bout : rien à proposer, la vidéo se ferme, sauf dans un salon, qu'on quitterait.
+    val finished = c.party == null && c.ended && c.phase == PlayerPhase.PLAYING && EndOfVideo.of(c.next != null, autoplay) == EndOfVideo.FERME
+    LaunchedEffect(finished, episodesOpen) { if (finished && !episodesOpen) onExit() }
+    LaunchedEffect(nextCard, c.isPlaying, c.ended, autoplay, episodesOpen) {
         if (!nextCard || !autoplay || episodesOpen) { countdown = NEXT_COUNTDOWN_S; return@LaunchedEffect }
-        if (!c.isPlaying) return@LaunchedEffect
+        if (!c.isPlaying && !c.ended) return@LaunchedEffect
         while (countdown > 0) { delay(1_000); countdown-- }
         c.autoAdvance()
     }
     val subStyle = remember(values[UiKeys.SUBTITLE_STYLE]) { UiPrefs.subtitleStyle(values) }
 
+    // Bouton du coin : ce que propose le salon, sinon passer le passage en cours.
+    val away = c.party?.takeIf { it.gap != null }
+    val holding = c.party?.takeIf { away == null && it.skippable.isNotEmpty() }
+    val cornerLabel = when {
+        away != null -> stringResource(R.string.party_rejoin)
+        holding != null && holding.waitingFor.size > 1 -> stringResource(R.string.party_stop_waiting_for, holding.skippable.first().nickname)
+        holding != null -> stringResource(R.string.party_stop_waiting)
+        else -> segment?.let { stringResource(skipLabel(it.kind)) }
+    }
+    fun corner() = away?.rejoin() ?: holding?.run { stopWaiting(skippable.first()) } ?: c.skipSegment(onExit)
+
     fun back() {
         when {
             c.webSource != null -> c.closeWeb()
-            c.stillWatching -> { c.dismissStillWatching(); controls = true }
+            c.stillWatching -> onExit()
             episodesOpen -> episodesOpen = false
             panel != null -> panel = panel?.parent
+            partyPage != null -> partyPage = PartyPage.MAIN.takeIf { partyPage != it }
             c.formatIssue != null -> c.dismissFormatIssue()
-            nextCard -> creditsKept = true
+            nextCard -> if (c.ended) onExit() else creditsKept = true
             controls && c.phase == PlayerPhase.PLAYING -> controls = false
             segment != null -> dismissedSegment = segment
             else -> onExit()
@@ -172,27 +272,39 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit) {
     }
 
     // Disparition des contrôles après 4 s sans touche, seulement pendant la lecture.
-    LaunchedEffect(controls, lastKey, c.isPlaying, panel, episodesOpen) {
-        if (controls && c.isPlaying && panel == null && !episodesOpen) {
+    LaunchedEffect(controls, lastKey, c.isPlaying, panel, partyPage, episodesOpen) {
+        if (controls && c.isPlaying && panel == null && partyPage == null && !episodesOpen) {
             delay(HIDE_AFTER_MS)
             controls = false
         }
     }
     val overlay = episodesOpen || c.stillWatching
-    LaunchedEffect(controls, panel, c.phase, c.formatIssue, overlay) {
+    LaunchedEffect(controls, panel, partyPage, c.phase, c.formatIssue, overlay) {
         delay(16)
         // La fenêtre « format non pris en charge », le panneau Épisodes et
         // « Vous regardez toujours ? » gardent le focus.
-        if (panel == null && c.formatIssue == null && !overlay) runCatching { if (controls && c.phase == PlayerPhase.PLAYING) playRequester.requestFocus() else rootRequester.requestFocus() }
+        if (panel == null && partyPage == null && c.formatIssue == null && !overlay) runCatching {
+            when {
+                !controls || c.phase != PlayerPhase.PLAYING -> rootRequester.requestFocus()
+                // Ce que propose le salon est choisi d'abord ; en pause, OK relance plutôt la vidéo.
+                holding != null || (away != null && c.isPlaying) -> cornerRequester.requestFocus()
+                else -> playRequester.requestFocus()
+            }
+        }
     }
-    // En pause, les contrôles restent visibles.
-    LaunchedEffect(c.isPlaying) { if (!c.isPlaying && c.phase == PlayerPhase.PLAYING && !c.buffering) controls = true }
+    // Le bouton du coin disparaît avec le focus, qui retombe sur le fond ou nulle part : il revient sur la lecture.
+    LaunchedEffect(focusLost) {
+        if (focusLost && controls && c.phase == PlayerPhase.PLAYING && panel == null && partyPage == null && c.formatIssue == null && !overlay) runCatching { playRequester.requestFocus() }
+    }
+    // En pause, les contrôles restent visibles ; à la fin, ils laissent la place à la carte « Épisode suivant ».
+    LaunchedEffect(c.isPlaying) { if (!c.isPlaying && c.phase == PlayerPhase.PLAYING && !c.buffering && !(c.ended && nextCard)) controls = true }
 
     Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
             .focusRequester(rootRequester)
+            .onFocusChanged { focusLost = it.isFocused || !it.hasFocus }
             .onPreviewKeyEvent { e ->
                 if (e.key == Key.Back || e.key == Key.Escape) {
                     if (e.type == KeyEventType.KeyUp) { c.userActivity(); back() }
@@ -208,14 +320,14 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit) {
                     Key.MediaRewind -> { c.seekBy(-SEEK_STEP_MS); seekFlash = System.nanoTime(); return@onPreviewKeyEvent true }
                     Key.MediaNext -> { c.playNext(); return@onPreviewKeyEvent true }
                 }
-                if (panel != null || controls || overlay || c.formatIssue != null || c.phase != PlayerPhase.PLAYING) return@onPreviewKeyEvent false
+                if (panel != null || partyPage != null || controls || overlay || c.formatIssue != null || c.phase != PlayerPhase.PLAYING) return@onPreviewKeyEvent false
                 when (e.key) {
                     Key.DirectionLeft -> { c.seekBy(-SEEK_STEP_MS); seekFlash = System.nanoTime(); true }
                     Key.DirectionRight -> { c.seekBy(SEEK_STEP_MS); seekFlash = System.nanoTime(); true }
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
                         when {
                             nextCard -> c.playNext()
-                            segment != null -> c.skipSegment(onExit)
+                            cornerLabel != null -> corner()
                             else -> { c.togglePlay(); controls = true }
                         }
                         true
@@ -228,7 +340,7 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit) {
         VideoSurface(c)
 
         when (c.phase) {
-            PlayerPhase.LOADING -> Waiting(target, stringResource(c.loadingText))
+            PlayerPhase.LOADING -> Waiting(c.target, stringResource(c.loadingText))
             // Rien de lisible nativement mais des lecteurs embed : on propose le lecteur web.
             PlayerPhase.NO_SOURCE -> c.webSources.firstOrNull()?.let { web ->
                 Waiting(target, stringResource(R.string.player_web_offer), action = stringResource(R.string.player_web_open), onAction = { c.openWeb(web) })
@@ -255,13 +367,14 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit) {
 
         AnimatedVisibility(controls && !overlay && c.phase == PlayerPhase.PLAYING && c.formatIssue == null, enter = fadeIn(tween(160)), exit = fadeOut(tween(200))) {
             Controls(
-                c, playRequester,
+                c, playRequester, cornerRequester,
                 onSettings = { panel = PanelPage.MAIN },
                 onSubtitles = { panel = PanelPage.SUBTITLES },
                 onAudio = { panel = PanelPage.AUDIO },
                 onEpisodes = { episodesOpen = true },
-                skipLabel = segment?.let { stringResource(skipLabel(it.kind)) },
-                onSkip = { c.skipSegment(onExit) },
+                onParty = { partyPage = PartyPage.MAIN }.takeUnless { limited },
+                cornerLabel = cornerLabel,
+                onCorner = ::corner,
             )
         }
 
@@ -276,7 +389,7 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit) {
             when {
                 overlay -> Unit
                 nextCard -> NextEpisodeCard(c, countdown.takeIf { autoplay }, Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = SKIP_BOTTOM))
-                segment != null -> OkHint(stringResource(skipLabel(segment.kind)), Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = SKIP_BOTTOM))
+                cornerLabel != null -> OkHint(cornerLabel, Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = SKIP_BOTTOM))
             }
         }
 
@@ -288,6 +401,8 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit) {
             StillWatching(c, onContinue = c::continueWatching, onStop = onExit)
         }
 
+        party?.let { PartyNotices(it, low = controls && !overlay && c.phase == PlayerPhase.PLAYING, invited, site) }
+
         c.notice?.let {
             Text(
                 stringResource(it), style = MovixType.Button,
@@ -298,6 +413,13 @@ fun PlayerScreen(target: PlayTarget, onExit: () -> Unit) {
 
         panel?.let { page ->
             PlayerPanel(c, page, onPage = { panel = it }, onClose = { panel = null })
+        }
+
+        partyPage?.takeUnless { limited }?.let { page ->
+            PartyPanel(
+                party, page, onPage = { partyPage = it }, invited, onInvite = { invited = !invited },
+                onCreate = ::openParty, onLeave = { leaveParty(); partyPage = null },
+            )
         }
 
         // Sous le panneau des sources : « Changer de lecteur » l'ouvre par-dessus.
@@ -400,7 +522,7 @@ private fun Waiting(target: PlayTarget, message: String, action: String? = null,
 }
 
 @Composable
-private fun Spinner(modifier: Modifier = Modifier) {
+internal fun Spinner(modifier: Modifier = Modifier) {
     val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "spin")
     val angle by transition.animateFloat(
         0f, 360f,
@@ -417,12 +539,16 @@ private fun Spinner(modifier: Modifier = Modifier) {
 private fun Controls(
     c: PlayerController,
     playRequester: FocusRequester,
+    cornerRequester: FocusRequester,
     onSettings: () -> Unit,
     onSubtitles: () -> Unit,
     onAudio: () -> Unit,
     onEpisodes: () -> Unit,
-    skipLabel: String?,
-    onSkip: () -> Unit,
+    /** « Regarder ensemble » ; `null` : profil limité, pas de salon. */
+    onParty: (() -> Unit)?,
+    /** « Rejoindre » le salon, ou « Passer… » le passage en cours. */
+    cornerLabel: String?,
+    onCorner: () -> Unit,
 ) {
     val context = LocalContext.current
     var nextFocused by remember { mutableStateOf(false) }
@@ -440,7 +566,7 @@ private fun Controls(
                 Text(
                     // Mode anime : « Saga 2 Alabasta · Episode 62 », les noms d'anime-sama.
                     if (c.isAnimeMode) listOfNotNull(c.seasonLabels[s], c.episodeTitle).joinToString(" · ").ifEmpty { context.getString(R.string.player_episode_short, s, e) }
-                    else c.episodeTitle?.let { context.getString(R.string.player_episode_title, s, e, it) } ?: context.getString(R.string.player_episode_short, s, e),
+                    else c.episodeTitle?.takeUnless { _ -> c.hidesSpoiler(s, e) { it.episodeNames } }?.let { context.getString(R.string.player_episode_title, s, e, it) } ?: context.getString(R.string.player_episode_short, s, e),
                     style = MovixType.Panel.copy(fontSize = 20.sp),
                 )
             } else {
@@ -448,9 +574,9 @@ private fun Controls(
             }
         }
 
-        // Bouton « Passer… » juste au-dessus de la barre, à droite (Haut depuis la barre).
-        if (skipLabel != null) {
-            PillButton(skipLabel, onSkip, Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = SKIP_BOTTOM))
+        // Bouton « Rejoindre » ou « Passer… » juste au-dessus de la barre, à droite (Haut depuis la barre).
+        if (cornerLabel != null) {
+            PillButton(cornerLabel, onCorner, Modifier.focusRequester(cornerRequester).align(Alignment.BottomEnd).padding(end = 48.dp, bottom = SKIP_BOTTOM), idle = MovixColors.Ink.copy(alpha = 0.85f))
         }
 
         // Haut depuis les boutons : la barre prend le focus, Gauche/Droite déplacent la lecture.
@@ -463,29 +589,30 @@ private fun Controls(
             }
             Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircleButton(MovixIcons.Back, { c.seekBy(-SEEK_STEP_MS) }, badge = "10")
-                CircleButton(if (c.isPlaying) MovixIcons.Pause else MovixIcons.Play, c::togglePlay, Modifier.focusRequester(playRequester), size = 48)
+                CircleButton(if (c.isPlaying || c.party?.awaiting == true) MovixIcons.Pause else MovixIcons.Play, c::togglePlay, Modifier.focusRequester(playRequester), size = 48)
                 CircleButton(MovixIcons.Forward, { c.seekBy(SEEK_STEP_MS) }, badge = "10")
             }
             Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (c.next != null) {
+                if (c.next != null && !c.guided) {
                     PillButton(
-                        stringResource(R.string.player_next_episode), c::playNext,
+                        stringResource(R.string.party_next), c::playNext,
                         Modifier.onFocusChanged { nextFocused = it.hasFocus }, icon = MovixIcons.Next,
                     )
                 }
-                if (c.target.request.isTv) CircleButton(PlayerIcons.Episodes, onEpisodes)
+                if (c.target.request.isTv && !c.guided) CircleButton(PlayerIcons.Episodes, onEpisodes)
                 CircleButton(MovixIcons.Subtitles, onSubtitles)
                 CircleButton(MovixIcons.Audio, onAudio)
                 CircleButton(MovixIcons.Gear, onSettings)
+                if (onParty != null) CircleButton(if (c.party != null) MovixIcons.PeopleFull else MovixIcons.People, onParty)
             }
         }
 
         // Bouton « Épisode suivant » sélectionné : aperçu de l'épisode au-dessus, comme Netflix.
-        if (nextFocused && c.next != null) {
+        if (nextFocused && c.next != null && !c.guided) {
             NextEpisodeInfo(
                 c,
                 Modifier.align(Alignment.BottomEnd)
-                    .padding(end = 48.dp, bottom = SKIP_BOTTOM + if (skipLabel != null) 48.dp else 0.dp)
+                    .padding(end = 48.dp, bottom = SKIP_BOTTOM + if (cornerLabel != null) 48.dp else 0.dp)
                     .width(NEXT_CARD_WIDTH)
                     .background(MovixColors.Ink.copy(alpha = 0.88f), RoundedCornerShape(12.dp))
                     .padding(10.dp),
@@ -550,15 +677,15 @@ private fun Progress(c: PlayerController, modifier: Modifier = Modifier, interac
 }
 
 @Composable
-private fun Chip(text: String) {
+internal fun Chip(text: String, color: Color = Color.White.copy(alpha = 0.14f)) {
     Text(
         text, style = MovixType.Badge,
-        modifier = Modifier.background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
+        modifier = Modifier.background(color, RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
     )
 }
 
 @Composable
-private fun CircleButton(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, size: Int = 40, badge: String? = null) {
+internal fun CircleButton(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, size: Int = 40, badge: String? = null, description: String? = null) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val fg = if (focused) MovixColors.Ink else MovixColors.Text
@@ -570,7 +697,7 @@ private fun CircleButton(icon: ImageVector, onClick: () -> Unit, modifier: Modif
             .clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Image(rememberVectorPainter(icon), null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(fg))
+        Image(rememberVectorPainter(icon), description, Modifier.size(20.dp), colorFilter = ColorFilter.tint(fg))
         if (badge != null) {
             Text(badge, style = MovixType.Badge.copy(fontSize = 7.sp, fontWeight = FontWeight.Bold, color = fg), modifier = Modifier.padding(top = 1.dp))
         }
@@ -602,17 +729,27 @@ private const val NEXT_COUNTDOWN_S = 10
 /** Largeur de la carte « Épisode suivant » et de l'aperçu du bouton. */
 private val NEXT_CARD_WIDTH = 360.dp
 
+/** Anti-spoil d'un épisode pas encore vu ; jamais en mode anime, où le nom est déjà un numéro. */
+@Composable
+private fun PlayerController.hidesSpoiler(season: Int, episode: Int, what: (AntiSpoiler) -> Boolean): Boolean {
+    val values by LocalContext.current.container.store.values.collectAsState()
+    val spoiler = AntiSpoiler.read(values)
+    return !isAnimeMode && spoiler.hides(what(spoiler), Library.watchedEpisodes(values, target.request.tmdbId), season, episode)
+}
+
 /** Image, « Épisode suivant · S1 É2 » et titre de l'épisode suivant. */
 @Composable
 private fun NextEpisodeInfo(c: PlayerController, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val (s, e) = c.next ?: return
     val ep = c.nextEpisode
+    val nameHidden = c.hidesSpoiler(s, e) { it.nextEpisodeInfo || it.episodeNames }
+    val imageHidden = c.hidesSpoiler(s, e) { it.nextEpisodeInfo || it.episodeImages }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        TmdbImage(
-            TmdbImage.still(ep?.stillPath) ?: TmdbImage.landscape(c.target.backdropPath), 128.dp, 72.dp,
-            Modifier.size(128.dp, 72.dp).clip(RoundedCornerShape(6.dp)),
-        )
+        Box(Modifier.size(128.dp, 72.dp).clip(RoundedCornerShape(6.dp))) {
+            if (imageHidden) MaskedImage(small = true)
+            else TmdbImage(TmdbImage.still(ep?.stillPath) ?: TmdbImage.landscape(c.target.backdropPath), 128.dp, 72.dp, Modifier.fillMaxSize())
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 if (c.isAnimeMode) listOfNotNull(context.getString(R.string.player_next_episode), c.seasonLabels[s]).joinToString(" · ")
@@ -621,7 +758,7 @@ private fun NextEpisodeInfo(c: PlayerController, modifier: Modifier = Modifier) 
             )
             Spacer(Modifier.height(3.dp))
             Text(
-                ep?.title?.takeIf { it.isNotBlank() } ?: context.getString(R.string.player_episode_short, s, e),
+                if (nameHidden) context.getString(R.string.episode_n, e) else ep?.title?.takeIf { it.isNotBlank() } ?: context.getString(R.string.player_episode_short, s, e),
                 style = MovixType.Panel.copy(fontSize = 15.sp, lineHeight = 19.sp),
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
@@ -661,14 +798,14 @@ private fun NextEpisodeCard(c: PlayerController, seconds: Int?, modifier: Modifi
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(context.getString(R.string.player_next_keys), style = MovixType.Meta.copy(fontSize = 12.sp), modifier = Modifier.align(Alignment.End))
+        Text(context.getString(if (c.ended) R.string.player_next_keys_end else R.string.player_next_keys), style = MovixType.Meta.copy(fontSize = 12.sp), modifier = Modifier.align(Alignment.End))
     }
 }
 
 /**
  * « Vous regardez toujours ? » après plusieurs épisodes enchaînés sans
  * touche : la lecture est en pause ; Continuer lance l'épisode suivant,
- * Arrêter quitte le lecteur.
+ * Arrêter ou Retour quitte le lecteur.
  */
 @Composable
 private fun StillWatching(c: PlayerController, onContinue: () -> Unit, onStop: () -> Unit) {

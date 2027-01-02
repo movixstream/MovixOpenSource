@@ -1,18 +1,16 @@
 import strings from 'virtual:strings';
+import { formatDay, upcomingDay } from '../../../../src/utils/episodeDates';
+import { localDay } from '../../../../src/utils/tvSeasons';
 import { prefs } from './store';
 
 /** Textes propres à cette version ; les autres viennent de l'appli Android TV. */
 const OWN: { [lang: string]: { [k: string]: string } } = {
   fr: {
-    settings_language: 'Langue',
     service_title: 'Movix ne démarre pas', service_body: 'Le service de l’appli ne répond pas. Réessaie, ou éteins puis rallume la télé.',
-    lang_auto: 'Langue de la télé',
     source_gone: 'vidéo introuvable',
   },
   en: {
-    settings_language: 'Language',
     service_title: 'Movix can’t start', service_body: 'The app’s service isn’t responding. Try again, or turn the TV off and on.',
-    lang_auto: 'TV language',
     source_gone: 'video not found',
   },
 };
@@ -40,9 +38,27 @@ const LANGUAGES: { [ui: string]: { [code: string]: string } } = {
 export const LANGUAGE_CODES = Object.keys(LANGUAGES.fr);
 export const langName = (code: string) => LANGUAGES[uiLang()][code] || code.toUpperCase();
 
+/** Nom d'une saison ; « À venir » tant que son premier épisode n'est pas sorti. */
+export const seasonName = (number: number, upcoming: boolean): string => upcoming ? t('season_upcoming', t('season_n', number)) : t('season_n', number);
+/** « Diffusion prévue le 13 janv. 2027 » ; vide pour un épisode sorti ou sans date. */
+export function scheduled(airDate?: string): string {
+  const day = upcomingDay(airDate, localDay());
+  return day ? t('scheduled_date', formatDay(day, tmdbLang())) : '';
+}
+
 export function duration(minutes: number): string {
+  if (minutes >= 60 && minutes % 60 === 0) return `${minutes / 60} h`;
   return minutes < 60 ? t('duration_min', minutes) : t('duration_hm', Math.floor(minutes / 60), minutes % 60);
 }
+/** « 3 saisons » d'une série, « 2 h 45 » d'un film ; vide si la fiche ne le dit pas. */
+export function lengthText(type: string, seasons: number, minutes: number): string {
+  if (type === 'tv') return seasons === 1 ? t('season_one') : seasons ? t('seasons_count', seasons) : '';
+  return minutes > 0 ? duration(minutes) : '';
+}
+/** Texte [key], ou [name] si l'appli ne le traduit pas. */
+export const known = (key: string, name: string) => (t(key) === key ? name : t(key));
+/** Deux genres au plus : « Drame, Policier ». */
+export const genresText = (names: string[]) => names.slice(0, 2).join(', ');
 export function clock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds || 0));
   const h = Math.floor(s / 3600);

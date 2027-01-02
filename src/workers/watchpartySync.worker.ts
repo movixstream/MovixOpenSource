@@ -8,11 +8,11 @@ import {
   FluidGapMessage,
   LocalPlayerSnapshot,
   LOSSLESS_COUNTDOWN_MIN_SECONDS,
-  LOSSLESS_JUMP_SECONDS,
   LosslessHoldMessage,
   MAX_SEEK_LOAD_SECONDS,
   LosslessReportMessage,
   PLACEMENT_SECONDS,
+  SYNCHRO_WAIT_SECONDS,
   SyncCommandMessage,
   SyncDriftVerdict,
   SyncEngineMessage,
@@ -37,9 +37,6 @@ interface WasmEngineModule {
 
 /** Fluide : un lecteur qui charge mal n'est pas replacé indéfiniment, il rejoindra à la demande. */
 const FLUID_PLACEMENT_ATTEMPTS = 3;
-/** Fluide : à la pause, qui est en avance recule jusqu'à l'image de la pause (rien n'est perdu). */
-const FLUID_PAUSE_REWIND_MIN_SECONDS = 0.05;
-const FLUID_PAUSE_REWIND_MAX_SECONDS = 2;
 /** Un état du salon reçu si peu après un geste local répond à ce geste. */
 const REFUSED_GESTURE_WINDOW_MS = 2000;
 
@@ -63,6 +60,10 @@ const probeResults: SyncProbeResult[] = [];
 // `placed` : le lecteur a rejoint le salon une première fois (avant, il saute).
 let placed = false;
 let placementSeeks = 0;
+// Position à retrouver au lieu de celle du salon : lecteur relancé, retour après une coupure.
+let resumeAt: number | null = null;
+// Le prochain état du salon, reçu au retour, n'est pas un saut à suivre.
+let returning = false;
 // Saut du salon annoncé mais pas encore exécuté : d'ici là, la position du
 // lecteur n'est pas un écart.
 let pendingSeeks = 0;
@@ -74,13 +75,12 @@ let lastLocalStateAt = 0;
 
 // Synchro.
 let waiting = false;
-let lastReportedPosition: number | null = null;
-let lastReportedReady: boolean | null = null;
+let lastReport: LosslessReportMessage | null = null;
 let holdTimer: number | null = null;
 let lastWaitingReportAt = 0;
 let lastDriftReportAt = 0;
 
-// Fluide : la personne a quitté le fil du salon (pause perso) jusqu'à « Rejoindre ».
+// La personne a quitté le fil du salon (pause ou saut pour elle seule).
 let detached = false;
 let lastGapKey = 'none';
 
@@ -159,26 +159,36 @@ const postGap = (seconds: number | null) => {
   } satisfies FluidGapMessage);
 };
 
-const report = (position: number, ready: boolean) => {
-  lastReportedPosition = position;
-  lastReportedReady = ready;
-  self.postMessage({ type: 'lossless-report', waiting, position, ready } satisfies LosslessReportMessage);
+const report = (position: number | null, ready: boolean) => {
+  lastReport = { type: 'lossless-report', waiting, position, ready };
+  self.postMessage(lastReport);
 };
 
 /** À l'arrêt : position et vidéo prête ou non, redites seulement quand elles changent. */
-const reportStop = (position: number, ready: boolean) => {
-  if (lastReportedPosition === null || lastReportedReady !== ready || Math.abs(position - lastReportedPosition) >= 0.05) {
-    report(position, ready);
-  }
+const reportStop = (position: number | null, ready: boolean) => {
+  const moved = position === null || lastReport?.position == null
+    ? position !== lastReport?.position
+    : Math.abs(position - lastReport.position) >= 0.05;
+  if (lastReport?.ready !== ready || moved) report(position, ready);
+};
+
+/** En retard : le salon s'arrête pour lui. Redit de temps en temps : un signalement perdu (reconnexion) le laisserait en retard sans que le salon le sache. */
+const reportLate = (position: number, ready: boolean, now: number) => {
+  if (waiting && now - lastWaitingReportAt <= 2000) return;
+  waiting = true;
+  lastWaitingReportAt = now;
+  report(position, ready);
 };
 
 const markPlaced = () => {
   placed = true;
+  resumeAt = null;
   self.postMessage({ type: 'placed' } satisfies SyncPlacedMessage);
 };
 
-/** Le prochain instantané replace le lecteur sur le salon. */
-const placeAgain = () => {
+/** Le prochain instantané replace le lecteur : sur le salon, ou à `position`. */
+const placeAgain = (position: number | null = null) => {
+  resumeAt = position;
   placed = false;
   placementSeeks = 0;
   lastHardSyncAt = 0;
@@ -189,9 +199,10 @@ const resetFollow = () => {
   clearHold();
   placed = false;
   placementSeeks = 0;
+  resumeAt = null;
+  returning = false;
   waiting = false;
-  lastReportedPosition = null;
-  lastReportedReady = null;
+  lastReport = null;
   lastDriftReportAt = 0;
   detached = false;
   jumpUnconfirmed = false;
@@ -281,15 +292,15 @@ const currentSnapshot = (): LocalPlayerSnapshot | null => {
 const placementLoading = (state: LocalPlayerSnapshot) =>
   placementSeeks > 0 && state.ready === false && state.now - lastHardSyncAt < MAX_SEEK_LOAD_SECONDS * 1000;
 
-/** Lecteur à placer (arrivée, autre vidéo, « Rejoindre ») : il saute, une fois. */
-const place = (state: LocalPlayerSnapshot, expectedPosition: number) => {
+/** Lecteur à placer (arrivée, autre vidéo, « Rejoindre », retour) : il saute, une fois. */
+const place = (state: LocalPlayerSnapshot, target: number) => {
   if (!masterState) return;
   clearHold();
   resetRate();
   if (state.now - lastHardSyncAt > 1200 && !placementLoading(state)) {
     lastHardSyncAt = state.now;
     placementSeeks += 1;
-    postCommand({ type: 'command', action: 'seek', value: expectedPosition });
+    postCommand({ type: 'command', action: 'seek', value: target });
   }
   if (masterState.isPlaying !== state.isPlaying && !state.ended && state.now - lastPlayPauseAt > 600) {
     lastPlayPauseAt = state.now;
@@ -345,8 +356,10 @@ const runScheduledSeek = (position: number) => {
 
 const handleSynchroSchedule = (event: ScheduledPlaybackEvent) => {
   clearHold();
-  lastReportedPosition = null;
+  lastReport = null;
   seekExpectedUntil = 0;
+  // En pause pour lui seul : il reviendra au salon à la prochaine lecture.
+  if (detached) return;
 
   if (event.action === 'play') {
     // Un saut encore à exécuter : le départ se calcule une fois le lecteur arrivé.
@@ -385,13 +398,8 @@ const handleFluidSchedule = (event: ScheduledPlaybackEvent) => {
       if (!snapshot?.ended) postCommand({ type: 'command', action: 'play' });
       return;
     }
-    // Pause : chacun s'arrête là où il est. En avance, il recule jusqu'à l'image
-    // de la pause : il reverra une fraction de seconde, sans rien perdre.
+    // Pause : chacun s'arrête là où il est, un écart ne fait pas sauter la vidéo.
     postCommand({ type: 'command', action: 'pause' });
-    const ahead = snapshot ? snapshot.currentTime - event.position : 0;
-    if (ahead > FLUID_PAUSE_REWIND_MIN_SECONDS && ahead < FLUID_PAUSE_REWIND_MAX_SECONDS) {
-      postCommand({ type: 'command', action: 'seek', value: event.position, force: true });
-    }
   });
 };
 
@@ -399,18 +407,26 @@ const handleSynchroState = (state: LocalPlayerSnapshot, verdict: SyncDriftVerdic
   if (!masterState) return;
   const driftSeconds = verdict.seconds;
 
+  if (detached) {
+    postStatus(status);
+    return;
+  }
+
   // Écart donné au salon pour le tableau de l'hôte.
   if (state.now - lastDriftReportAt >= DRIFT_REPORT_INTERVAL_MS) {
     lastDriftReportAt = state.now;
     self.postMessage({ type: 'drift-report', seconds: Math.round(driftSeconds * 100) / 100 } satisfies DriftReportMessage);
   }
 
-  // Lecteur à placer (arrivée, autre vidéo, retour après une longue absence) :
-  // il saute une fois. Ce n'est pas un passage manqué.
-  if (Math.abs(driftSeconds) >= LOSSLESS_JUMP_SECONDS) placed = false;
+  // Lecteur à placer : il saute une fois. Ce n'est pas un passage manqué.
   if (!placed) {
-    if (Math.abs(driftSeconds) >= PLACEMENT_SECONDS) {
-      place(state, verdict.expected);
+    const target = resumeAt ?? verdict.expected;
+    if (Math.abs(target - state.currentTime) >= PLACEMENT_SECONDS) {
+      // Relancé : le salon l'attend sans tarder, là où il en était.
+      if (resumeAt !== null && masterState.isPlaying && verdict.expected - target >= SYNCHRO_WAIT_SECONDS * roomRate()) {
+        reportLate(target, false, state.now);
+      }
+      place(state, target);
       return;
     }
     markPlaced();
@@ -464,13 +480,7 @@ const handleSynchroState = (state: LocalPlayerSnapshot, verdict: SyncDriftVerdic
   // En retard : pas de saut, le salon s'arrête pour lui.
   if (verdict.zone === 'behind') {
     resetRate();
-    // Redit de temps en temps : un signalement perdu (reconnexion) laisserait
-    // ce participant en retard sans que le salon le sache.
-    if (!waiting || state.now - lastWaitingReportAt > 2000) {
-      waiting = true;
-      lastWaitingReportAt = state.now;
-      report(state.currentTime, ready);
-    }
+    reportLate(state.currentTime, ready, state.now);
     postStatus('unstable');
     return;
   }
@@ -491,8 +501,9 @@ const handleFluidState = (state: LocalPlayerSnapshot, verdict: SyncDriftVerdict,
 
   if (!placed) {
     const givenUp = placementSeeks >= FLUID_PLACEMENT_ATTEMPTS && !placementLoading(state);
-    if (Math.abs(verdict.seconds) >= PLACEMENT_SECONDS && !givenUp) {
-      place(state, verdict.expected);
+    const target = resumeAt ?? verdict.expected;
+    if (Math.abs(target - state.currentTime) >= PLACEMENT_SECONDS && !givenUp) {
+      place(state, target);
       return;
     }
     markPlaced();
@@ -505,15 +516,8 @@ const handleFluidState = (state: LocalPlayerSnapshot, verdict: SyncDriftVerdict,
     postCommand({ type: 'command', action: masterState.isPlaying ? 'play' : 'pause' });
   }
 
-  // Trop loin pour corriger sans que ça se voie : la personne choisit de rejoindre.
-  if (verdict.zone === 'away') {
-    resetRate();
-    postGap(verdict.seconds);
-    postStatus(status);
-    return;
-  }
-
-  postGap(null);
+  // Loin du salon : la vitesse corrige, et la personne peut choisir de rejoindre.
+  postGap(verdict.zone === 'away' ? verdict.seconds : null);
   applyRate(verdict.rate);
   postStatus(status);
 };
@@ -522,7 +526,7 @@ const handleLocalState = (state: LocalPlayerSnapshot) => {
   if (state.ownSeek) {
     // Synchro, à l'arrêt : le salon ne repart pas tant que ce saut charge. Sa
     // position n'est un écart qu'une fois le saut fini (son `seeked` part au salon).
-    if (mode === 'lossless' && !state.isPlaying) reportStop(state.currentTime, false);
+    if (mode === 'lossless' && !state.isPlaying && !detached) reportStop(placed ? state.currentTime : null, false);
     return;
   }
   lastSnapshot = state;
@@ -564,7 +568,10 @@ const handleSchedule = (event: ScheduledPlaybackEvent) => {
     playbackRate: masterState?.playbackRate
   };
   engine.ingest_master_state(masterState);
-  if (event.action === 'seek') jumpUnconfirmed = false;
+  if (event.action === 'seek') {
+    jumpUnconfirmed = false;
+    resumeAt = null;
+  }
 
   if (mode === 'lossless') handleSynchroSchedule(event);
   else handleFluidSchedule(event);
@@ -579,7 +586,9 @@ const handleMasterState = (state: PlaybackState, local = false) => {
     ? { ...state, updatedAt: state.updatedAt + clockOffsetMs() }
     : state;
   if (local) lastLocalStateAt = Date.now();
-  if (mode !== 'classic' && !local && previous) {
+  const followsJumps = !returning;
+  if (!local) returning = false;
+  if (mode !== 'classic' && !local && previous && followsJumps) {
     const previousAt = previous.isPlaying
       ? previous.position + (Math.max(0, masterState.updatedAt - previous.updatedAt) / 1000) * (previous.playbackRate ?? 1)
       : previous.position;
@@ -604,7 +613,7 @@ const handleMasterState = (state: PlaybackState, local = false) => {
     // Nouvel état du salon : l'attente calculée sur l'ancien ne vaut plus, et
     // la position à l'arrêt est à redonner (le serveur ne garde que les récentes).
     clearHold();
-    lastReportedPosition = null;
+    lastReport = null;
   }
 };
 
@@ -648,21 +657,36 @@ self.addEventListener('message', (event: MessageEvent<WatchPartySyncWorkerInput>
       handleSchedule(message.event);
       break;
     case 'detach':
-      // Pause perso (Fluide) : plus aucun ordre ni correction jusqu'à « Rejoindre ».
-      if (mode !== 'pro') break;
+      // Pause ou saut pour soi : plus aucun ordre ni correction jusqu'au retour.
+      if (mode === 'classic') break;
       detached = true;
+      if (mode === 'lossless') {
+        waiting = false;
+        lastReport = null;
+        self.postMessage({ type: 'lossless-report', waiting, position: null, ready: true, apart: true } satisfies LosslessReportMessage);
+      }
       clearScheduledAction();
       clearHold();
       resetRate();
       break;
+    case 'attach':
+      detached = false;
+      break;
+    case 'resume':
+      placeAgain(message.position);
+      returning = true;
+      break;
     case 'rejoin':
+      // Synchro : de nouveau attendu par le salon, dès qu'il sera replacé.
+      if (detached && mode === 'lossless') report(null, false);
       detached = false;
       placeAgain();
       seekExpectedUntil = 0;
       postGap(null);
       break;
     case 'source-changed':
-      placeAgain();
+      if (message.sameMedia) placeAgain(placed ? currentSnapshot()?.currentTime ?? null : resumeAt);
+      else placeAgain();
       break;
     case 'reset':
       resetEngine();

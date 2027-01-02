@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import type { MaxQuality, QualitySort } from '../../../../src/utils/qualityRule';
 
 /** Clés enregistrées sur la télé. Mêmes noms que ceux du site pour ce qui se synchronise. */
 type Values = { [key: string]: string };
@@ -11,8 +12,8 @@ for (let i = 0; i < localStorage.length; i++) {
   if (k.startsWith(PREFIX)) values[k.slice(PREFIX.length)] = localStorage.getItem(k)!;
 }
 
-/** Prévenu de chaque écriture faite sur la télé (la synchro s'y branche). */
-export const onWrite: { call: (key: string) => void } = { call: () => {} };
+/** Prévenu de chaque écriture faite sur la télé, avec la valeur d'avant (la synchro s'y branche). */
+export const onWrite: { call: (key: string, before: string | null) => void } = { call: () => {} };
 
 export function all(): Values {
   return values;
@@ -21,7 +22,8 @@ export function get(key: string): string | null {
   return key in values ? values[key] : null;
 }
 export function set(key: string, value: string | null, fromSync = false): void {
-  if (get(key) === value) return;
+  const before = get(key);
+  if (before === value) return;
   if (value === null) {
     delete values[key];
     localStorage.removeItem(PREFIX + key);
@@ -33,7 +35,7 @@ export function set(key: string, value: string | null, fromSync = false): void {
       console.warn('mémoire pleine', key);
     }
   }
-  if (!fromSync) onWrite.call(key);
+  if (!fromSync) onWrite.call(key, before);
   changed();
 }
 export function json<T>(key: string, fallback: T): T {
@@ -92,9 +94,11 @@ export interface Prefs {
   rowHidden: string[];
   sub: SubStyle;
   kids: number;
+  /** Qualité maximale, propre à la télé ; 0 : sans limite. */
+  maxQuality: MaxQuality;
   tmdbKey: string;
 }
-const DEFAULTS: Prefs = { lang: '', accent: 'red', autoplay: true, banner: true, saver: 5, prompt: true, railHidden: [], rowOrder: [], rowHidden: [], sub: SUB_STYLE, kids: 0, tmdbKey: '' };
+const DEFAULTS: Prefs = { lang: '', accent: 'red', autoplay: true, banner: true, saver: 5, prompt: true, railHidden: [], rowOrder: [], rowHidden: [], sub: SUB_STYLE, kids: 0, maxQuality: 0, tmdbKey: '' };
 export const prefs = (): Prefs => ({ ...DEFAULTS, ...json<Partial<Prefs>>('tv_prefs', {}) });
 export const setPrefs = (p: Partial<Prefs>) => setJson('tv_prefs', { ...prefs(), ...p });
 
@@ -102,17 +106,24 @@ export const setPrefs = (p: Partial<Prefs>) => setJson('tv_prefs', { ...prefs(),
 export interface Playback {
   audio: string;
   version: 'VF' | 'VOSTFR' | 'VO';
+  /** Choix de la source au lancement, mêmes valeurs que le site. */
+  quality: QualitySort;
   /** Par version : `off` ou une langue ; absente : choix automatique. */
   subtitles: { [version: string]: string };
   remember: boolean;
 }
-export const PLAYBACK: Playback = { audio: 'fr', version: 'VF', subtitles: {}, remember: true };
-const playbackKey = () => {
+export const PLAYBACK: Playback = { audio: 'fr', version: 'VF', quality: 'manual', subtitles: {}, remember: true };
+/** Clé propre au profil relié ; sans compte, celle de la télé. */
+const scoped = (key: string) => {
   const a = json<any>('tv_account', null);
-  return a ? `tv_playback_${a.userId}_${a.profileId}` : 'tv_playback';
+  return a ? `${key}_${a.userId}_${a.profileId}` : key;
 };
-export const playback = (): Playback => ({ ...PLAYBACK, ...json<Partial<Playback>>('tv_playback', {}), ...json<Partial<Playback>>(playbackKey(), {}) });
-export const setPlayback = (p: Partial<Playback>) => setJson(playbackKey(), { ...playback(), ...p });
+export const playback = (): Playback => ({ ...PLAYBACK, ...json<Partial<Playback>>('tv_playback', {}), ...json<Partial<Playback>>(scoped('tv_playback'), {}) });
+export const setPlayback = (p: Partial<Playback>) => setJson(scoped('tv_playback'), { ...playback(), ...p });
+
+/** Recherches récentes, la dernière d'abord ; un profil ne voit pas celles des autres. */
+export const recent = () => json<string[]>(scoped('tv_searches'), []);
+export const setRecent = (list: string[]) => set(scoped('tv_searches'), list.length ? JSON.stringify(list) : null);
 
 export function deviceId(): string {
   let id = get('tv_device');

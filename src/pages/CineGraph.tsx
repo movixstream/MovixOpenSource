@@ -34,7 +34,8 @@ import type { MapViewProps } from '@/components/cinegraph/CineMapCanvas';
 import WhyPanel from '@/components/cinegraph/WhyPanel';
 import { RootCard } from '@/components/cinegraph/cards';
 import { useMediaQuery } from '@/components/cinegraph/useMediaQuery';
-import { ZONE_META, zoneTitle } from '@/components/cinegraph/zones';
+import { ZONE_META } from '@/components/cinegraph/zoneMeta';
+import { zoneTitle } from '@/components/cinegraph/zones';
 import '@/styles/cinegraph.css';
 
 // La vue « carte » (React Flow) n'est chargée que sur grand écran. Chargement

@@ -8,6 +8,8 @@ import kotlinx.serialization.json.Json
  * synchronisés avec le site). Un réglage absent vaut sa valeur par défaut.
  */
 object UiKeys {
+    /** Langue de l'appli et des titres : "fr" ou "en" ; absente : celle de la télé. */
+    const val LANGUAGE = "movix_tv_language"
     /** Couleur d'accent : [AccentColor.id]. */
     const val ACCENT = "movix_tv_accent"
     /** Style des sous-titres : JSON de [SubtitleStyle]. */
@@ -32,6 +34,8 @@ object UiKeys {
     const val PLAYBACK = "movix_tv_playback"
     /** Son 5.1 envoyé en Dolby Digital : absent = derrière une barre de son, "1" = toujours, "0" = jamais. */
     const val DOLBY_51 = "movix_tv_dolby_51"
+    /** Qualité maximale (1080, 720, 480), propre à la télé et non au profil ; absente = sans limite. */
+    const val MAX_QUALITY = "movix_tv_max_quality"
 }
 
 /** Couleurs d'accent proposées (crochets du focus, progression, boutons actifs). */
@@ -92,6 +96,8 @@ data class PlaybackPrefs(
     val audio: String = "fr",
     /** Version préférée pour le choix de la source : « VF », « VOSTFR » ou « VO ». */
     val version: String = "VF",
+    /** Choix de la source au lancement, mêmes valeurs que le site : un de [QUALITIES]. */
+    val quality: String = "manual",
     /**
      * Sous-titres par version (« VF », « VOSTFR », « VO ») : [OFF] ou un code
      * de langue ; une version absente suit la règle d'origine. Une préférence
@@ -109,6 +115,7 @@ data class PlaybackPrefs(
 
     companion object {
         const val OFF = "off"
+        val QUALITIES = listOf("manual", "best", "lowest")
 
         /** Langues données au lecteur : le français garde ses trois codes d'avant (« fr », « fre », « fra »). */
         fun audioLanguages(audio: String): List<String> = if (audio == "fr") listOf("fr", "fre", "fra") else listOf(audio)
@@ -117,6 +124,9 @@ data class PlaybackPrefs(
 
 object UiPrefs {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    /** Langue choisie, ou `null` : celle de la télé. */
+    fun language(values: Map<String, String>): String? = values[UiKeys.LANGUAGE]?.takeIf { it == "fr" || it == "en" }
 
     fun accent(values: Map<String, String>): AccentColor = AccentColor.of(values[UiKeys.ACCENT])
 
@@ -153,6 +163,11 @@ object UiPrefs {
         fun read(key: String) = values[key]?.let { runCatching { json.decodeFromString(PlaybackPrefs.serializer(), it) }.getOrNull() }
         return scope?.let { read(playbackKey(it)) } ?: read(UiKeys.PLAYBACK) ?: PlaybackPrefs()
     }
+
+    /** Qualités maximales proposées, les mêmes que sur le site ; 0 = sans limite. */
+    val MAX_QUALITIES = listOf(0, 1080, 720, 480)
+
+    fun maxQuality(values: Map<String, String>): Int = values[UiKeys.MAX_QUALITY]?.toIntOrNull()?.takeIf { it in MAX_QUALITIES } ?: 0
 
     fun encode(prefs: PlaybackPrefs): String = json.encodeToString(PlaybackPrefs.serializer(), prefs)
 }
