@@ -126,6 +126,8 @@ Dans SideStore ou AltStore : **Sources → + → coller cette URL**. Movix appar
 
 L'identifiant de la source (`com.movix.source`) et celui de l'app (`com.movix.app`) ne doivent jamais changer : les stores s'en servent comme clés primaires.
 
+Pour une version publiée sur AltStore PAL, ajouter l'adresse de sa source dans `app.json`, clé `altStorePalSourceUrl`, avant la compilation : l'appli annonce alors seulement les versions de cette source et ouvre AltStore pour l'installer.
+
 ### Scarlet
 
 Scarlet a son propre format ; le même job génère `app/movix-scarlet-source.json`, qui pointe vers la même IPA :
