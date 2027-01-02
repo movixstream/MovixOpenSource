@@ -9378,7 +9378,7 @@
       "checkYourselfTitle": "Check the stream yourself",
       "checkYourselfBody": "To see exactly what's going through the embed iframe (stream URL, real resolution, codec, bitrate), install a 'video stream detector' extension — for example Video DownloadHelper, Stream Detector, or HLS Video Saver. It sniffs media requests in the background and lists the streams with their raw characteristics. This gives you the real info without depending on the provider's UI.",
       "tipTitle": "Tip",
-      "tipBody": "Want the best quality? Go HLS. Among embeds, Doodstream / Seekstream / Vidplay are the best ceilings (1080p). Avoid Uqload and Sibnet if you're targeting 1080p."
+      "tipBody": "Want the best quality? Go HLS. Among embeds, Doodstream / Seekstream / Vidplay are the best ceilings (1080p). Avoid Uqload and Sibnet if you're targeting 1080p. Slow connection or small screen? Pick a \"Maximum quality\" in Settings → Priority. It only applies to this device."
     },
     "sousTitres": {
       "title": "Subtitles",
@@ -9386,7 +9386,7 @@
       "introTitle": "Two subtitle sources",
       "introBody": "On Movix, subtitles come either from the HLS stream directly (track embedded by the uploader) or from external sources fetched on demand. The HLS gear menu is your single control point.",
       "hlsTitle": "In an HLS player",
-      "hlsBody": "Open the gear menu, go to the 'Subtitles' section. You get every native track in the stream plus anything downloaded from external sources. Click a track to activate, click again to turn off.",
+      "hlsBody": "Open the gear menu, go to the 'Subtitles' section. You get every native track in the stream plus anything downloaded from external sources. Click a track to activate, click again to turn off. If you don't choose, Movix turns on French subtitles when the audio is foreign, and looks online if the source has none (except for VOSTFR).",
       "externalTitle": "External sources (on-demand download)",
       "externalBody": "If the native source doesn't have your language, Movix queries several subtitle providers for the movie or episode and shows everything at once. Filter by language, by source, or type part of a release name to find the version matching your video. Click a result: the track downloads on the fly and becomes active.",
       "translateTitle": "Auto-translation",
@@ -9599,7 +9599,7 @@
       "switchTitle": "Switching profiles",
       "switchBody": "You can switch profiles without logging out: click your avatar top-right → « Switch profile » → pick another one. History and lists follow the active profile, not the account. The <1>Profile selection</1> page also shows up on every new login.",
       "limitsTitle": "Limits",
-      "limitsBody": "No per-profile PIN / password yet: anyone with account access can switch to any profile. If you really need to block access to a profile (e.g. a curious child), create a separate account for them. Age restrictions protect against accidental display, not against a determined user."
+      "limitsBody": "An optional 4-digit parental code protects age limits. Create it in \"Manage Profiles\". It is asked on every device of the account to lift a limit, add or delete a profile, or switch to a less restricted one. Without a code, anyone with access to the account can switch profiles. Forgot it? Sign in to the account again to choose a new one."
     },
     "vip": {
       "title": "Become VIP",
@@ -9721,7 +9721,7 @@
       "extensionTitle": "Some sources require the extension",
       "extensionBody": "A few Live TV sources (WiFlix and some LiveTV sport streams) require the <1>Movix browser extension</1> to extract the stream — otherwise the page shows an 'Extension required' message. The Android app already embeds the extension by default, nothing to install in that case.",
       "limitsTitle": "Limits",
-      "limitsBody": "Variable stability: live TV streams are relayed from third-party sources that can drop without notice. Quality ranges from 480p to 1080p depending on source. Some French channels (particularly sport) geoblock to France — no issue if you're in France. Outside, use a VPN or a DNS like <1>1.1.1.1</1>. Kids channels have no dedicated parental control on Live TV (use a separate adult/kids Movix profile). Live matches can lag 10-60 seconds behind the official broadcast — that's the cost of rebroadcasting."
+      "limitsBody": "Variable stability: live TV streams are relayed from third-party sources that can drop without notice. Quality ranges from 480p to 1080p depending on source. Some French channels (particularly sport) geoblock to France — no issue if you're in France. Outside, use a VPN or a DNS like <1>1.1.1.1</1>. Channels have no age rating: Live TV is hidden for age-restricted profiles. Live matches can lag 10-60 seconds behind the official broadcast — that's the cost of rebroadcasting."
     },
     "extraction": {
       "title": "Control the extractors",
@@ -9743,7 +9743,7 @@
     "prioriteSources": {
       "title": "Source priority",
       "heroSub": "Reorder sources and hosters, pin your favorites, create custom hosters with regex.",
-      "introBody": "When you launch a movie or episode, Movix tries multiple sources in parallel (FStream, Lynx, Nightflix, Omega, Multi, Frembed, Viper, Vox, Nexus, Bravo…) and auto-selects the first available one. By default the order is fixed. This section lets you define YOUR order — to favor sources you find most reliable or fastest at home.",
+      "introBody": "When you launch a movie or episode, Movix tries multiple sources in parallel (FStream, Lynx, Nightflix, Omega, Multi, Frembed, Viper, Vox, Nexus, Bravo…) and picks one: your preferred language first, then a source in 720p or higher. The source order breaks ties, and a pinned source goes first. This section lets you define YOUR order — to favor sources you find most reliable or fastest at home.",
       "whereTitle": "Where to find it",
       "whereBody": "Go to Settings → Priority. Two tabs: Movies & Series on one side, Anime on the other (anime is sorted by language: VF, VOSTFR, VJ, VA…). Each tab has a Sources list (top-level) and a Hoster Order list (Voe, Uqload, etc.).",
       "stepsTitle": "The 4 main actions",
@@ -9826,7 +9826,7 @@
       "link3": "Pick the profile to use on the TV, then tap “Connect the TV”. The code changes every 10 minutes: if it has expired, type the one shown now.",
       "linkBody": "Once linked, the TV syncs resume points, history and watchlist with the site. It also imports the VIP status of the chosen profile. Without an account, the app works too. Another way to get VIP: enter a key in Settings › VIP key. To sign the TV out, remove it from your account sessions, in the site <1>Settings</1>. You can also choose “Log out” in Settings › Account on the TV.",
       "updateTitle": "Update the app",
-      "updateBody": "Movix TV checks for updates on its own, at most once every 12 hours. When a new version is out, a banner appears. You can also check in Settings › Update › “Check for updates”. The first time, the TV opens a screen to allow Movix to install apps. Turn the option on, come back to Movix, then press “Install” again.",
+      "updateBody": "Movix TV checks for updates on its own, at most once a day. When a new version is out, a banner appears. You can also check in Settings › Update › “Check for updates”. The first time, the TV opens a screen to allow Movix to install apps. Turn the option on, come back to Movix, then press “Install” again.",
       "troubleTitle": "Stuck?",
       "troubleIntro": "Find your problem or the message on screen: the fix is right below.",
       "causeOptionsTitle": "I can't find the options",
@@ -9864,7 +9864,7 @@
       "link3": "Pick the profile to use on the TV, then tap “Connect the TV”. The code changes every 10 minutes: if it has expired, type the one shown now.",
       "linkBody": "Once linked, the TV syncs resume points, history and watchlist with the site. It also imports the VIP status of the chosen profile. Without an account, the app works too. Another way to get VIP: enter a key in Settings › VIP key. To sign the TV out, remove it from your account sessions, in the site <1>Settings</1>. You can also choose “Log out” in Settings › Account on the TV.",
       "updateTitle": "Update the app",
-      "updateBody": "Movix TV checks for updates on its own, at most once every 12 hours. When a new version is out, a banner appears. You can also check in Settings › Update › “Check for updates”. The first time, the TV opens a screen to allow Movix to install apps. Turn the option on, come back to Movix, then press “Install” again.",
+      "updateBody": "Movix TV checks for updates on its own, at most once a day. When a new version is out, a banner appears. You can also check in Settings › Update › “Check for updates”. The first time, the TV opens a screen to allow Movix to install apps. Turn the option on, come back to Movix, then press “Install” again.",
       "troubleTitle": "Stuck?",
       "troubleIntro": "Find your problem or the message on screen: the fix is right below.",
       "causeOptionsTitle": "I can't find “Unknown sources”",
@@ -9902,7 +9902,7 @@
       "link3": "Pick the profile to use on the TV, then tap “Connect the TV”. The code changes every 10 minutes: if it has expired, type the one shown now.",
       "linkBody": "Once linked, the TV syncs resume points, history and watchlist with the site. It also imports the VIP status of the chosen profile. Without an account, the app works too. Another way to get VIP: enter a key in Settings › VIP key. To sign the TV out, remove it from your account sessions, in the site <1>Settings</1>. You can also choose “Log out” in Settings › Account on the TV.",
       "updateTitle": "Update the app",
-      "updateBody": "Movix TV checks for updates on its own, at most once every 12 hours. When a new version is out, a banner appears. You can also check in Settings › Update › “Check for updates”. The first time, the TV opens a screen to allow Movix to install apps. Turn the option on, come back to Movix, then press “Install” again.",
+      "updateBody": "Movix TV checks for updates on its own, at most once a day. When a new version is out, a banner appears. You can also check in Settings › Update › “Check for updates”. The first time, the TV opens a screen to allow Movix to install apps. Turn the option on, come back to Movix, then press “Install” again.",
       "troubleTitle": "Stuck?",
       "troubleIntro": "Find your problem or the message on screen: the fix is right below.",
       "causeOptionsTitle": "I can't find “Unknown sources”",
