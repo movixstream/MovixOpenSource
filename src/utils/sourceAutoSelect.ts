@@ -2,7 +2,7 @@
 import { getSourcePriorityPrefs } from './sourcePriorityPrefs';
 import { getRememberLastPlayer, getLastPlayer, getLastHoster } from './lastPlayerPref';
 import { detectHoster } from './hosterRegistry';
-import { compareHeights, compareLanguages, type QualityItem } from './sourceQuality';
+import { compareHeights, compareLanguages, isItemOverLimit, type QualityItem } from './sourceQuality';
 import type {
   TopLevelSourceId, HosterId, LanguageId, PriorityCategory,
 } from '../types/sourcePriority';
@@ -26,6 +26,9 @@ const enabledIds = (order: Array<{ id: string; enabled: boolean }>): string[] =>
  * il l'emporte sur le tri user. Fallback sur l'ordre user sinon.
  *
  * Tri par qualité : langue préférée, puis hauteur ; l'ordre user départage.
+ *
+ * La qualité maximale passe avant tout le reste sauf la langue, même en ordre
+ * user et pour le dernier lecteur : l'appareil peut ne pas savoir lire plus.
  */
 export function pickAutoSelectedSource(
   availability: SourceAvailability[],
@@ -33,30 +36,27 @@ export function pickAutoSelectedSource(
   // Fix N2 — Map pour O(1) lookup au lieu de array.find() O(n) par itération.
   const availMap = new Map(availability.map((a) => [a.id, a.hasData]));
 
+  const { sourceOrder, qualitySort, languageOrder } = getSourcePriorityPrefs().categories.moviesTv;
+  const languages = enabledIds(languageOrder);
+  const compare = (a: QualityItem, b: QualityItem) =>
+    compareLanguages(a, b, languages) || compareHeights(a, b, qualitySort);
+  const topOf = (id: TopLevelSourceId): QualityItem =>
+    [...(availability.find((a) => a.id === id)?.items ?? [])].sort(compare)[0] ?? {};
+
   if (getRememberLastPlayer()) {
     const last = getLastPlayer();
-    if (last && availMap.get(last)) return last;
+    if (last && availMap.get(last) && !isItemOverLimit(topOf(last))) return last;
   }
 
-  const { sourceOrder, qualitySort, languageOrder } = getSourcePriorityPrefs().categories.moviesTv;
-  if (qualitySort !== 'manual') {
-    const languages = enabledIds(languageOrder);
-    const compare = (a: QualityItem, b: QualityItem) =>
-      compareLanguages(a, b, languages) || compareHeights(a, b, qualitySort);
-    const [first] = sourceOrder
-      .filter(({ id, enabled }) => enabled && availMap.get(id))
-      .map(({ id }) => {
-        const items = availability.find((a) => a.id === id)?.items ?? [];
-        return { id, top: [...items].sort(compare)[0] ?? {} };
-      })
-      .sort((a, b) => compare(a.top, b.top));
-    return first?.id ?? null;
-  }
-  for (const { id, enabled } of sourceOrder) {
-    if (!enabled) continue;
-    if (availMap.get(id)) return id;
-  }
-  return null;
+  const candidates = sourceOrder
+    .filter(({ id, enabled }) => enabled && availMap.get(id))
+    .map(({ id }) => ({ id, top: topOf(id) }));
+  if (candidates.length === 0) return null;
+  if (qualitySort !== 'manual') return candidates.sort((a, b) => compare(a.top, b.top))[0].id;
+  // Ordre user : la première source, sauf si la limite la recule derrière une autre d'aussi bonne langue.
+  return candidates
+    .filter(({ top }) => compareLanguages(top, candidates[0].top, languages) <= 0)
+    .sort((a, b) => compareHeights(a.top, b.top, 'manual'))[0].id;
 }
 
 /**
@@ -121,7 +121,7 @@ export function pickAutoSelectedLanguage(
  *   2. **Hoster** — ordre défini par `overrides[topLevel]` si présent, sinon
  *      `hosterOrder` global.
  *
- * Si Films/Séries sont triés par qualité, la hauteur passe entre les deux.
+ * Si Films/Séries sont triés par qualité ou limités, la hauteur passe entre les deux.
  *
  * Les items sans champ langue (ou dont la valeur ne match aucune langue
  * activée) sont classés après ceux avec une langue activée. C'est ce qui
@@ -175,7 +175,7 @@ export function sortHostersByPriority<
   const keyed = remembered
     ? items.map((item) => ({
         item,
-        isRemembered: hosterKeyOf(item as Parameters<typeof hosterKeyOf>[0]) === remembered,
+        isRemembered: hosterKeyOf(item as Parameters<typeof hosterKeyOf>[0]) === remembered && !isItemOverLimit(item),
       }))
     : items.map((item) => ({ item, isRemembered: false }));
 
@@ -188,7 +188,7 @@ export function sortHostersByPriority<
         : compareLanguages(a.item, b.item, langOrderEnabled);
       if (langDiff !== 0) return langDiff;
       if (a.isRemembered !== b.isRemembered) return a.isRemembered ? -1 : 1;
-      const heightDiff = qualitySort === 'manual' ? 0 : compareHeights(a.item, b.item, qualitySort);
+      const heightDiff = compareHeights(a.item, b.item, qualitySort);
       if (heightDiff !== 0) return heightDiff;
       return hosterRank(a.item.type) - hosterRank(b.item.type);
     })

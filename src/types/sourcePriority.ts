@@ -1,4 +1,5 @@
 // src/types/sourcePriority.ts
+import type { QualitySort } from '../utils/qualityRule';
 
 /** Sources top-level disponibles pour Films/Séries. Ordre = default hardcodé actuel. */
 export const TOP_LEVEL_SOURCE_IDS = [
@@ -39,10 +40,6 @@ export interface PinSnapshot<T extends string> {
   id: T;
   snapshot: Array<{ id: T; enabled: boolean }>;
 }
-
-/** `manual` = ordre de la liste ; sinon la qualité des sources allumées décide. */
-export const QUALITY_SORTS = ['manual', 'best', 'lowest'] as const;
-export type QualitySort = typeof QUALITY_SORTS[number];
 
 export interface MoviesTvPrefs {
   qualitySort: QualitySort;

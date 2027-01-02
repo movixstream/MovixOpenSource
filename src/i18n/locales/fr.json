@@ -3470,16 +3470,20 @@
       "sectionSources": "Sources",
       "qualitySortLabel": "Choix de la source au lancement",
       "qualitySort": {
-        "manual": "Mon ordre",
+        "manual": "Auto",
         "best": "Meilleure qualité",
         "lowest": "Plus basse qualité"
       },
       "qualitySortHint": {
-        "manual": "Le site lance la première source disponible de la liste ci-dessous.",
+        "manual": "Le site lance la première source disponible, dans l'ordre des sources ci-dessous.",
         "best": "Le site mesure les sources allumées et lance la meilleure. L'ordre ne compte plus.",
         "lowest": "Le site mesure les sources allumées et lance la plus légère. L'ordre ne compte plus."
       },
-      "qualitySortSources": "Sources que le site peut lancer",
+      "maxQuality": "Qualité maximale",
+      "maxQualityNone": "Sans limite",
+      "maxQualityHint": "Sur cet appareil seulement. Une image plus grande n'est lancée que s'il n'y a rien d'autre dans la langue préférée.",
+      "sourceOrderAdvanced": "Ordre des sources et des hosters (avancé)",
+      "qualitySortSources": "Sources que le site peut lancer (avancé)",
       "sources": {
         "kisskh": "KissKH"
       },
@@ -9400,7 +9404,7 @@
       "checkYourselfTitle": "Vérifier le flux toi-même",
       "checkYourselfBody": "Si tu veux voir précisément ce qui passe dans l'iframe (URL du flux, résolution réelle, codec, bitrate), tu peux installer une extension de type « video stream detector » — par exemple Video DownloadHelper, Stream Detector, ou HLS Video Saver. Elle sniff les requêtes média en arrière-plan et te liste les flux avec leurs caractéristiques brutes. Ça donne l'info réelle sans dépendre de l'UI du provider.",
       "tipTitle": "Astuce",
-      "tipBody": "Si tu cherches la meilleure qualité : privilégie un lecteur HLS. Parmi les embeds, Doodstream / Seekstream / Vidplay sont les meilleurs plafonds (1080p). Uqload et Sibnet sont à éviter si tu vises 1080p."
+      "tipBody": "Si tu cherches la meilleure qualité : privilégie un lecteur HLS. Parmi les embeds, Doodstream / Seekstream / Vidplay sont les meilleurs plafonds (1080p). Uqload et Sibnet sont à éviter si tu vises 1080p. Connexion lente ou petit écran ? Choisis une « Qualité maximale » dans Paramètres → Priorité. Elle vaut pour cet appareil seulement."
     },
     "sousTitres": {
       "title": "Sous-titres",
